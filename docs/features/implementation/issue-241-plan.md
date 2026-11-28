@@ -1,5 +1,34 @@
 # Issue #241 — typed actor dispatcher surface
 
+## Scoped slice: pure conditional actor messages
+
+Base `e11b466943de449888223e78c569b48edd233f61` supports pure boolean
+message transformations but rejects a pure conditional expression in an
+otherwise supported resource-free Handle that directly awaits targeted Invoke.
+Allow a bound `if` only when its condition and both branch results satisfy
+the existing pure-data predicate, and both branch blocks have no statements or
+locals and complete normally. Keep calls, returns, resource scopes, nested
+statements and unsupported body shapes rejected, even in an unreachable-looking
+branch. Preserve evaluation, scoped routing and existing statement rejection.
+
+Change the compiler whitelist, add one new generated-host feature test, and
+update implementation status and this plan. AC1/AC3: execute true and false
+inputs with two independent scoped recording dispatchers, conditional message
+construction and branch selection; retain wrong-target/type, resource and
+effectful-operand rejections and add tests for effectful condition and either
+branch, including syntactically unreachable expressions. Prerequisites #9, #13,
+#14, #51, #267, #279, #283, #284 and #390 are merged. Check focused features,
+bootstrap, full verifier and compiler in fresh short snapshots, preserving all
+existing tests and report guards. #241 remains open; general actor bodies,
+helpers, closures, side effects and production dispatch remain outside scope.
+
+
+### Executed checks for this slice
+
+- Focused `dotnet test tests/DSharp.Compiler.Tests --configuration Release -p:DSharpTestGroup=Features --filter FullyQualifiedName~ActorConditionalMessageTests`: passed (1); four focused current/prior actor message and pure-local tests passed together. The new test runs generated code through independently scoped hosts for both conditional branches and rejects calls in the condition or either branch, including an unreachable-looking branch, and branch-local statements.
+- `bash .github/ai/bootstrap.sh`: passed. `bash .github/ai/verify.sh /tmp/9`: documentation passed (138 files, 311 links) and automation passed (57); the pinned MCR SDK image pull returned `Forbidden` before the offline compiler container ran. Hosted exact-head isolated checks remain required.
+- `bash scripts/verify-compiler.sh` in fresh `/tmp/9`: passed 18 baseline and 408 feature tests; unchanged report validation accepted the 509,261-byte feature TRX. No old feature test or guard was modified.
+
 ## Scoped slice: pure boolean message expressions
 
 Base `c0a8007b75284fbc2c751a96b417b485c4c2b009` accepts input-derived
