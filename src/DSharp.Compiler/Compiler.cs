@@ -4076,6 +4076,8 @@ public static class Binder
                 BoundReference reference => allowed.Contains(reference.Name),
                 BoundFieldAccess field => DeclaredActorRecord(field.ReceiverType) && PureActorData(field.Receiver, allowed),
                 BoundRecordConstruction record => DeclaredActorRecord(record.Type) && record.Fields.All(field => PureActorData(field.Value, allowed)),
+                BoundUnary { Operator: "!" } unary => PureActorData(unary.Operand, allowed),
+                BoundBinary { Operator: "&&" or "||" } binary => PureActorData(binary.Left, allowed) && PureActorData(binary.Right, allowed),
                 BoundInt or BoundInteger or BoundDecimal or BoundFloat32 or BoundFloat64 or BoundBool or BoundText or BoundUnit => true,
                 _ => false
             };

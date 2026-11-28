@@ -1,5 +1,34 @@
 # Issue #241 — typed actor dispatcher surface
 
+## Scoped slice: pure boolean message expressions
+
+Base `c0a8007b75284fbc2c751a96b417b485c4c2b009` accepts input-derived
+immutable locals and record construction in a resource-free actor Handle ending
+in a direct targeted Invoke, but rejects boolean `!`, `&&` and `||` even when
+their operands are already proven pure immutable data. Permit only those bound,
+type-checked logical operators recursively under the existing pure-data check.
+Keep calls, arithmetic, resources, lambdas, actor helpers and unsupported body
+forms rejected, including effectful expressions behind short-circuit operands.
+Preserve scoped dispatcher routing, evaluation and short-circuit semantics.
+
+Change `src/DSharp.Compiler/Compiler.cs`, add a new `tests/features/` execution
+test, update implementation status and this plan. Exercise generated C# against
+two recording hosts with true/false inputs, derived locals and nested logical
+message fields; assert correct target, one dispatch and independent results.
+Reject effectful operands, numeric operators and resource scopes (AC1/AC3 and
+scope isolation), including unreachable-looking effectful operands. Merged #9,
+#13, #14, #51, #267, #279, #283 and #284 provide prerequisites. Run focused
+tests, bootstrap, full verifier, compiler and runtime regression in fresh short
+snapshots with unchanged guards; record results. Keep #241 open: broader actor
+bodies, helpers, closures and production dispatch remain outside this slice.
+
+### Executed checks for this slice
+
+- Focused `dotnet test tests/DSharp.Compiler.Tests --configuration Release -p:DSharpTestGroup=Features --filter FullyQualifiedName~ActorBooleanMessageTests`: passed (1). It executes generated code with two independent scoped hosts and rejects calls inside both short-circuit operands and unsupported numeric expressions. Existing actor resource-scope rejection coverage remains unchanged.
+- `bash .github/ai/bootstrap.sh`: passed. `bash .github/ai/verify.sh /tmp/8`: documentation passed (138 files, 311 links) and automation passed (57); the pinned SDK image pull returned `Forbidden` before offline compiler container execution.
+- `bash scripts/verify-compiler.sh` in fresh snapshot `/tmp/8`: passed 18 baseline and 407 feature tests; unchanged report validation accepted the 508,050-byte feature TRX.
+- `bash scripts/verify-runtime.sh` in the same fresh snapshot: all 2 baseline and 386 feature cases passed, but unchanged report validation rejected the 512,549-byte feature TRX as oversized. This reproduces the previously recorded local short-snapshot limitation; hosted trusted isolated verification remains required before merge. No test or guard was relaxed.
+
 Issue: https://github.com/gajo357/dsharplang/issues/241
 Base: `00a87107e66b4775213f2383398592a549f8546d` (`origin/main`).
 

@@ -361,8 +361,9 @@ dispatcher operations inside actor
 helpers or lambdas remain unsupported. A resource-free actor Handle whose sole
 result directly invokes a target can also use an explicit host-supplied
 dispatcher. Its message may use the input, sequential proven pure immutable
-locals, record fields/construction and primitive literal nodes; operators,
-arbitrary calls and other statement forms remain unsupported. Checked actor
+locals, record fields/construction, primitive literals and pure boolean `!`,
+`&&` and `||` expressions; arithmetic, arbitrary calls and other statement forms
+remain unsupported. Checked actor
 metadata identifies this body signature.
 Recording tests cover isolated host contexts, exact results and faults. Other
 actor-body shapes remain unimplemented. Direct or transitive actor operations
