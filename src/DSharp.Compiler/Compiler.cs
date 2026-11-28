@@ -4071,6 +4071,9 @@ public static class Binder
             var resourceHandles = new HashSet<string>(StringComparer.Ordinal);
             bool DeclaredActorRecord(string type) => GenericTypes.TryParse(type, out var shape) &&
                 !shape.IsNullable && records.ContainsKey(shape.Name);
+            bool PureActorBlock(BoundBlock block, ISet<string> allowed) =>
+                block.Locals.Count == 0 && block.Statements.Count == 0 && block.CanComplete && block.EvaluateResult &&
+                PureActorData(block.Result, allowed);
             bool PureActorData(BoundExpression expression, ISet<string> allowed) => expression switch
             {
                 BoundReference reference => allowed.Contains(reference.Name),
@@ -4078,6 +4081,8 @@ public static class Binder
                 BoundRecordConstruction record => DeclaredActorRecord(record.Type) && record.Fields.All(field => PureActorData(field.Value, allowed)),
                 BoundUnary { Operator: "!" } unary => PureActorData(unary.Operand, allowed),
                 BoundBinary { Operator: "&&" or "||" } binary => PureActorData(binary.Left, allowed) && PureActorData(binary.Right, allowed),
+                BoundIf conditional => PureActorData(conditional.Condition, allowed) &&
+                    PureActorBlock(conditional.Then, allowed) && PureActorBlock(conditional.Else, allowed),
                 BoundInt or BoundInteger or BoundDecimal or BoundFloat32 or BoundFloat64 or BoundBool or BoundText or BoundUnit => true,
                 _ => false
             };
