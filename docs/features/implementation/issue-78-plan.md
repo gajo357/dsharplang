@@ -1,5 +1,31 @@
 # Issue #78: typed JSON encoding and decoding
 
+## Sixty-fifth slice: reviewable public encoding proposal
+
+Base `5b26a669984fdc48776341bdcb3a6f082d206399` has internal codec pieces but
+no adopted public or durable encoding contract. Draft a separate, explicitly
+unadopted proposal for review covering #78's remaining public encoding decisions,
+including nested Option/null distinctions, required and missing fields, unknown
+fields, numeric precision, stable contract/version handling and the interaction
+with DEC-04's canonical retry comparison. Give concrete examples, alternatives,
+compatibility and rejection rules, and testable acceptance cases. Identify what
+is already implemented internally versus proposed and list unresolved choices.
+Do not change implementation, adopt a protocol or imply issue completion.
+
+Add `docs/features/implementation/issue-78-contract-proposal.md` and this plan;
+link the proposal from implementation status as unadopted. Map proposed examples
+and acceptance matrix to AC1–AC5. Merged #9, #14, #59 and #382–#388 provide
+background only, not adoption of the proposal. Run bootstrap, full verifier,
+documentation and automation checks, plus compiler regression in a fresh short
+snapshot with unchanged guards; record actual results. Keep #78 open.
+
+Results: bootstrap passed. Documentation checked 138 files and 311 local links;
+all 57 automation tests passed. Full verification restored but the pinned MCR
+image pull returned `Forbidden` before its isolated compiler container ran.
+Compiler regression passed 18 baseline and 406 feature tests in a fresh short
+snapshot; the unchanged guard accepted 506,836 bytes. This documentation-only
+proposal does not establish or implement any public or durable codec behavior.
+
 ## Sixty-fourth slice: validate encoding against collection shapes
 
 Base `67e117dabb939291cacac5e013882d50d8436eb8` can decode composed typed
