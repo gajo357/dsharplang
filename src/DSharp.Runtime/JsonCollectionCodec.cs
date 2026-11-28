@@ -42,6 +42,19 @@ internal sealed class JsonCollectionShape
 
 internal static class JsonCollectionCodec
 {
+    // The tree is immutable; validate its encoded snapshot with the same shape
+    // and decoder before returning owned bytes. No untyped output escapes on a
+    // descriptor mismatch, and the original token spellings remain unchanged.
+    internal static JsonScalarResult<byte[]> Encode(JsonCollectionShape shape, JsonFieldValue value)
+    {
+        ArgumentNullException.ThrowIfNull(shape);
+        ArgumentNullException.ThrowIfNull(value);
+        var bytes = JsonFieldValueCodec.Encode(value);
+        var verified = Decode(shape, bytes);
+        return verified.IsSuccess ? JsonScalarResult<byte[]>.Success(bytes)
+            : JsonScalarResult<byte[]>.Failure(verified.Error!.Value.Code, verified.Error.Value.Path);
+    }
+
     internal static JsonScalarResult<JsonFieldValue> Decode(JsonCollectionShape shape, ReadOnlyMemory<byte> input)
     {
         ArgumentNullException.ThrowIfNull(shape);
