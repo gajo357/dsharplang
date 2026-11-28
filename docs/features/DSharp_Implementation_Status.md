@@ -121,6 +121,8 @@ string, including explicit nullable variants and redacted root-path decode
 errors. Tests cover type, range, Unicode and malformed-input rejection. This is
 not an adopted public API, composite/Option encoding, canonical durable codec
 or actor admission support; #78 remains open.
+A [public encoding proposal](implementation/issue-78-contract-proposal.md) is
+explicitly unadopted and identifies the remaining decisions and required evidence.
 Internal signed and unsigned 64-bit scalar codecs and record fields, including
 nullable and optional fields, also round-trip through nested union/tree bridges
 without floating-point conversion; typed integer decoding rejects out-of-range
