@@ -1,5 +1,38 @@
 # Issue #78: typed JSON encoding and decoding
 
+## Sixty-fourth slice: validate encoding against collection shapes
+
+Base `67e117dabb939291cacac5e013882d50d8436eb8` can decode composed typed
+collections into an immutable JSON tree, but the raw tree writer accepts values
+that do not match a requested shape. Add an internal shape-checked encode path
+that writes an owned byte array and reuses the same typed decoder for validation.
+Retain the original encoded tokens and order on success; return existing redacted
+paths and errors on failure. No public D# codec, Option wire representation,
+durable identity or automatic compatibility policy is adopted.
+
+Change `JsonCollectionCodec.cs`, add a runtime feature test, update this plan and
+status. Map nested scalar and record/union encoding, byte ownership and round
+trips to AC1/AC3; wrong types, overflow, missing fields and redacted indexed
+errors to AC2/AC4. Merged #9, #14, #59 and #382–#387 are prerequisites. Run
+bootstrap, full verifier, runtime, SQLite, compiler and exact-base isolated runtime
+verification in fresh short snapshots with unchanged guards; record results.
+Keep #78 open for public integration and unresolved encoding choices.
+
+Results: the focused test passed. Bootstrap passed; documentation checked 137
+files and 309 links and all 57 automation tests passed. Runtime executed 2 baseline
+and 386 feature tests successfully, but `verify-runtime.sh` rejected the
+512,549-byte feature TRX under its unchanged 512,000-byte guard even in a fresh
+one-character `/tmp` snapshot. Its 772 checkout-path occurrences project to
+509,461 bytes at the isolated `/w` mount; this projection is not a verifier pass.
+A direct local run of the same intentional pilot fixture and 386 feature tests
+produced a 514,932-byte failing TRX, projected to 511,828 bytes at `/w`; this is
+not an isolated failure/clean proof and has little headroom. SQLite passed 1
+baseline and 56 features. Compiler passed 18 baseline and 406 feature tests in
+the short snapshot; its unchanged guard accepted 506,836 bytes. Full and
+exact-base isolated runtime verification restored but the pinned MCR image pull
+returned `Forbidden` before containers ran. Hosted exact-head checks and the
+real trusted failure/clean pilot remain mandatory.
+
 ## Sixty-third slice: numeric leaves in composed collections
 
 ### Same-branch hosted runtime-pilot repair
