@@ -7,7 +7,15 @@ import test from 'node:test';
 import { migrateCompilerMount } from '../migrate-compiler-mount.mjs';
 
 const base = '9dab04059a59c546d7985c641de1b931cab7b506';
-const proposed = readFileSync(new URL('../verify-compiler.mjs', import.meta.url), 'utf8');
+// Reconstruct the exact earlier /w-only verifier; the following short-output
+// migration is separate and must not change the earlier migration's evidence.
+const current = readFileSync(new URL('../verify-compiler.mjs', import.meta.url), 'utf8');
+const start = current.indexOf('  // Keep the same five-level test path used by the hosted Compiler workflow.');
+const end = current.indexOf('  const features = files(', start);
+assert(start >= 0 && end > start, 'Missing reviewed short-output insertion');
+const projected = current.slice(0, start) + current.slice(end);
+assert.equal(projected.split('export CustomBeforeMicrosoftCommonTargets=/w/test-output.targets\n').length, 2);
+const proposed = projected.replace('export CustomBeforeMicrosoftCommonTargets=/w/test-output.targets\n', '');
 const original = proposed.replaceAll('/w', '/work');
 const relative = '.github/ai/verify-compiler.mjs';
 

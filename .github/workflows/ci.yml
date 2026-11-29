@@ -76,6 +76,21 @@ jobs:
             echo '8095ed3e5932e7be2ad50e0f593ddd76d8fdfd1cc88c3feceab4a12b67cc8310  candidate/.github/ai/migrate-compiler-mount.mjs' | sha256sum --check --status
             node candidate/.github/ai/migrate-compiler-mount.mjs trusted candidate "$BASE_SHA"
           fi
+      # One-time exact migration to the already reviewed short output layout.
+      # The base verifier and proposed verifier must match their pinned hashes.
+      - name: Reconcile the reviewed isolated compiler output
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$BASE_SHA" == "616e47a1471f9c9a741eedc06122bd7058c41e9f" ]]; then
+            test "$(git -C trusted rev-parse HEAD)" = "$BASE_SHA"
+            for path in candidate candidate/.github candidate/.github/ai candidate/.github/ai/migrate-compiler-output.mjs; do
+              test ! -L "$path"
+            done
+            echo '3fdc90d16ac2f2456151805faa051295dab9347b046df2fadf673692d0280a53  candidate/.github/ai/migrate-compiler-output.mjs' | sha256sum --check --status
+            node candidate/.github/ai/migrate-compiler-output.mjs trusted candidate "$BASE_SHA"
+          fi
       - name: Verify candidate with the base harness when available
         run: |
           if [[ -f trusted/.github/ai/bootstrap.sh && -f trusted/.github/ai/verify.sh ]]; then

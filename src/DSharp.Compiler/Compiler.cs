@@ -6192,8 +6192,7 @@ public static class Binder
                                     var helper = context.Methods.Values.FirstOrDefault(item => item.Id == function.Name.Text);
                                     if (helper.Method is null || !helper.Method.IsAsync || helper.Method.Parameters.Count != 1 ||
                                         helper.Method.Body.Statements.Count != 0 || helper.Method.Body.Bindings.Count != 0 ||
-                                        handle.Method.Body.Statements.Count != 0 || handle.Method.Body.Bindings.Count != 0 ||
-                                        call.Arguments[0] is not ValueSyntax argument || argument.Value.Text != helper.Method.Parameters[0].Name.Text)
+                                        handle.Method.Body.Statements.Count != 0 || handle.Method.Body.Bindings.Count != 0)
                                         return false;
                                     ExpressionSyntax handleResult = handle.Method.Body.Result;
                                     while (handleResult is GroupSyntax handleGroup) handleResult = handleGroup.Inner;
@@ -8053,6 +8052,17 @@ public static class Binder
                     !PureActorData(invocation.Message, allowed))
                     Fail("DS2047", actorHandle.Method.Name, "Actor Handle messages must use only proven immutable data.");
             }
+            else if (requiresDispatcher && actorMethodsByBody.TryGetValue(function.Name.Text, out var helperContext))
+            {
+                var helper = helperContext.Methods.Values.Single(method => method.Id == function.Name.Text).Method;
+                var allowed = new HashSet<string>(StringComparer.Ordinal) { helper.Parameters[0].Name.Text };
+                if (body.Block.Statements.Count != 0 || body.Block.Locals.Count != 0 ||
+                    body.Block.Result is not BoundAwait { Operand: BoundActorInvocation invocation } ||
+                    !PureActorData(invocation.Message, allowed) ||
+                    invocation.InputType == function.Parameters[0].Type.Text &&
+                    (invocation.Message is not BoundReference reference || reference.Name != helper.Parameters[0].Name.Text))
+                    Fail("DS2047", helper.Name, "Actor helper messages must use only proven immutable data.");
+            }
             if (body.Type != "<never>" && body.Type != "<null>" && !IsNullable(body.Type) && body.Type != function.ReturnType.Text && (function.ReturnType.Text is "string" or "char"))
                 Fail("DS2003", function.ReturnType, "Return type does not match the function body.");
             Require(sourceBody.Result, body.Type, function.ReturnType.Text);
@@ -8102,8 +8112,7 @@ public static class Binder
              call.Arguments.All(argument => IsRelayInput(argument, handle.Method.Parameters[0].Name.Text) || IsRelayLiteral(argument)) ||
              context.Methods.Values.Any(item => item.Id == call.Name && item.Method.IsAsync) &&
              functionByName.TryGetValue(call.Name, out var helper) && helper.Body is null && helper.Parameters.Count == 1 &&
-             helper.Expression is BoundAwait { Operand: BoundActorInvocation invocation } &&
-             invocation.Message is BoundReference helperInput && helperInput.Name == helper.Parameters[0] &&
+             helper.Expression is BoundAwait { Operand: BoundActorInvocation } &&
              call.Arguments.Count == 1 && IsRelayInput(call.Arguments[0], handle.Method.Parameters[0].Name.Text));
         void WalkBound(object? node, Action<object, bool, bool> visit, bool immediateAwait = false, bool inLambda = false)
         {

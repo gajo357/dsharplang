@@ -39,11 +39,19 @@ try {
   for (const source of files(join(stage, 'src')).filter(p => p.endsWith('.cs'))) unlinkSync(source);
   for (const folder of ['src', 'tests/features']) for (const source of files(join(candidate, folder)).filter(p => p.endsWith('.cs'))) copy(source, join(stage, relative(candidate, source)));
   stagePreludeResource(candidate, stage);
+  // Keep the same five-level test path used by the hosted Compiler workflow.
+  // This trusted file changes only the test output location, not its contents.
+  writeFileSync(join(stage, 'test-output.targets'), `<Project>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'DSharp.Compiler.Tests'">
+    <OutputPath>../../t/a/b/c/d/</OutputPath>
+  </PropertyGroup>
+</Project>\n`, { flag: 'wx' });
   const features = files(join(stage, 'tests/features')).some(p => p.endsWith('.cs'));
   // Operator-only local override; workflows always use the reviewed image pin.
   const image = process.env.AI_COMPILER_IMAGE || readFileSync(join(trusted, '.github/ai/compiler-image.txt'), 'utf8').trim();
   const script = `set -euo pipefail
 cd /w
+export CustomBeforeMicrosoftCommonTargets=/w/test-output.targets
 test "$(dotnet --version)" = 11.0.100
 dotnet restore DSharp.slnx --locked-mode --packages /packages --source /packages -p:NuGetAudit=false
 dotnet build DSharp.slnx --no-restore -c Release
