@@ -6190,7 +6190,7 @@ public static class Binder
                                 if (handle.Id != function.Name.Text)
                                 {
                                     var helper = context.Methods.Values.FirstOrDefault(item => item.Id == function.Name.Text);
-                                    if (helper.Method is null || !helper.Method.IsAsync || helper.Method.Parameters.Count != 1 ||
+                                    if (helper.Method is null || !helper.Method.IsAsync || helper.Method.Parameters.Count < 1 ||
                                         helper.Method.Body.Statements.Count != 0 || helper.Method.Body.Bindings.Count != 0 ||
                                         handle.Method.Body.Statements.Count != 0 || handle.Method.Body.Bindings.Count != 0)
                                         return false;
@@ -6200,7 +6200,7 @@ public static class Binder
                                     ExpressionSyntax helperOperand = handleAwait.Operand;
                                     while (helperOperand is GroupSyntax helperGroup) helperOperand = helperGroup.Inner;
                                     if (helperOperand is not CallSyntax helperCall || helperCall.Name.Text != helper.Method.Name.Text ||
-                                        helperCall.TypeArguments.Count != 0 || helperCall.Arguments.Count != 1 ||
+                                        helperCall.TypeArguments.Count != 0 || helperCall.Arguments.Count != helper.Method.Parameters.Count ||
                                         helperCall.Arguments[0] is not ValueSyntax handleArgument ||
                                         handleArgument.Value.Text != handle.Method.Parameters[0].Name.Text) return false;
                                     method = helper.Method;
@@ -8055,7 +8055,7 @@ public static class Binder
             else if (requiresDispatcher && actorMethodsByBody.TryGetValue(function.Name.Text, out var helperContext))
             {
                 var helper = helperContext.Methods.Values.Single(method => method.Id == function.Name.Text).Method;
-                var allowed = new HashSet<string>(StringComparer.Ordinal) { helper.Parameters[0].Name.Text };
+                var allowed = helper.Parameters.Select(parameter => parameter.Name.Text).ToHashSet(StringComparer.Ordinal);
                 if (body.Block.Statements.Count != 0 || body.Block.Locals.Count != 0 ||
                     body.Block.Result is not BoundAwait { Operand: BoundActorInvocation invocation } ||
                     !PureActorData(invocation.Message, allowed) ||
@@ -8111,9 +8111,10 @@ public static class Binder
              call.Arguments.Count(argument => IsRelayInput(argument, handle.Method.Parameters[0].Name.Text)) == 1 &&
              call.Arguments.All(argument => IsRelayInput(argument, handle.Method.Parameters[0].Name.Text) || IsRelayLiteral(argument)) ||
              context.Methods.Values.Any(item => item.Id == call.Name && item.Method.IsAsync) &&
-             functionByName.TryGetValue(call.Name, out var helper) && helper.Body is null && helper.Parameters.Count == 1 &&
+             functionByName.TryGetValue(call.Name, out var helper) && helper.Body is null && helper.Parameters.Count >= 1 &&
              helper.Expression is BoundAwait { Operand: BoundActorInvocation } &&
-             call.Arguments.Count == 1 && IsRelayInput(call.Arguments[0], handle.Method.Parameters[0].Name.Text));
+             call.Arguments.Count == helper.Parameters.Count && IsRelayInput(call.Arguments[0], handle.Method.Parameters[0].Name.Text) &&
+             call.Arguments.Skip(1).All(IsRelayLiteral));
         void WalkBound(object? node, Action<object, bool, bool> visit, bool immediateAwait = false, bool inLambda = false)
         {
             if (node is null or string) return;

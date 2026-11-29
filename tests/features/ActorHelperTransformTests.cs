@@ -38,6 +38,18 @@ public sealed class ActorHelperTransformTests
                 }
                 Handle(message: Incoming): int { await helper(message) }
             }
+            actor Configured {
+                async helper(message: Incoming, number: int, text: string, flag: bool): int {
+                    await Invoke<Targets.Worker>(Outgoing {
+                        detail = message.detail
+                        number = number
+                        text = text
+                        flag = flag
+                        empty = ()
+                    })
+                }
+                Handle(message: Incoming): int { await helper(message, 23, "configured", false) }
+            }
             actor Plain { Handle(message: Incoming): int { message.detail.value } }
             """)
     ];
@@ -49,11 +61,13 @@ public sealed class ActorHelperTransformTests
         Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
             $"Expected pure helper message adaptation: {string.Join("; ", compiled.Diagnostics)}");
         var caller = Assert.Single(compiled.Actors, actor => actor.Name == "Actors.Caller");
+        var configured = Assert.Single(compiled.Actors, actor => actor.Name == "Actors.Configured");
         var plain = Assert.Single(compiled.Actors, actor => actor.Name == "Actors.Plain");
         var target = Assert.Single(compiled.Actors, actor => actor.Name == "Targets.Worker");
         Assert.Equal("Contracts.Incoming", caller.InputType);
         Assert.Equal("Contracts.Outgoing", target.InputType);
         Assert.True(caller.RequiresDispatcher);
+        Assert.True(configured.RequiresDispatcher);
         Assert.False(plain.RequiresDispatcher);
         Assert.False(target.RequiresDispatcher);
         Assert.Empty(caller.Dependencies);
@@ -66,6 +80,7 @@ public sealed class ActorHelperTransformTests
         {
             await File.WriteAllTextAsync(Path.Combine(directory, "Generated.cs"), compiled.CSharp!);
             var hostSource = HostProgram.Replace("CALLER_METHOD", caller.ImplementationName, StringComparison.Ordinal)
+                .Replace("CONFIGURED_METHOD", configured.ImplementationName, StringComparison.Ordinal)
                 .Replace("TARGET_METHOD", target.ImplementationName, StringComparison.Ordinal)
                 .Replace("PLAIN_METHOD", plain.ImplementationName, StringComparison.Ordinal);
             await File.WriteAllTextAsync(Path.Combine(directory, "Program.cs"), hostSource);
@@ -104,7 +119,11 @@ public sealed class ActorHelperTransformTests
             "actor Caller { async helper(message: Input): int { await Invoke<Worker>(Output { value = message.value }) } Handle(message: Input): int { await helper(Input { value = message.value }) } }",
             "actor Caller { async helper(message: Input): int { await Invoke<Worker>(Output { value = message.value }) } Handle(message: Input): int { 1 } }",
             "interface Store { read(): int { 1 } }\nactor Caller(store: Store) { async helper(message: Input): int { await Invoke<Worker>(Output { value = message.value }) } Handle(message: Input): int { await helper(message) } }",
-            "actor Caller { async helper(message: Input): int { await Invoke<Worker>(Output { value = message.value }) } Handle(message: Input): int { using reader = Reader() { await helper(message) } } }"
+            "actor Caller { async helper(message: Input): int { await Invoke<Worker>(Output { value = message.value }) } Handle(message: Input): int { using reader = Reader() { await helper(message) } } }",
+            "actor Caller { async helper(message: Input, setting: int): int { await Invoke<Worker>(Output { value = setting }) } Handle(message: Input): int { await helper(message, identity(1)) } }",
+            "actor Caller { async helper(message: Input, setting: Input): int { await Invoke<Worker>(Output { value = setting.value }) } Handle(message: Input): int { await helper(message, message) } }",
+            "actor Caller { async helper(message: Input, setting: int): int { await Invoke<Worker>(Output { value = setting }) } Handle(message: Input): int { await helper(message, message.value) } }",
+            "actor Caller { async helper(message: Input, setting: int): int { await Invoke<Worker>(Output { value = setting }) } Handle(message: Input): int { using reader = Reader() { await helper(message, 1) } } }"
         ];
         foreach (var scenario in invalid)
         {
@@ -176,6 +195,7 @@ public sealed class ActorHelperTransformTests
             {
                 var methods = typeof(Program).Assembly.GetTypes().SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly)).ToArray();
                 var caller = methods.Single(method => method.Name == "CALLER_METHOD");
+                var configured = methods.Single(method => method.Name == "CONFIGURED_METHOD");
                 var target = methods.Single(method => method.Name == "TARGET_METHOD");
                 var plain = methods.Single(method => method.Name == "PLAIN_METHOD");
                 Require(!caller.IsPublic && !target.IsPublic && !plain.IsPublic, "actor bodies must remain internal");
@@ -213,6 +233,25 @@ public sealed class ActorHelperTransformTests
                 Require(await first.WaitAsync(TimeSpan.FromSeconds(10)) == 42, "Invoke result preserved");
                 var plainTask = (Task<int>)plain.Invoke(null, new[] { firstMessage })!;
                 Require(await plainTask.WaitAsync(TimeSpan.FromSeconds(10)) == 7, "unaffected Handle keeps its original behavior");
+                var configuredHost = new Fake();
+                var otherConfiguredHost = new Fake();
+                var configuredTask = (Task<int>)configured.Invoke(null, new[] { (object)configuredHost, firstMessage })!;
+                var otherConfiguredTask = (Task<int>)configured.Invoke(null, new[] { (object)otherConfiguredHost, secondMessage })!;
+                Require(configuredHost.Calls.Count == 1 && otherConfiguredHost.Calls.Count == 1 &&
+                    !configuredTask.IsCompleted && !otherConfiguredTask.IsCompleted, "configured helpers use independent pending dispatches");
+                var adapted = configuredHost.Calls[0].Message!;
+                Require(ReferenceEquals(configuredHost.Calls[0].Route, firstHost.Calls[0].Route), "configured helper uses the same target route");
+                Require((int)adapted.GetType().GetProperty("number")!.GetValue(adapted)! == 23 &&
+                    (string)adapted.GetType().GetProperty("text")!.GetValue(adapted)! == "configured" &&
+                    !(bool)adapted.GetType().GetProperty("flag")!.GetValue(adapted)!, "literal configuration reaches target message");
+                Require(ReferenceEquals(otherConfiguredHost.Calls[0].Route, configuredHost.Calls[0].Route), "configured hosts share the target route");
+                var configuredFault = new InvalidOperationException("configured fault");
+                otherConfiguredHost.Calls[0].Completion.SetException(configuredFault);
+                try { await otherConfiguredTask.WaitAsync(TimeSpan.FromSeconds(10)); throw new Exception("expected configured fault"); }
+                catch (InvalidOperationException observed) { Require(ReferenceEquals(configuredFault, observed), "configured helper preserves fault identity"); }
+                Require(!configuredTask.IsCompleted, "configured hosts remain isolated");
+                configuredHost.Calls[0].Completion.SetResult(23);
+                Require(await configuredTask.WaitAsync(TimeSpan.FromSeconds(10)) == 23, "configured helper preserves result");
                 Console.WriteLine("helper transform passed");
             }
         }
