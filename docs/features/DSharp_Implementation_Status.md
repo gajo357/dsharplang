@@ -94,6 +94,12 @@ reverse-order cleanup and shared concurrent disposal. Tests connect it to the
 scoped executor and check that all releases are attempted even after failures.
 This does not register providers or bind generated resources automatically.
 
+A host-only integration test now acquires generated D# resources through that
+owned scope for two claimed generated actor instances. It checks independent
+suspended Handles, awaited releases on success and fault, and release of an
+already acquired generated resource when a later binding fails. The adapters are
+test code; registry-based binding and production hosting remain unimplemented.
+
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That
 coordinator alone does not establish physical rollback, persistence or restart.

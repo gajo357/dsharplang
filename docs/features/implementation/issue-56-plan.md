@@ -265,6 +265,38 @@ verifier; record actual evidence and leave one draft unmerged.
   returned `Forbidden` before containers started. Hosted exact-head base and
   failure/clean verification remains required; no isolated success is claimed.
 
+## Next slice: generated resources in the owned scope, before implementation
+
+Base: `a183595cd0fb81517b6e51e9fd1adc5fd43cc3c6`. The generated actor
+instance, claimed-attempt and owned-resource scopes are merged separately.
+Add a new compiler feature test that compiles an actual D# actor and resource,
+and connects them to the merged owned scope through host-supplied adapters.
+Use two real volatile claims and separate generated actor/resource instances;
+suspend their Handles and asynchronous releases independently. Prove exact
+messages, results and faults and one cleanup each. Also make a later binding
+fail after one generated resource was acquired, prove its release is awaited,
+and prove no actor was constructed. Do not modify existing tests, runtime or
+compiler code, project files, dependencies or trusted verification.
+
+This closes a concrete integration-evidence gap, not #56: the adapters remain
+test-host code. Registry-based binding, live fencing, production hosting and
+durable execution remain separate and unimplemented. Run focused integration,
+runtime and compiler regressions, bootstrap/full verification and an exact-base
+isolated compiler attempt; retain guards and record actual results. Leave one
+partial draft unmerged.
+
+### Verification for generated resources in the owned scope
+
+- The focused generated-resource integration passed. The runtime verifier
+  passed 2 baseline and 389 features, with the unchanged guard accepting a
+  509,438-byte feature report.
+- The compiler verifier passed 18 baseline and 419 features in two disjoint
+  guarded partitions (299,364 and 224,807 bytes). Bootstrap, documentation
+  checks for 139 files and 318 links, and all 70 automation tests passed.
+- Full and exact-base isolated compiler attempts restored but the pinned MCR
+  image pull returned `Forbidden` before container start. No local isolated
+  proof is claimed; exact-head hosted base and failure/clean checks are required.
+
 The migration validates the full verifier and historical output-migration test
 fixture on both sides before writing either; the fixture change only projects
 away this later assembly-name line when exercising the older pinned migration.
