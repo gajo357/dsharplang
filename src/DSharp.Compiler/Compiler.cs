@@ -4071,6 +4071,8 @@ public static class Binder
             var resourceHandles = new HashSet<string>(StringComparer.Ordinal);
             bool DeclaredActorRecord(string type) => GenericTypes.TryParse(type, out var shape) &&
                 !shape.IsNullable && records.ContainsKey(shape.Name);
+            bool DeclaredActorUnion(string type) => GenericTypes.TryParse(type, out var shape) &&
+                !shape.IsNullable && unions.ContainsKey(shape.Name) && DataType(type);
             bool PureActorBlock(BoundBlock block, ISet<string> allowed) =>
                 block.Locals.Count == 0 && block.Statements.Count == 0 && block.CanComplete && block.EvaluateResult &&
                 PureActorData(block.Result, allowed);
@@ -4079,6 +4081,7 @@ public static class Binder
                 BoundReference reference => allowed.Contains(reference.Name),
                 BoundFieldAccess field => DeclaredActorRecord(field.ReceiverType) && PureActorData(field.Receiver, allowed),
                 BoundRecordConstruction record => DeclaredActorRecord(record.Type) && record.Fields.All(field => PureActorData(field.Value, allowed)),
+                BoundUnionConstruction union => DeclaredActorUnion(union.Type) && union.Arguments.All(argument => PureActorData(argument, allowed)),
                 BoundUnary { Operator: "!" } unary => PureActorData(unary.Operand, allowed),
                 BoundBinary { Operator: "&&" or "||" } binary => PureActorData(binary.Left, allowed) && PureActorData(binary.Right, allowed),
                 BoundIf conditional => PureActorData(conditional.Condition, allowed) &&

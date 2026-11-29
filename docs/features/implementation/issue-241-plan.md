@@ -1,5 +1,32 @@
 # Issue #241 — typed actor dispatcher surface
 
+## Scoped slice: pure union message construction
+
+Base `e4d9f51e409399c4cf0d820859a1da5160bd47bc` allows immutable record,
+boolean and conditional actor-message transformations, but rejects construction
+of declared union alternatives even when every payload is pure. Support only
+bound constructors of declared data unions whose payloads recursively satisfy
+the existing pure-data predicate. Keep calls, resource scopes, actor helpers,
+mutable or effectful payloads, and unsupported body shapes rejected. Preserve
+typed target resolution, single evaluation and application-scoped dispatcher.
+
+Change the compiler purity whitelist, add a new generated-host execution test,
+and update status and this plan. AC1/AC3: send distinct tagged union alternatives
+and payloads from independently scoped recording hosts, observing exact route,
+message values and returned results. Reject effectful payload expressions,
+wrong target/input, and an active resource scope, preserving existing tests.
+Prerequisites #9, #13, #14, #51, #267, #279, #283, #284, #390 and #391 are
+merged. Run focused tests, bootstrap, full verifier and compiler in a fresh short
+snapshot with unchanged guards. #241 remains open: actor helpers, closures,
+general bodies and production dispatch are outside this bounded slice.
+
+
+### Executed checks for this slice
+
+- The focused `ActorUnionMessageTests` test passed; five focused current/prior actor tests passed together. Generated C# sends distinct union cases and payloads through two independent recording hosts and rejects effectful payloads, including nested conditional and short-circuit expressions. Existing target, input and resource-boundary tests remain unchanged.
+- `bash .github/ai/bootstrap.sh`: passed. `bash .github/ai/verify.sh /tmp/10`: documentation passed (138 files, 311 links) and automation passed (57); the pinned MCR SDK image pull returned `Forbidden` before the offline compiler container ran. Hosted exact-head isolated checks remain required.
+- `bash scripts/verify-compiler.sh` in fresh `/tmp/10`: passed 18 baseline and 409 feature tests; unchanged report validation accepted the 511,272-byte feature TRX. No old feature test or guard was modified.
+
 ## Scoped slice: pure conditional actor messages
 
 Base `e11b466943de449888223e78c569b48edd233f61` supports pure boolean
