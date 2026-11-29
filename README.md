@@ -5,7 +5,10 @@ A strongly typed, actor-first language for APIs, events, and background jobs on
 
 **Status:** a minimal executable compiler prototype plus language/runtime design.
 Implemented compiler features are listed in the [implementation status](docs/features/DSharp_Implementation_Status.md).
-No actor runtime exists. The [actor handoff](docs/features/DSharp_Actor_Runtime_Instructions.md) defines the planned cutover. The [pipes and logging specification](docs/features/DSharp_Pipes_and_Logging.md)
+Runtime contracts, test seams and bounded store components exist; no production
+actor dispatcher or application host is implemented. See the [implementation
+status](docs/features/DSharp_Implementation_Status.md) for tested boundaries.
+The [actor handoff](docs/features/DSharp_Actor_Runtime_Instructions.md) defines the planned cutover. The [pipes and logging specification](docs/features/DSharp_Pipes_and_Logging.md)
 adds future targets, not implemented runtime behavior. DSharp is the working
 name; final language naming remains open.
 

@@ -1,5 +1,48 @@
 # Implementation plan: #8 — Reconcile planning documents
 
+## Current bootstrap handoff correction
+
+Base `93599a0c155be07c12e763126829d9c00761c7b0`. The original #8 handoff
+landed in #102, but `docs/COMPILER_BOOTSTRAP.md` still describes its historical
+literal-only grammar and deferred features as current behavior and says no
+runtime project has a NuGet dependency. `README.md` similarly says no actor
+runtime exists, without distinguishing the tested runtime seam from the absent
+production dispatcher and host. This can misdirect a new contributor. The
+checked implementation status and current project files are the evidence.
+
+Update only those two handoff documents and this plan: mark original bootstrap
+grammar, diagnostics and deferred list as historical; link current status and
+approved runtime/SQLite setup; distinguish the dependency-free compiler/core
+runtime from the pinned optional SQLite package; and distinguish tested runtime
+seams from production actor delivery. Preserve all historical acceptance evidence,
+commands, provisional choices and policy. AC1/AC3 map to inspection against
+current source and status; AC2 retains the implemented bootstrap, #7 and current
+optional coordinator policy/commands already linked by the handoff. No code,
+dependency, verifier, policy or architecture decision changes. Run bootstrap,
+full verifier, compiler verification, documentation validation and diff checks;
+record actual results. #8 remains open unless all of its current acceptance is
+independently verified.
+
+### Verification
+
+- Compared the handoff to the implementation status, core project package
+  references and optional SQLite setup: the literal-only grammar is historical,
+  the compiler/core runtime have no package references, and the optional
+  SQLite project pins `Microsoft.Data.Sqlite` 11.0.0. The typed dispatcher
+  interface and bounded stores are tested, while production dispatcher and
+  application hosting remain unimplemented. #7 and #9 are closed; #10 remains
+  open for other optional setup. The existing handoff retains #7, coordinator
+  allowlist and command links. No implementation or policy changed.
+- `bash .github/ai/bootstrap.sh` passed. `bash .github/ai/verify.sh` passed
+  documentation (138 files, 315 links) and 66 automation tests; the pinned MCR
+  image pull returned `Forbidden` before the offline compiler container ran.
+  A final standalone documentation validation also passed after wording edits.
+- `bash scripts/verify-compiler.sh` in fresh `/tmp/17`, using the existing
+  hosted short-output layout, passed 18 baseline and 416 feature tests across
+  234- and 182-case partitions. The unchanged per-report size guard accepted
+  the 293,192- and 220,695-byte feature reports. Hosted exact-head checks remain
+  required.
+
 ## Scope and baseline
 
 Issue: https://github.com/gajo357/dsharplang/issues/8

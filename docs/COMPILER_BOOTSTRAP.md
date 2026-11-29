@@ -1,6 +1,12 @@
 # Executable compiler bootstrap
 
-## Approved boundary
+This document records the original compiler bootstrap and its evidence. Later
+merged slices implement more than the original grammar; use the current
+[implementation status](features/DSharp_Implementation_Status.md) and
+[implementation sequence](features/implementation/DSharp_Implementation_Sequence.md)
+to determine what is tested and what remains provisional.
+
+## Original approved boundary
 
 The setup task authorizes a C# compiler, hand-written lexer/recursive-descent
 parser, syntax tree, binder with a typed model, readable C# generation and SDK
@@ -8,7 +14,7 @@ compilation. It does not authorize the full language or a runtime framework.
 The syntax handoff's selected requirements supersede older conflicting baseline
 examples; provisional syntax outside this slice is not silently finalized.
 
-The implemented grammar is:
+The original bootstrap grammar was:
 
 ```text
 file     = "module" identifier function+ EOF
@@ -18,7 +24,7 @@ function = "fn" identifier "(" ")" ":" "int" "{" decimal-integer "}"
 Identifiers use ASCII letters/underscore followed by ASCII letters/digits/underscore;
 language keywords cannot be identifiers. Decimal literals in this slice are
 nonnegative digits in 0..2147483647. Negative/suffixed/hex literals, parameters,
-imports, expressions, block comments and multiple modules are explicitly unsupported,
+imports, expressions, block comments and multiple modules were outside that slice,
 not decisions rejecting those features for the eventual language. Whitespace and
 `//` comments are accepted. Every source token must be consumed. Multiple uniquely
 named functions are supported within the single module. Public generated methods
@@ -29,7 +35,9 @@ layout and development CLI names are provisional implementation details.
 ## Pins and reproducibility
 
 `global.json` pins .NET SDK 11.0.100 with roll-forward disabled and net11.0 targets.
-No compiler/runtime NuGet dependencies are needed. Tests use xUnit 2.9.3,
+The compiler and core runtime projects have no NuGet package references. The
+optional SQLite runtime project pins `Microsoft.Data.Sqlite` as recorded in the
+[SQLite setup plan](features/implementation/issue-10-plan.md). Tests use xUnit 2.9.3,
 xunit.runner.visualstudio 3.1.5 and Microsoft.NET.Test.Sdk 17.14.1, with exact direct
 version ranges and checked-in `packages.lock.json` transitive versions/content hashes.
 These provide ordinary VSTest discovery and TRX rather than a custom test runner.
@@ -42,7 +50,7 @@ The script fails on missing/zero/skipped/failed or inconsistent results.
 Run the existing `.github/ai/bootstrap.sh` and `.github/ai/verify.sh` separately
 for documentation and automation regressions.
 
-## Acceptance evidence mapping
+## Original bootstrap acceptance evidence mapping
 
 | Criterion | Executable evidence |
 | --- | --- |
@@ -55,7 +63,7 @@ for documentation and automation regressions.
 | Regression/discovery | strict TRX parser plus unchanged docs/automation suite |
 | Decisions/status | this file, AGENTS.md and baseline precedence notes |
 
-Diagnostics contain a code, source path and UTF-16 offset/length plus 1-based
+The original bootstrap diagnostics contain a code, source path and UTF-16 offset/length plus 1-based
 line/column. The initial compiler reports the first source error. Unsupported
 constructs fail explicitly rather than being ignored or handed to C# diagnostics.
 CLI usage errors exit 2, source/I/O failures exit 1, SDK build failures propagate.
@@ -71,15 +79,20 @@ Generated applications use normal managed .NET execution. Native AOT is deferred
 because future imported packages may require runtime features it does not support;
 AOT compatibility is not a requirement of the language or package contract.
 
-## Deferred
+## Original bootstrap deferrals
 
-No runtime, actors, queues, imports, general inference, nullable/result types,
-lambdas, records, interfaces, interop or language server are implemented. Preserve
-the handoff's established behaviour when adding later slices. Numeric extensions,
-formal newline grammar, async/function-type spelling, generic disambiguation,
-worker fault wrapper, queue lifecycle, serialization, middleware, authorization
-capabilities and safe .NET interop require their own frozen contracts/tests.
+At bootstrap, runtime, actors, queues, imports, general inference, nullable/result
+types, lambdas, records, interfaces, interop and language-server support were not
+implemented. Later merged slices cover portions of these areas; the current
+[implementation status](features/DSharp_Implementation_Status.md) records the
+tested boundaries. No production dispatcher or application host is implemented.
+Preserve the handoff's established behaviour when adding later slices. At that
+time, numeric extensions, formal newline grammar, async/function-type spelling,
+generic disambiguation, worker fault wrapper, queue lifecycle, serialization,
+middleware, authorization capabilities and safe .NET interop required their
+own contracts and tests. Check the current status before assuming any of those
+areas is complete or still wholly deferred.
 Compiler-code automation is now present as an optional API-backed workflow;
 see [AI workflows](AI_WORKFLOWS.md) for its trusted verification boundary. For
 Codex web tasks, follow the [implementation sequence](features/implementation/DSharp_Implementation_Sequence.md).
-Neither route implies implementation of the deferred language/runtime features.
+Neither route alone establishes implementation of the remaining language/runtime features.
