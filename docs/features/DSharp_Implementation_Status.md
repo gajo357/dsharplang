@@ -432,7 +432,7 @@ external interoperability guarantee follows from this lowering. See the
 
 | Feature | Parse/type-check | Generated execution |
 | --- | --- | --- |
-| Checked actor declarations | One typed Handle, helpers, resource dependencies, source metadata and direct-call/escape rejection across supported source layouts | Internal body harness covers value, `Unit`, business error, await and host-owned resource use; no public dispatcher |
+| Checked actor declarations | One typed Handle, helpers, resource dependencies, source metadata and direct-call/escape rejection across supported source layouts | Internal body harness covers value, `Unit`, business error, await and host-owned resource use; no production dispatcher |
 | Checked queue bindings | Explicit actor-local Queue metadata, matching Handle input, source locations, conservative recursive data checks and mismatch/duplicate diagnostics | Compiler and CLI checks only; no registration, serialization or queue delivery |
 | Checked event candidates | Explicit actor-local Event metadata, matching Handle input, source locations and shared conservative data checks | Compiler and CLI checks only; no subscription registration or publication |
 | Checked Cron candidates | Explicit actor-local name, opaque expression, matching Handle input and source locations | Compiler and CLI checks only; no cron validation or scheduling |
@@ -490,7 +490,7 @@ external interoperability guarantee follows from this lowering. See the
 | Source diagnostics and duplicate functions | Implemented and tested | Rejected before emission |
 | CLI check/compile | Implemented, smoke-tested | SDK builds generated library |
 | Remaining language syntax | Unsupported, explicit diagnostics | Not implemented |
-| Workers/queues/runtime/interop/LSP | Not implemented | Not claimed |
+| Production worker/queue execution, end-to-end durability, interop and LSP | Not implemented | The tested runtime interface and bounded store seams described above do not establish production delivery |
 
 Preserve syntax reference revision 0.3 selected behaviour and the adopted
 [DEC-02 grammar contract](implementation/DEC-02.md); freeze other provisional

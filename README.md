@@ -117,16 +117,18 @@ dotnet run --project src/DSharp.Cli -- compile examples/answer.ds artifacts/demo
 `dotnet build`. Its accessible `DSharp.Generated.Demo.answer()` returns 42.
 `check` performs D# checks without invoking the C# compiler. Both commands exit
 nonzero on failure. CLI spellings, `.ds` and generated CLR names are provisional.
-See [bootstrap scope and evidence](docs/COMPILER_BOOTSTRAP.md) for the exact
-subset, pins, diagnostics, tests and unresolved decisions. Compiler verification
-requires nonzero passing test discovery and preserves a TRX report.
+See [bootstrap scope and evidence](docs/COMPILER_BOOTSTRAP.md) for the original
+baseline and [implementation status](docs/features/DSharp_Implementation_Status.md)
+for the current tested subset. Compiler verification requires nonzero passing
+test discovery and preserves TRX reports.
 
 For Codex web, follow the [implementation sequence](docs/features/implementation/DSharp_Implementation_Sequence.md):
-one issue, dedicated branch, implementation plan and draft PR. Start with the
-instruction reconciliation in [#8](https://github.com/gajo357/dsharplang/issues/8),
-then immutable locals in [#7](https://github.com/gajo357/dsharplang/issues/7). Check
-current issue/PR state and merged prerequisites before starting; do not restart
-completed work. The user reviews and merges before dependent work advances.
+one issue, dedicated branch, implementation plan and draft PR. The sequence's
+original starting order included the instruction reconciliation in
+[#8](https://github.com/gajo357/dsharplang/issues/8) and immutable locals in
+[#7](https://github.com/gajo357/dsharplang/issues/7); #7 is implemented. Check
+current issue/PR state and merged prerequisites before choosing work; do not
+restart completed work. The user reviews and merges before dependent work advances.
 
 The optional API-backed GitHub coordinator is already present and requires its
 own repository App/API settings; see [AI workflows](docs/AI_WORKFLOWS.md). Those
