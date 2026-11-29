@@ -55,3 +55,20 @@ failure/clean verification. Use fresh short snapshots if report paths need it.
   verifier likewise restored and staged the candidate but could not start its
   container for the same reason. These attempts do not establish an isolated
   clean or rejection proof; exact-head hosted trusted checks remain necessary.
+
+## CI report-path repair
+
+Hosted CI #542 passed the clean runtime run but its intentional-failure pilot
+could not retrieve the feature report. A host reproduction using the same
+assembly-path length produced a 513,160-byte report with 387 passing tests and
+the one intentional failure, exceeding the existing 512,000-byte limit. Shorten
+only the runtime test assembly output path; keep the assembly name, every test,
+the report-size guard, and the verifier and pilot unchanged. The base verifier
+continues to use its own trusted project. Re-run both clean and deliberate-fail
+cases and require the exact-head hosted failure and clean pilot before readiness.
+In a fresh short host snapshot, the shortened project output passed the runtime
+verifier (2 baseline and 387 features). With the pilot fixture added, all 387
+regular tests passed and the named intentional test failed; its 509,280-byte
+report was accepted by the unchanged parser. Removing the fixture restored 387
+passing tests with a 506,913-byte report. This host simulation does not replace
+the hosted isolated pilot.
