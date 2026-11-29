@@ -8069,6 +8069,12 @@ public static class Binder
         bool IsReceiptRelay(BoundFunction owner, BoundCall call) =>
             receiptRelayEntries.Contains(owner.Name) && owner.ReturnType == functionByName[call.Name].ReturnType &&
             owner.Expression is BoundAwait awaited && ReferenceEquals(awaited.Operand, call);
+        bool IsActorHandleRelay(BoundFunction owner, BoundCall call) =>
+            actorMethodsByBody.TryGetValue(owner.Name, out var context) && context.Actor.Dependencies.Count == 0 &&
+            context.Methods.TryGetValue("Handle", out var handle) && handle.Id == owner.Name &&
+            owner.Body is null && owner.Expression is BoundAwait awaited && ReferenceEquals(awaited.Operand, call) &&
+            explicitAsyncSourceFunctions.Contains(call.Name) && call.Arguments.Count == 1 &&
+            call.Arguments[0] is BoundReference reference && reference.Name == handle.Method.Parameters[0].Name.Text;
         void WalkBound(object? node, Action<object, bool, bool> visit, bool immediateAwait = false, bool inLambda = false)
         {
             if (node is null or string) return;
@@ -8160,7 +8166,7 @@ public static class Binder
             {
                 if (node is BoundCall call && dispatcherEntries.Contains(call.Name))
                 {
-                    if ((!CanForward(call.Name) || !explicitAsyncSourceFunctions.Contains(owner.Name)) && !IsReceiptRelay(owner, call) ||
+                    if ((!CanForward(call.Name) || !explicitAsyncSourceFunctions.Contains(owner.Name) && !IsActorHandleRelay(owner, call)) && !IsReceiptRelay(owner, call) ||
                         !immediatelyAwaited || inLambda)
                         Fail("DS2047", call.Location ?? signatures[owner.Name].Name, "A dispatcher entry requires a directly awaited call from an ordinary async function.");
                 }

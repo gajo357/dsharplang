@@ -1,5 +1,36 @@
 # Issue #241 — typed actor dispatcher surface
 
+## Scoped slice: actor Handle forwarding through ordinary async functions
+
+Base `447b4628dc230c951badc07bb230d93c1a026c15` threads the scoped
+`IActorDispatcher` through ordinary directly awaited async Invoke chains, and
+supports a resource-free actor Handle that directly invokes a target, but rejects
+an actor that directly awaits an existing ordinary async Invoke chain. Permit
+only a resource-free Handle whose entire body directly awaits a value-returning
+ordinary async function with its single input forwarded unchanged. Require the
+resolved call to be directly awaited outside a lambda and preserve the existing
+fixed-point dispatcher propagation and resource ownership checks. Continue to
+reject actor dependencies, owned scopes, expression transformations, actor helpers,
+closures, unawaited/indirect calls and opaque receipt forwarding in this slice.
+
+Change resolved dispatcher-call validation, add a generated-host feature test,
+and update status and this plan. AC1/AC3 and scoped isolation: interleave two
+host dispatchers through a Handle -> ordinary async function -> target chain,
+verify route, exact message and independent pending values/faults; reject active
+resource scopes, dependencies, non-input arguments, non-direct awaits and
+captures. Preserve all previous actor feature tests and rejection diagnostics.
+Prerequisites #9, #13, #14, #51, #267, #269, #275, #279 and #392 are merged.
+Run focused tests, bootstrap, full verifier and compiler in a fresh short
+snapshot with unchanged guards. #241 remains open for actor helpers, closures,
+general actor bodies, receipts and production dispatch.
+
+
+### Executed checks for this slice
+
+- Focused `ActorInvokeRelayTests` passed after rebuilding the solution so the CLI used the updated compiler. The generated program interleaves two independent hosts through a two-function async chain, verifies exact routing and input identity, preserves pending values and fault identity, and exercises CLI check/compile. Four focused current/prior actor, Invoke and resource-boundary tests passed together; negative cases preserve dependency, live-resource, non-input, statement and capture rejection.
+- `bash .github/ai/bootstrap.sh`: passed. `bash .github/ai/verify.sh /tmp/_`: documentation passed (138 files, 311 links) and automation passed (57); the pinned MCR SDK image pull returned `Forbidden` before the offline compiler container ran. Hosted exact-head isolated checks remain required.
+- `bash scripts/verify-compiler.sh` in fresh `/tmp/_`: passed 18 baseline and 410 feature tests; unchanged report validation accepted the 511,572-byte feature TRX. No old feature test or guard was modified.
+
 ## Scoped slice: pure union message construction
 
 Base `e4d9f51e409399c4cf0d820859a1da5160bd47bc` allows immutable record,

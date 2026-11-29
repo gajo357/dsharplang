@@ -367,8 +367,10 @@ primitive literals and pure boolean `!`,
 statement-free pure branches; arithmetic, arbitrary calls and other statement forms
 remain unsupported. Checked actor
 metadata identifies this body signature.
-Recording tests cover isolated host contexts, exact results and faults. Other
-actor-body shapes remain unimplemented. Direct or transitive actor operations
+Recording tests cover isolated host contexts, exact results and faults. A
+resource-free Handle can also directly await a value-returning ordinary async
+Invoke chain with its single input forwarded unchanged; the scoped dispatcher,
+result and faults remain isolated. Other actor-body shapes remain unimplemented. Direct or transitive actor operations
 are rejected while a locally owned `using` scope is live; without transaction
 classification this conservatively includes ordinary owned resources. Ordinary
 resource awaits and actor operations after cleanup remain supported. This is not
