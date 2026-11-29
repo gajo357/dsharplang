@@ -19,7 +19,9 @@ per attempt; the primitive neither chooses a fallback nor certifies a factory.
 
 Add `src/DSharp.Runtime/ScopedAttemptExecutor.cs` and a new runtime feature test
 under `tests/runtime-features/`. Update implementation status and this plan.
-No project, dependency, existing test, verifier, codec or compiler changes.
+No dependencies, existing tests, verifier, codec or compiler changes. The
+runtime test project output path was subsequently shortened for the CI repair
+recorded below; its assembly identity and test selection remain unchanged.
 
 ## Acceptance mapping and verification
 
