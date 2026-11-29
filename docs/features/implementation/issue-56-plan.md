@@ -210,3 +210,31 @@ and leave one partial draft unmerged.
   exact-head verification is required; no local isolated proof is claimed.
   The single-report compiler verifier was close to its unchanged size limit in
   the previous slice, so its actual hosted result needs particular attention.
+
+### Same-PR compiler report repair plan
+
+Hosted CI #550 ran all 418 compiler features successfully, but the exact-base
+isolated verifier rejected the single feature report as unsafe/oversized under
+the unchanged 512,000-byte cap. Keep the five-level isolated output layout and
+shorten only that test assembly's name, preserving test contents, discovery,
+image, container restrictions, raw-report validation and rejection pilots.
+Apply the same one-line verifier change to the temporary trusted checkout only
+for base `77835086a216aee22fc42c6aeab0061db7cccb5e`, after checking exact
+trusted and candidate hashes and rejecting symlinks. Test the migration's exact
+projection, no-op for other bases and fail-closed behavior; retain historical
+migration fixtures, all checks and existing tests. Rerun host tests and require
+the exact updated head's hosted base, proposed and failure/clean proof.
+
+The migration validates the full verifier and historical output-migration test
+fixture on both sides before writing either; the fixture change only projects
+away this later assembly-name line when exercising the older pinned migration.
+Against a fresh archive of the exact base, both migrated files matched their
+reviewed counterparts and both historical migration suites passed. New tests
+reject changed trusted or candidate files and symlinked paths without partial
+writes, and confirm no change on other bases. Eight focused actor tests passed
+with the shortened assembly layout. Bootstrap, documentation checks (139 files,
+318 links), and 70 automation tests passed. The migrated exact-base harness also
+passed all 66 original automation tests in a disposable committed snapshot.
+Full isolated verification restored
+but the local pinned MCR pull again returned `Forbidden` before container start;
+the exact-head hosted checks remain required.

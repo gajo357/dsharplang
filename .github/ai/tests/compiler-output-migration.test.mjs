@@ -7,7 +7,12 @@ import test from 'node:test';
 import { migrateCompilerOutput } from '../migrate-compiler-output.mjs';
 
 const base = '616e47a1471f9c9a741eedc06122bd7058c41e9f';
-const proposed = readFileSync(new URL('../verify-compiler.mjs', import.meta.url), 'utf8');
+// Project away the later assembly-name-only migration when testing this older
+// output-path migration against its original, pinned verifier bytes.
+const current = readFileSync(new URL('../verify-compiler.mjs', import.meta.url), 'utf8');
+const assemblyLine = '    <AssemblyName>T</AssemblyName>\n';
+assert.equal(current.split(assemblyLine).length, 2, 'Unexpected short-assembly insertion count');
+const proposed = current.replace(assemblyLine, '');
 const start = proposed.indexOf('  // Keep the same five-level test path used by the hosted Compiler workflow.');
 const end = proposed.indexOf('  const features = files(', start);
 assert(start >= 0 && end > start, 'Missing reviewed short-output insertion');
