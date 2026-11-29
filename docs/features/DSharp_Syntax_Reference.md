@@ -20,7 +20,7 @@ that their compiler or runtime implementation is complete.
 
 D# combines F#-inspired inference, expressions and discriminated unions with C#-style braces, calls, comments and familiar operators. Its execution model centres on isolated agents, typed results and explicit application composition.
 
-The [actor handoff](DSharp_Actor_Runtime_Instructions.md) supersedes conflicting actor, service and dispatch examples in older revisions. It adopts one actor contract and three dispatcher operations; exact declaration and registration spelling and runtime fault surface await #51/#54 and #13/#14. The current service implementation remains executable until #240; see [implementation status](DSharp_Implementation_Status.md). Other syntax and feature decisions remain as documented.
+The [actor handoff](DSharp_Actor_Runtime_Instructions.md) supersedes conflicting actor, service and dispatch examples in older revisions. It describes one actor contract and three dispatcher operations. The scoped declaration work in #51 and the design documents for #13/#14 have landed; registration in #54 and exact public fault spelling remain open. The current service implementation remains executable until #240; see [implementation status](DSharp_Implementation_Status.md) for tested behavior. Other syntax and feature decisions remain as documented.
 
 “Agent” is the source-language term used here for an actor/handler definition. It does not imply an AI agent. Syntax examples demonstrate a proposed design; external library APIs shown are illustrative contracts, not claims that packages already exist.
 
