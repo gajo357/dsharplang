@@ -357,8 +357,7 @@ inferred async module function can directly await and return either opaque
 Dispatch receipt through a fully applied nongeneric relay, forwarding only data
 parameters or Unit. Recording tests cover separate receipt kinds, interleaved
 host scopes and faults. Receipt storage, captures, partials, unawaited calls and
-dispatcher operations inside actor
-helpers or lambdas remain unsupported. A resource-free actor Handle whose sole
+dispatcher operations inside lambdas remain unsupported. A resource-free actor Handle whose sole
 result directly invokes a target can also use an explicit host-supplied
 dispatcher. Its message may use the input, sequential proven pure immutable
 locals, record fields/construction, declared union cases with pure payloads,
@@ -370,7 +369,10 @@ metadata identifies this body signature.
 Recording tests cover isolated host contexts, exact results and faults. A
 resource-free Handle can also directly await a value-returning ordinary async
 Invoke chain with its single input forwarded unchanged; the scoped dispatcher,
-result and faults remain isolated. Other actor-body shapes remain unimplemented. Direct or transitive actor operations
+result and faults remain isolated. A resource-free Handle can also directly await
+a same-actor async helper that directly invokes a target, forwarding the single
+input unchanged through both calls. Other actor-body shapes remain unimplemented.
+Direct or transitive actor operations
 are rejected while a locally owned `using` scope is live; without transaction
 classification this conservatively includes ordinary owned resources. Ordinary
 resource awaits and actor operations after cleanup remain supported. This is not
