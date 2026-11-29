@@ -1,5 +1,35 @@
 # Issue #241 — typed actor dispatcher surface
 
+## Scoped slice: directly awaited actor-helper Invoke
+
+Base `348eb4943959aa3c4c4327e69dedc00b33cf56a8` forwards the scoped
+dispatcher through ordinary async relays, but still rejects an actor's own async
+helper that directly invokes a target. Allow only a resource-free Handle whose
+whole body directly awaits one same-actor async helper with its single input
+forwarded unchanged, and a helper whose whole body directly awaits a targeted
+Invoke with its single parameter unchanged. Preserve the dispatcher fixed point,
+internal actor body visibility, exact route and result, and current lifetime
+checks. Reject unused helpers containing Invoke, dependencies, live resources,
+locals, indirect calls, lambdas, altered input and receipt forwarding.
+
+Change actor binding and resolved dispatcher-call validation in
+`src/DSharp.Compiler/Compiler.cs`, add a new generated-host feature test, and
+update status and this plan. AC1/AC3 and scoped isolation: execute two concurrent
+recording hosts, verify exact route and message identity, independent pending
+results and fault identity, plus CLI check/compile. Reject unsupported helper
+shapes, direct construction/capture and resource crossings without changing old
+tests. Prerequisites #9, #13, #14, #51, #267, #279 and #393 are merged. Run
+focused tests, bootstrap, full verifier and compiler in a fresh short snapshot,
+retaining verification guards. #241 remains open for general actor helpers,
+closures, receipts, unrestricted bodies and production dispatch.
+
+
+### Executed checks for this slice
+
+- `ActorHelperInvokeTests` passed generated-host and CLI checks. Seven focused new/prior actor, Invoke, pure-local and resource-boundary tests passed together; existing feature tests were unchanged.
+- `bash .github/ai/bootstrap.sh`: passed. `bash .github/ai/verify.sh /tmp/@`: documentation passed (138 files, 311 links) and automation passed (57); the pinned MCR SDK image pull returned `Forbidden` before the offline compiler container ran. Hosted exact-head isolated checks remain required.
+- `bash scripts/verify-compiler.sh` in fresh `/tmp/@`: all 18 baseline and 411 feature cases passed, but the unchanged 512,000-byte guard rejected the 512,678-byte feature TRX. Repeated the full command in fresh `/tmp/~` using exactly the existing hosted Compiler workflow's temporary `CustomBeforeMicrosoftCommonTargets` short-output layout: 18 baseline and 411 feature cases passed and the unchanged guard accepted the 507,746-byte feature TRX. No old feature test or guard was modified.
+
 ## Scoped slice: actor Handle forwarding through ordinary async functions
 
 Base `447b4628dc230c951badc07bb230d93c1a026c15` threads the scoped

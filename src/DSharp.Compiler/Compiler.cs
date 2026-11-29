@@ -6184,10 +6184,30 @@ public static class Binder
                             {
                                 if (isDispatch || !actorMethodsByBody.TryGetValue(function.Name.Text, out var context) ||
                                     context.Actor.Dependencies.Count != 0 ||
-                                    !context.Methods.TryGetValue("Handle", out var handle) || handle.Id != function.Name.Text ||
-                                    handle.Method.Body.Statements.Any(statement => statement is not LetStatementSyntax) ||
+                                    !context.Methods.TryGetValue("Handle", out var handle) ||
                                     call.Arguments.Count != 1) return false;
-                                ExpressionSyntax result = handle.Method.Body.Result;
+                                var method = handle.Method;
+                                if (handle.Id != function.Name.Text)
+                                {
+                                    var helper = context.Methods.Values.FirstOrDefault(item => item.Id == function.Name.Text);
+                                    if (helper.Method is null || !helper.Method.IsAsync || helper.Method.Parameters.Count != 1 ||
+                                        helper.Method.Body.Statements.Count != 0 || helper.Method.Body.Bindings.Count != 0 ||
+                                        handle.Method.Body.Statements.Count != 0 || handle.Method.Body.Bindings.Count != 0 ||
+                                        call.Arguments[0] is not ValueSyntax argument || argument.Value.Text != helper.Method.Parameters[0].Name.Text)
+                                        return false;
+                                    ExpressionSyntax handleResult = handle.Method.Body.Result;
+                                    while (handleResult is GroupSyntax handleGroup) handleResult = handleGroup.Inner;
+                                    if (handleResult is not AwaitSyntax handleAwait) return false;
+                                    ExpressionSyntax helperOperand = handleAwait.Operand;
+                                    while (helperOperand is GroupSyntax helperGroup) helperOperand = helperGroup.Inner;
+                                    if (helperOperand is not CallSyntax helperCall || helperCall.Name.Text != helper.Method.Name.Text ||
+                                        helperCall.TypeArguments.Count != 0 || helperCall.Arguments.Count != 1 ||
+                                        helperCall.Arguments[0] is not ValueSyntax handleArgument ||
+                                        handleArgument.Value.Text != handle.Method.Parameters[0].Name.Text) return false;
+                                    method = helper.Method;
+                                }
+                                else if (method.Body.Statements.Any(statement => statement is not LetStatementSyntax)) return false;
+                                ExpressionSyntax result = method.Body.Result;
                                 while (result is GroupSyntax group) result = group.Inner;
                                 if (result is not AwaitSyntax awaited) return false;
                                 ExpressionSyntax operand = awaited.Operand;
@@ -8073,7 +8093,11 @@ public static class Binder
             actorMethodsByBody.TryGetValue(owner.Name, out var context) && context.Actor.Dependencies.Count == 0 &&
             context.Methods.TryGetValue("Handle", out var handle) && handle.Id == owner.Name &&
             owner.Body is null && owner.Expression is BoundAwait awaited && ReferenceEquals(awaited.Operand, call) &&
-            explicitAsyncSourceFunctions.Contains(call.Name) && call.Arguments.Count == 1 &&
+            (explicitAsyncSourceFunctions.Contains(call.Name) ||
+             context.Methods.Values.Any(item => item.Id == call.Name && item.Method.IsAsync) &&
+             functionByName.TryGetValue(call.Name, out var helper) && helper.Body is null && helper.Parameters.Count == 1 &&
+             helper.Expression is BoundAwait { Operand: BoundActorInvocation invocation } &&
+             invocation.Message is BoundReference helperInput && helperInput.Name == helper.Parameters[0]) && call.Arguments.Count == 1 &&
             call.Arguments[0] is BoundReference reference && reference.Name == handle.Method.Parameters[0].Name.Text;
         void WalkBound(object? node, Action<object, bool, bool> visit, bool immediateAwait = false, bool inLambda = false)
         {
