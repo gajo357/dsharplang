@@ -1,5 +1,58 @@
 # Issue #241 — typed actor dispatcher surface
 
+## Scoped slice: literal configuration for actor helper Invoke
+
+Base `4016493c4cfbee27360d6fbb8537d7cbdab95a9b` permits a resource-free
+Handle to directly await an actor-owned helper which invokes a target, but only
+when the helper takes the unchanged message as its sole argument. Ordinary async
+Invoke relays already accept literal configuration arguments. Extend the same
+bounded facility to actor helpers: the first helper argument must be the Handle
+input exactly once, and any further arguments must be primitive literals. Permit
+the helper's already-checked pure-data target message to use those parameters.
+Keep helper locals, other arguments, duplicated input, dependencies, resource
+scopes, captures, unawaited effects and same-type transformations rejected.
+
+Update compiler actor-helper validation, the existing generated-host/CLI
+feature suite and implementation status. AC1/AC3: execute a configured helper
+on independent recording hosts, checking route, data, pending result and fault
+identity; reject nonliteral and repeated input, effects and resources. Preserve
+all existing assertions. Prerequisites #9, #13, #14, #51, #267, #279 and
+#393–#397 are merged. Run focused actor tests, bootstrap, full verifier and
+compiler verification in a fresh short snapshot. #241 remains open for general
+helpers, receipts, closures and production dispatch.
+
+### Executed checks
+
+- The initial generated-host/CLI helper transformation test also executed
+  literal integer, string and bool configuration through independent scoped
+  dispatchers, verifying target route, message, pending result and original
+  fault. It rejects effectful, field-derived or duplicate message arguments
+  and active resource scopes. All previous assertions remain. Five focused
+  helper, relay and resource-boundary feature tests passed.
+- `bash .github/ai/bootstrap.sh` passed. `bash .github/ai/verify.sh` passed
+  documentation (138 files, 311 links) and 65 automation tests; the pinned MCR
+  image pull returned `Forbidden` before the offline compiler container ran.
+  Hosted exact-head isolated verification remains required.
+- `bash scripts/verify-compiler.sh` in fresh `/tmp/13` with the existing hosted
+  temporary short-output and test-assembly settings passed all 18 baseline and
+  414 feature tests; the unchanged guard accepted the 510,306-byte feature TRX.
+
+### Same-PR review correction
+
+AGENTS requires existing tests to remain immutable and code edits to have new
+feature tests. Move this slice's generated-host and rejection coverage to a new
+feature test file, restore the prior test exactly and preserve its assertions.
+Repeat the focused checks and all required verification on this branch; hosted
+verification of the new exact head remains required.
+
+The original feature file matches base byte-for-byte; the separate new feature
+test preserves its generated-host, CLI and rejection evidence. Six focused tests
+passed. Bootstrap, documentation (138 files, 311 links) and 65 automation tests
+passed; the full local verifier restored but the pinned MCR pull returned
+`Forbidden` before container execution. Fresh `/tmp/14` compiler verification
+passed 18 baseline and 415 feature tests, and the unchanged report guard
+accepted 511,362 bytes using the existing hosted short-output settings.
+
 ## Scoped slice: pure message transformations in actor helpers
 
 Base `616e47a1471f9c9a741eedc06122bd7058c41e9f` supports a resource-free
