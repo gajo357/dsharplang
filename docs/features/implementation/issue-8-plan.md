@@ -1,5 +1,45 @@
 # Implementation plan: #8 — Reconcile planning documents
 
+## Reviewed handoff status notes
+
+Base `40caa974aa35ce2d013e604df8ad0a75bda78916`. README and bootstrap
+now distinguish the historical baseline, but the first paragraphs of
+`docs/ARCHITECTURE.md` and `docs/LANGUAGE.md` still say the actor declaration
+and runtime contract reviews in #51, #13 and #14 are outstanding and call the
+entire actor runtime unimplemented. All three issues are closed; #54 registration
+remains open. The language introduction also presents the original bootstrap
+and revision 0.3 as the current grammar limit. This conflicts with #8 AC1 and
+the tested status, and may misdirect new contributors.
+
+Update only those introductory status notes and the matching handoff sentence
+in `docs/features/DSharp_Implementation_Instructions.md`. Link the actual
+closed contracts, open registration and current implementation status; retain
+the conceptual nature of old examples and distinguish tested runtime seams
+from unimplemented production delivery. Do not change architecture decisions,
+adopt new syntax, alter policy or claim that a closed design issue implements
+its runtime. Verify issue states and current sources, run documentation
+validation plus `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh` and
+`bash scripts/verify-compiler.sh`, then record actual results. Preserve the
+existing #7 and compiler-code allowlist/command links required by AC2. Keep #8
+open until its full acceptance is independently assessed.
+
+### Verification
+
+- GitHub confirms #13, #14 and #51 are closed and #54 remains open. The
+  merged #13 plan keeps exact public fault spelling subject to review; the
+  implementation status describes the tested dispatcher interface and bounded
+  store seams without claiming production delivery. Only the introductory
+  status notes changed; the conceptual architecture and language details did
+  not adopt new contracts. Existing #7 and coordinator policy/command links
+  remain in the handoff.
+- `bash .github/ai/bootstrap.sh` passed. `bash .github/ai/verify.sh` passed
+  documentation (138 files, 317 links) and all 66 automation tests; its pinned
+  MCR image pull returned `Forbidden` before the offline compiler container ran.
+- `bash scripts/verify-compiler.sh` in fresh `/tmp/19`, using the existing hosted
+  short-output layout, passed 18 baseline and 416 feature tests across 234- and
+  182-case partitions. The unchanged guards accepted the 293,192- and
+  220,695-byte feature reports. Hosted exact-head checks remain required.
+
 ## Current startup order and status table
 
 Base `0718ffaaccd81abd7db83971aaa02ba1608ed72a`. The previous handoff

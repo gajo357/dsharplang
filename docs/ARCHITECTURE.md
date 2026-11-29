@@ -1,10 +1,10 @@
 # Architecture and implementation
 
-The [21 November actor handoff](features/DSharp_Actor_Runtime_Instructions.md) takes precedence over conflicting historical actor, service, worker, queue and dispatch proposals. Its examples are illustrative; declaration and registration spelling and the runtime fault surface require bounded review in #51/#54 and #13/#14. Current executable compiler behavior is recorded in [implementation status](features/DSharp_Implementation_Status.md); the actor runtime is not implemented.
+The [21 November actor handoff](features/DSharp_Actor_Runtime_Instructions.md) takes precedence over conflicting historical actor, service, worker, queue and dispatch proposals. Its examples are illustrative. The checked actor-declaration slice in [#51](https://github.com/gajo357/dsharplang/issues/51) and the design documents for [#13](https://github.com/gajo357/dsharplang/issues/13) and [#14](https://github.com/gajo357/dsharplang/issues/14) have landed; registration in [#54](https://github.com/gajo357/dsharplang/issues/54) and exact public fault spelling remain open. See [implementation status](features/DSharp_Implementation_Status.md) for tested compiler and runtime seams. A production actor dispatcher and application host are not implemented.
 
 This document explains [Feature specification v0.2](design/FEATURES.md).
-Runtime components below are planned. The minimal compiler bootstrap is implemented;
-see [its exact scope](COMPILER_BOOTSTRAP.md).
+Runtime components below describe the target. The original compiler bootstrap is
+implemented; see [its historical scope](COMPILER_BOOTSTRAP.md) and current status.
 Package names and provisional choices are not compatibility guarantees.
 See [Type system and syntax](LANGUAGE.md) for language contracts and the
 [README](../README.md) for motivation.
