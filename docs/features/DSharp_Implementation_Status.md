@@ -58,6 +58,14 @@ No production dispatcher or application host is implemented. #269 adds the
 bounded generated Invoke entry described below. See the
 [runtime seam plan](implementation/issue-267-plan.md).
 
+An internal selected-attempt primitive can acquire one caller-supplied async
+scope, construct one caller-supplied actor and await one typed Handle callback,
+then await scope cleanup on each exit. Controlled tests cover independent
+pending attempts, exact values and faults, cancellation, acquisition/factory
+failure and cleanup precedence. The caller must supply a fresh factory; this
+does not implement selection, claimed invocation, generated-D# host integration,
+durable execution or a public runtime protocol. See [#56's plan](implementation/issue-56-plan.md).
+
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That
 coordinator alone does not establish physical rollback, persistence or restart.

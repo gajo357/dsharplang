@@ -3,7 +3,7 @@
     <IsTestProject>true</IsTestProject>
     <IsPackable>false</IsPackable>
     <AssemblyName>DSR</AssemblyName>
-    <OutputPath>../../artifacts/r/bin/$(Configuration)/</OutputPath>
+    <OutputPath>../../r/bin/$(Configuration)/</OutputPath>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="[17.14.1]" />
