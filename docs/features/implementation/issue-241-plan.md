@@ -23,7 +23,7 @@ helpers, receipts, closures and production dispatch.
 
 ### Executed checks
 
-- The existing generated-host/CLI helper transformation test now also executes
+- The initial generated-host/CLI helper transformation test also executed
   literal integer, string and bool configuration through independent scoped
   dispatchers, verifying target route, message, pending result and original
   fault. It rejects effectful, field-derived or duplicate message arguments
@@ -36,6 +36,22 @@ helpers, receipts, closures and production dispatch.
 - `bash scripts/verify-compiler.sh` in fresh `/tmp/13` with the existing hosted
   temporary short-output and test-assembly settings passed all 18 baseline and
   414 feature tests; the unchanged guard accepted the 510,306-byte feature TRX.
+
+### Same-PR review correction
+
+AGENTS requires existing tests to remain immutable and code edits to have new
+feature tests. Move this slice's generated-host and rejection coverage to a new
+feature test file, restore the prior test exactly and preserve its assertions.
+Repeat the focused checks and all required verification on this branch; hosted
+verification of the new exact head remains required.
+
+The original feature file matches base byte-for-byte; the separate new feature
+test preserves its generated-host, CLI and rejection evidence. Six focused tests
+passed. Bootstrap, documentation (138 files, 311 links) and 65 automation tests
+passed; the full local verifier restored but the pinned MCR pull returned
+`Forbidden` before container execution. Fresh `/tmp/14` compiler verification
+passed 18 baseline and 415 feature tests, and the unchanged report guard
+accepted 511,362 bytes using the existing hosted short-output settings.
 
 ## Scoped slice: pure message transformations in actor helpers
 
