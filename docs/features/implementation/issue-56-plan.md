@@ -121,3 +121,49 @@ failure/clean pilot. Record real results and leave one draft unmerged.
   with the exact-base trusted runtime verifier also restored and staged the
   candidate but hit the same image-pull denial. Hosted exact-head base and
   failure/clean verification is required; no isolated success is claimed here.
+
+## Next slice: generated actor-body integration, before implementation
+
+Base: `a3c51f7cd70aff06ef9ee227879f9e6de2fafa1f`. The scoped
+executor and single-use claim-snapshot seam are merged. Add a new compiler
+feature test that compiles a D# actor with a declared asynchronous resource,
+then runs the generated internal Handle body through the merged runtime seams
+in a host-only test process. Bind two distinct generated resources to controlled
+substitute dependencies, claim two distinct volatile invocations, suspend both
+handles, and prove independent messages, completion and awaited cleanup. The
+failure case must preserve the thrown fault while still releasing its resource.
+
+The compiler currently lowers Handle to an internal static body; a test-only
+per-attempt holder supplies the resource. This is not a generated actor instance
+or a production host, registry, live-lease fence, public API, completion commit
+or proof of durable execution. Do not expose direct actor construction to D#.
+Use the existing `DSR` test-friend assembly solely for this host fixture; change
+no existing tests, compiler/runtime source, project/dependency or verifier files.
+Update this plan and implementation status with exact tested behavior.
+
+Acceptance evidence: compile the actual D# source; construct separate generated
+resources and messages from real claims; invoke the generated Handle once per
+attempt; hold the handles and releases independently; check result, fault and
+cleanup. #56 remains open for real actor instances, scoped binding/selection,
+ownership fencing and production host integration. Run the focused feature,
+bootstrap/full and compiler checks, plus the applicable runtime checks. Retain
+the report guards and record any local isolation limitation and hosted evidence.
+
+### Verification for generated actor-body integration
+
+- The focused generated-body test passed. The runtime verifier passed 2
+  baseline and 388 feature tests; its unchanged feature-report guard accepted
+  508,153 bytes.
+- Bootstrap, documentation checks (139 files, 318 links) and 66 automation
+  tests passed. The compiler verifier passed 18 baseline and 417 features in
+  two disjoint partitions; unchanged report guards accepted 298,148 and 223,615
+  bytes.
+- An unpartitioned host run passed all 417 compiler features but its 513,609-byte
+  report exceeded the unchanged 512,000-byte guard. Substituting both host
+  assembly-path spellings with the shorter hosted-path spellings gives a
+  size-only estimate of 511,107 bytes, not a hosted run or isolated proof;
+  timestamp and environment differences may change the actual report. Hosted
+  exact-head verification is necessary to resolve this tight margin.
+- Full and exact-base isolated compiler attempts restored, but the pinned MCR
+  image pull returned `Forbidden` before either container started. No isolated
+  clean or failure proof is claimed locally.
