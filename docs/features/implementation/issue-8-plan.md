@@ -1,5 +1,49 @@
 # Implementation plan: #8 — Reconcile planning documents
 
+## Syntax-reference status and acceptance audit
+
+Base `fafe57129daf1e70c4f5b2aac97886b38f98cd3c`. The syntax reference's
+introduction still says the #51 declaration and #13/#14 contract work awaits
+review, although those scoped issues have closed; its companion status points
+to revision 0.3 while the reference and handoff are revision 0.4. Correct
+only those entry-point status statements, preserving illustrative examples,
+open #54 registration, unsettled public fault spelling and all provisional
+syntax/contract decisions. Do not change language semantics or adopt a public
+runtime API.
+
+Audit #8's three criteria against the current handoff: distinguish historical
+bootstrap from current evidence and genuinely provisional APIs (AC1/AC3),
+verify links to the bootstrap and implemented #7 and compare the coordinator
+allowlist and verification commands to actual policy/scripts (AC2). Record
+the results without claiming issue completion if a material criterion remains
+unmet. Run documentation validation, `bash .github/ai/bootstrap.sh`,
+`bash .github/ai/verify.sh` and `bash scripts/verify-compiler.sh`, and record
+actual results. No source, existing test, dependency, policy or verifier edit.
+
+### Acceptance audit and verification
+
+- AC1: #102 and merged #400–#402 reconcile the handoff, bootstrap, README and
+  introductory architecture/language status. This change corrects the last
+  matching stale review note in the syntax-reference introduction. The former
+  documentation-only state is explicitly historical; provisional syntax,
+  #54 registration and public fault spelling remain open.
+- AC2: README links the historical bootstrap and implemented #7; the handoff
+  links the actual policy and lists all six current compiler-code allowlist
+  globs and the three required commands. The audit compared them directly to
+  `.github/ai/policy.json`, AGENTS and the existing scripts.
+- AC3: current implementation status distinguishes tested compiler/runtime
+  seams from unimplemented production delivery and links the current syntax
+  reference without treating draft examples as implemented. No code or public
+  contract is changed. These checks complete #8's scoped criteria; the issue
+  remains open until this PR is merged and GitHub confirms closure.
+- `bash .github/ai/bootstrap.sh` passed. `bash .github/ai/verify.sh` passed
+  documentation (138 files, 317 links) and 66 automation tests; the pinned MCR
+  image pull returned `Forbidden` before the offline compiler container ran.
+- `bash scripts/verify-compiler.sh` in fresh `/tmp/20`, using the existing hosted
+  short-output layout, passed 18 baseline and 416 feature tests across 234- and
+  182-case partitions. The unchanged guards accepted the 293,192- and
+  220,695-byte feature reports. Hosted exact-head checks remain required.
+
 ## Reviewed handoff status notes
 
 Base `40caa974aa35ce2d013e604df8ad0a75bda78916`. README and bootstrap

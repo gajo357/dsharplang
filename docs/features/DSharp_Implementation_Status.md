@@ -492,7 +492,7 @@ external interoperability guarantee follows from this lowering. See the
 | Remaining language syntax | Unsupported, explicit diagnostics | Not implemented |
 | Production worker/queue execution, end-to-end durability, interop and LSP | Not implemented | The tested runtime interface and bounded store seams described above do not establish production delivery |
 
-Preserve syntax reference revision 0.3 selected behaviour and the adopted
+Preserve the syntax reference's selected behaviour and the adopted
 [DEC-02 grammar contract](implementation/DEC-02.md); freeze other provisional
 contracts before implementing them. Worker-call failure representation,
 queue lifecycle, durable serialization, middleware, authorization capability
