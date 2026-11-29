@@ -74,6 +74,13 @@ claims, decode failure and competing starts. This does not revalidate leases,
 prevent copied claims, implement binding or selection, run generated actors,
 or establish durable execution.
 
+A host-only integration test compiles a D# actor body with an asynchronous
+declared resource and runs two volatile claimed attempts through the internal
+seams. Distinct substitute dependencies suspend independently; the test checks
+message isolation, result and fault propagation, and awaited cleanup. Generated
+Handle bodies are still static, and the per-attempt holder is test code: this
+does not implement generated actor instances or a production host.
+
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That
 coordinator alone does not establish physical rollback, persistence or restart.
