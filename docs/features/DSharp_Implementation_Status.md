@@ -370,8 +370,9 @@ Recording tests cover isolated host contexts, exact results and faults. A
 resource-free Handle can also directly await a value-returning ordinary async
 Invoke chain with its input forwarded once alongside primitive literals; the
 scoped dispatcher, result and faults remain isolated. A resource-free Handle can also directly await
-a same-actor async helper that directly invokes a target, forwarding the single
-input unchanged through both calls. Generated-host tests also verify Unit and
+a same-actor async helper that directly invokes a target. The Handle forwards
+its input unchanged; the helper can forward it or adapt it using proven pure data
+into a distinct target message type. Generated-host tests also verify Unit and
 business Result.Error values on this helper path, with independent host contexts.
 Other actor-body shapes remain unimplemented.
 Direct or transitive actor operations

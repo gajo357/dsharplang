@@ -1,5 +1,37 @@
 # Issue #241 — typed actor dispatcher surface
 
+## Scoped slice: pure message transformations in actor helpers
+
+Base `616e47a1471f9c9a741eedc06122bd7058c41e9f` supports a resource-free
+Handle directly awaiting a same-actor async helper that directly invokes a
+target, but the helper must pass its input unchanged. Permit its target message
+to adapt its input into a distinct target message type using the existing
+recursively checked pure-data subset (records, union cases, fields, literals
+and proven pure boolean or conditional expressions). Same-type copied messages
+remain outside this slice. The Handle must still directly forward its own
+input; helper and Handle locals, calls, dependencies, resource scopes, captures,
+unawaited effects and receipt forwarding remain rejected.
+
+Change the helper's bound-message validation and resolved dispatcher relay;
+add a generated-host feature test; update this plan and implementation status.
+AC1/AC3: transform distinct actor input/output record types, interleave two
+recording hosts, verify target route, values, pending results and fault identity,
+and reject effects nested in the message, unsupported helper shapes and active
+resources. Preserve every existing feature test and diagnostic, including the
+current same-type transformation rejection. Trusted verifier and report guards
+remain intact.
+Prerequisites #9, #13, #14, #51, #267, #279, #394, #395 and #396 are merged.
+Run focused tests, bootstrap, full verifier and compiler in a fresh short
+snapshot. #241 remains open for general helpers, receipts, closures and production
+dispatch.
+
+
+### Executed checks for this slice
+
+- The new `ActorHelperTransformTests` passed generated-host and CLI checks for adapting distinct input/output records through two isolated recording hosts, with exact route, values, pending results and fault identity. Nine focused new/prior actor, Invoke and resource-boundary tests passed together. An exploratory broader same-type copy conflicted with an existing negative assertion; the final distinct-type adapter leaves that assertion and every existing feature test unchanged.
+- `bash .github/ai/bootstrap.sh`: passed. `bash .github/ai/verify.sh /tmp/=`: documentation passed (138 files, 311 links) and automation passed (61); the pinned MCR SDK image pull returned `Forbidden` before the offline compiler container ran. Hosted exact-head isolated checks remain required.
+- `bash scripts/verify-compiler.sh` in fresh `/tmp/=` with the existing hosted short-output layout passed 18 baseline and 414 feature tests; the unchanged guard accepted the 511,142-byte feature TRX. No existing feature test or guard was modified.
+
 ## Scoped slice: Unit and business-error actor-helper results
 
 Base `a0ef58dd7c787565c918c3b7ede67b94fb6f27ee` supports a narrow
