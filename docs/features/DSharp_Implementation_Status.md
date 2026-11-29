@@ -78,8 +78,15 @@ A host-only integration test compiles a D# actor body with an asynchronous
 declared resource and runs two volatile claimed attempts through the internal
 seams. Distinct substitute dependencies suspend independently; the test checks
 message isolation, result and fault propagation, and awaited cleanup. Generated
-Handle bodies are still static, and the per-attempt holder is test code: this
-does not implement generated actor instances or a production host.
+Handle bodies are static, and that test's per-attempt holder is test code: it
+does not establish a generated actor instance or a production host.
+
+The compiler now also emits internal per-attempt actor instance wrappers around
+the existing checked Handle bodies. A host-only test creates distinct generated
+instances with separate resource dependencies, executes them through the
+claim/scope seams, and checks an actor without dependencies and one with a scoped
+dispatcher. This does not register actors, acquire resources, fence claims,
+or make actor construction available to D# application code.
 
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That

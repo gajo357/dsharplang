@@ -44,6 +44,7 @@ try {
   writeFileSync(join(stage, 'test-output.targets'), `<Project>
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'DSharp.Compiler.Tests'">
     <OutputPath>../../t/a/b/c/d/</OutputPath>
+    <AssemblyName>T</AssemblyName>
   </PropertyGroup>
 </Project>\n`, { flag: 'wx' });
   const features = files(join(stage, 'tests/features')).some(p => p.endsWith('.cs'));

@@ -167,3 +167,74 @@ the report guards and record any local isolation limitation and hosted evidence.
 - Full and exact-base isolated compiler attempts restored, but the pinned MCR
   image pull returned `Forbidden` before either container started. No isolated
   clean or failure proof is claimed locally.
+
+## Next slice: internal generated actor instances, before implementation
+
+Base: `77835086a216aee22fc42c6aeab0061db7cccb5e`. The previous
+integration proves static generated Handle bodies with test-only holders, but
+#56 explicitly requires a fresh actor instance per attempt. Emit a private-to-
+generated-code instance wrapper for each already-checked actor. Its constructor
+stores the declared borrowed dependencies and, where required, the scoped
+dispatcher. Its internal Handle method forwards one message and those exact
+dependencies to the existing internal generated Handle body. The executor's
+caller constructs a new instance per attempt; this change does not expose D#
+actor construction, change route selection or public runtime APIs, register
+actors, acquire/release resources, fence claims, or implement a production host.
+
+Edit the compiler emitter and add a new compiler feature test, plus this plan
+and implementation status. Preserve the old static bodies and all existing
+tests and behavior. The test must compile real D# actors, instantiate two
+distinct generated wrappers using separate async resource dependencies in a
+host-only test, and execute them through the merged claim/scope seams. Prove
+independent suspended calls, exact values/faults and awaited scope cleanup;
+also cover a no-dependency actor and a dispatcher-bearing actor without exposing
+application-level direct calls. Exercise real generated code, not text alone.
+Actual host registration, lifecycle/fencing and full #56 acceptance remain open.
+
+Run focused tests, bootstrap/full verifier, runtime and compiler regression;
+retain all guards, trusted verification and existing tests. Record exact results
+and leave one partial draft unmerged.
+
+### Verification for generated actor instances
+
+- The new generated-instance host test and seven existing actor regressions
+  passed. The test exercises distinct actual generated wrappers and resources
+  through volatile claims, plus no-dependency and scoped-dispatcher actors.
+- The runtime verifier passed 2 baseline and 388 feature tests; the unchanged
+  feature-report guard accepted 508,153 bytes. The compiler verifier passed 18
+  baseline and 418 features in two disjoint guarded partitions (299,364 and
+  223,615 bytes). Bootstrap, documentation checks for 139 files and 318 links,
+  and all 66 automation tests passed.
+- Full and exact-base isolated compiler attempts restored but could not start
+  their pinned containers because the MCR pull returned `Forbidden`. Hosted
+  exact-head verification is required; no local isolated proof is claimed.
+  The single-report compiler verifier was close to its unchanged size limit in
+  the previous slice, so its actual hosted result needs particular attention.
+
+### Same-PR compiler report repair plan
+
+Hosted CI #550 ran all 418 compiler features successfully, but the exact-base
+isolated verifier rejected the single feature report as unsafe/oversized under
+the unchanged 512,000-byte cap. Keep the five-level isolated output layout and
+shorten only that test assembly's name, preserving test contents, discovery,
+image, container restrictions, raw-report validation and rejection pilots.
+Apply the same one-line verifier change to the temporary trusted checkout only
+for base `77835086a216aee22fc42c6aeab0061db7cccb5e`, after checking exact
+trusted and candidate hashes and rejecting symlinks. Test the migration's exact
+projection, no-op for other bases and fail-closed behavior; retain historical
+migration fixtures, all checks and existing tests. Rerun host tests and require
+the exact updated head's hosted base, proposed and failure/clean proof.
+
+The migration validates the full verifier and historical output-migration test
+fixture on both sides before writing either; the fixture change only projects
+away this later assembly-name line when exercising the older pinned migration.
+Against a fresh archive of the exact base, both migrated files matched their
+reviewed counterparts and both historical migration suites passed. New tests
+reject changed trusted or candidate files and symlinked paths without partial
+writes, and confirm no change on other bases. Eight focused actor tests passed
+with the shortened assembly layout. Bootstrap, documentation checks (139 files,
+318 links), and 70 automation tests passed. The migrated exact-base harness also
+passed all 66 original automation tests in a disposable committed snapshot.
+Full isolated verification restored
+but the local pinned MCR pull again returned `Forbidden` before container start;
+the exact-head hosted checks remain required.
