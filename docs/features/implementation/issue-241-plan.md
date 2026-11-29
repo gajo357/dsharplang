@@ -1,5 +1,77 @@
 # Issue #241 — typed actor dispatcher surface
 
+## Scoped slice: actor helper message argument position
+
+Base `809387c093253ba980171e9dafcdad07b7a84af4` accepts literal
+configuration after an unchanged Handle input for actor-owned Invoke helpers,
+while ordinary async Invoke relays already allow that input in any argument
+position. Remove this arbitrary difference: require exactly one unchanged
+Handle input in any helper argument position and require all remaining
+arguments to be primitive literals. Determine the helper's corresponding
+message parameter by that position when preserving the same-type transformation
+rejection. Keep all current purity, resource, dependency, capture, local and
+direct-await restrictions and existing tests unchanged.
+
+Update actor-helper validation and status, and add a new feature test. AC1/AC3:
+execute both message-last and message-middle configured helpers through isolated
+recording hosts, with route, values, pending results and fault identity. Reject
+duplicated, omitted and computed inputs, nonliteral arguments and active
+resources, including same-type transformations when the input is not first.
+Prerequisites #9, #13, #14, #51, #267, #279 and #393–#398 are merged. Run
+focused tests, bootstrap, full verifier and compiler verification with unchanged
+guards. No public syntax or runtime contract changes; #241 remains open for
+general helpers, receipts, closures and production dispatch.
+
+### Executed checks
+
+- Same-PR CI repair plan: hosted Compiler #522 passed 18 baseline and all 416
+  features but rejected its oversized TRX. The separate trusted CI #529 passed.
+  Partition the standalone compiler feature run using complementary VSTest
+  fully-qualified-class-name filters for `DSharp.Tests.A` through `M` and all
+  remaining tests. Validate both nonempty reports with the unchanged per-report
+  512,000-byte guard, verify identity sets are disjoint and their reported
+  method classes are in the expected partition even with custom display names,
+  retain every test and both reports, and test failure, skip, missing, duplicate
+  and wrong-partition rejection. Do not alter the trusted isolated verifier,
+  pinned image, CI protections or the existing report guard. Compare the sum
+  of real partition results with the 416-test unpartitioned baseline, and rerun
+  hosted Compiler and CI on the exact repaired head.
+
+### Same-PR CI repair evidence
+
+- Hosted Compiler #522 ran all 18 baseline and 416 feature tests, then failed
+  the unchanged size guard. CI #529's trusted isolated verifier and pilots
+  passed without modification.
+- A real unpartitioned rehearsal discovered 416 passing feature test IDs. The
+  final complementary filters ran 234 and 182 feature cases in a fresh `/tmp/16`
+  snapshot; the combined 416 IDs exactly matched the unpartitioned set with no
+  missing, extra or duplicate IDs. The raw TRX files were 293,192 and 220,695
+  bytes and each passed the unchanged 512,000-byte guard; all 18 baseline tests
+  passed. The final checker also accepted those exact reports after its method
+  identity checks were tightened.
+- New automation controls pass for custom display names and reject failures,
+  skips, missing reports, duplicated identities, wrong partitions, missing
+  method information, oversized and symlinked reports. Bootstrap, docs (138
+  files, 311 links) and all 66 automation tests passed. The local full verifier
+  restored but the pinned MCR image pull returned `Forbidden`; hosted exact-head
+  Compiler and trusted CI remain required.
+
+- Seven focused actor helper, Invoke relay and resource-boundary tests passed.
+  The new feature test executes middle- and last-position inputs with scoped
+  host isolation and CLI check/compile. It rejects duplicate, computed and
+  nonliteral arguments, live resource scopes, and same-type transformations
+  both within one module and across imports. Existing feature files are unchanged.
+- `bash .github/ai/bootstrap.sh` passed. `bash .github/ai/verify.sh` passed
+  documentation (138 files, 311 links) and 65 automation tests; the pinned MCR
+  image pull returned `Forbidden` before the offline compiler container ran.
+  Hosted exact-head isolation remains required.
+- `bash scripts/verify-compiler.sh` in fresh `/tmp/15` passed all 18 baseline
+  and 416 feature tests, but its 512,421-byte TRX exceeded the unchanged guard.
+  A fresh `/tmp/,` run using the existing hosted one-character checkout and
+  temporary short-output/assembly layout passed all 18 and 416 tests and the
+  unchanged guard accepted 511,589 bytes. Hosted exact-head checks must confirm
+  this result on their runner; no guard, test or verifier was weakened.
+
 ## Scoped slice: literal configuration for actor helper Invoke
 
 Base `4016493c4cfbee27360d6fbb8537d7cbdab95a9b` permits a resource-free
