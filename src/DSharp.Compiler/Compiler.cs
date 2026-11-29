@@ -6201,8 +6201,8 @@ public static class Binder
                                     while (helperOperand is GroupSyntax helperGroup) helperOperand = helperGroup.Inner;
                                     if (helperOperand is not CallSyntax helperCall || helperCall.Name.Text != helper.Method.Name.Text ||
                                         helperCall.TypeArguments.Count != 0 || helperCall.Arguments.Count != helper.Method.Parameters.Count ||
-                                        helperCall.Arguments[0] is not ValueSyntax handleArgument ||
-                                        handleArgument.Value.Text != handle.Method.Parameters[0].Name.Text) return false;
+                                        helperCall.Arguments.Count(argument => argument is ValueSyntax handleArgument &&
+                                            handleArgument.Value.Text == handle.Method.Parameters[0].Name.Text) != 1) return false;
                                     method = helper.Method;
                                 }
                                 else if (method.Body.Statements.Any(statement => statement is not LetStatementSyntax)) return false;
@@ -8055,12 +8055,27 @@ public static class Binder
             else if (requiresDispatcher && actorMethodsByBody.TryGetValue(function.Name.Text, out var helperContext))
             {
                 var helper = helperContext.Methods.Values.Single(method => method.Id == function.Name.Text).Method;
+                var handle = helperContext.Methods["Handle"].Method;
+                ExpressionSyntax handleResult = handle.Body.Result;
+                while (handleResult is GroupSyntax handleGroup) handleResult = handleGroup.Inner;
+                if (handleResult is not AwaitSyntax handleAwait)
+                    Fail("DS2047", helper.Name, "Actor helper requires a directly awaited Handle call.");
+                ExpressionSyntax handleOperand = ((AwaitSyntax)handleResult).Operand;
+                while (handleOperand is GroupSyntax helperGroup) handleOperand = helperGroup.Inner;
+                if (handleOperand is not CallSyntax helperCall || helperCall.Arguments.Count != helper.Parameters.Count)
+                    Fail("DS2047", helper.Name, "Actor helper requires a directly awaited Handle call.");
+                var inputPositions = ((CallSyntax)handleOperand).Arguments.Select((argument, index) => (argument, index))
+                    .Where(item => item.argument is ValueSyntax value && value.Value.Text == handle.Parameters[0].Name.Text)
+                    .Select(item => item.index).ToArray();
+                if (inputPositions.Length != 1)
+                    Fail("DS2047", helper.Name, "Actor helper requires the Handle input exactly once.");
+                var inputParameter = helper.Parameters[inputPositions[0]];
                 var allowed = helper.Parameters.Select(parameter => parameter.Name.Text).ToHashSet(StringComparer.Ordinal);
                 if (body.Block.Statements.Count != 0 || body.Block.Locals.Count != 0 ||
                     body.Block.Result is not BoundAwait { Operand: BoundActorInvocation invocation } ||
                     !PureActorData(invocation.Message, allowed) ||
-                    invocation.InputType == function.Parameters[0].Type.Text &&
-                    (invocation.Message is not BoundReference reference || reference.Name != helper.Parameters[0].Name.Text))
+                    invocation.InputType == function.Parameters[inputPositions[0]].Type.Text &&
+                    (invocation.Message is not BoundReference reference || reference.Name != inputParameter.Name.Text))
                     Fail("DS2047", helper.Name, "Actor helper messages must use only proven immutable data.");
             }
             if (body.Type != "<never>" && body.Type != "<null>" && !IsNullable(body.Type) && body.Type != function.ReturnType.Text && (function.ReturnType.Text is "string" or "char"))
@@ -8113,8 +8128,9 @@ public static class Binder
              context.Methods.Values.Any(item => item.Id == call.Name && item.Method.IsAsync) &&
              functionByName.TryGetValue(call.Name, out var helper) && helper.Body is null && helper.Parameters.Count >= 1 &&
              helper.Expression is BoundAwait { Operand: BoundActorInvocation } &&
-             call.Arguments.Count == helper.Parameters.Count && IsRelayInput(call.Arguments[0], handle.Method.Parameters[0].Name.Text) &&
-             call.Arguments.Skip(1).All(IsRelayLiteral));
+             call.Arguments.Count == helper.Parameters.Count &&
+             call.Arguments.Count(argument => IsRelayInput(argument, handle.Method.Parameters[0].Name.Text)) == 1 &&
+             call.Arguments.All(argument => IsRelayInput(argument, handle.Method.Parameters[0].Name.Text) || IsRelayLiteral(argument)));
         void WalkBound(object? node, Action<object, bool, bool> visit, bool immediateAwait = false, bool inLambda = false)
         {
             if (node is null or string) return;
