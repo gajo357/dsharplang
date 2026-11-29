@@ -88,6 +88,12 @@ claim/scope seams, and checks an actor without dependencies and one with a scope
 dispatcher. This does not register actors, acquire resources, fence claims,
 or make actor construction available to D# application code.
 
+An internal attempt-owned resource scope supports caller-supplied asynchronous
+acquisition and release, including partial setup failure, cancellation,
+reverse-order cleanup and shared concurrent disposal. Tests connect it to the
+scoped executor and check that all releases are attempted even after failures.
+This does not register providers or bind generated resources automatically.
+
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That
 coordinator alone does not establish physical rollback, persistence or restart.
