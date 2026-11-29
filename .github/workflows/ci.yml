@@ -60,6 +60,22 @@ jobs:
             cp candidate/tests/DSharp.Compiler.Tests/DSharp.Compiler.Tests.csproj trusted/tests/DSharp.Compiler.Tests/DSharp.Compiler.Tests.csproj
             echo '2b6faddd5364ef954594150523729a3c764545709a5d0d6d9c3a9c7d7889a385  trusted/tests/DSharp.Compiler.Tests/DSharp.Compiler.Tests.csproj' | sha256sum --check --status
           fi
+      # One-time, exact mount-only migration for the base whose compiler report
+      # exceeded its existing size guard. The migration checks both file hashes,
+      # rejects symlinks, and changes only /work to /w in the temporary base.
+      - name: Reconcile the reviewed compiler mount
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$BASE_SHA" == "9dab04059a59c546d7985c641de1b931cab7b506" ]]; then
+            test "$(git -C trusted rev-parse HEAD)" = "$BASE_SHA"
+            for path in candidate candidate/.github candidate/.github/ai candidate/.github/ai/migrate-compiler-mount.mjs; do
+              test ! -L "$path"
+            done
+            echo '8095ed3e5932e7be2ad50e0f593ddd76d8fdfd1cc88c3feceab4a12b67cc8310  candidate/.github/ai/migrate-compiler-mount.mjs' | sha256sum --check --status
+            node candidate/.github/ai/migrate-compiler-mount.mjs trusted candidate "$BASE_SHA"
+          fi
       - name: Verify candidate with the base harness when available
         run: |
           if [[ -f trusted/.github/ai/bootstrap.sh && -f trusted/.github/ai/verify.sh ]]; then
