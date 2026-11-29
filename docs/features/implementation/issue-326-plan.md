@@ -1,5 +1,66 @@
 # Issue #326: application agent guidance and example
 
+## Acceptance audit
+
+Base `72aeeaa077a60d98f3882b63b89ffc5c8f1824ab`. #326 is P0. Its
+application template, project-owned example, version-matched example reference
+and automated behavioral verifier have landed in reviewed slices. The two
+remaining local #326 branches are the exact reviewed heads of merged #352 and
+#362; both landed trees match their source trees and both merge commits are on
+main. There is no open owner PR or remote #326 branch. Audit the live issue's
+complete criteria before proposing closure rather than inventing new example
+behavior. SDK generation, packaging and upgrade mechanics remain AI-04 work;
+do not imply a production actor runtime is implemented.
+
+Inspect the actual template and example imports, guidance, links and source;
+verify the documented command from the example root; run the existing
+fresh-source, code-reference, negative-control and application automation; and
+run the real supported Claude Code 2.1.332 import test with its existing local
+mock. Map each criterion to concrete evidence and leave #326 open if any
+material requirement is unmet. Update this plan with results; do not change
+application code, docs, tests, public APIs, dependencies or policy merely to
+make an audit. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`
+and `bash scripts/verify-compiler.sh` with unchanged guards. A closing keyword
+is appropriate only if the full scoped criteria are evidenced; actual closure
+must be confirmed after a later reviewed merge.
+
+### Acceptance evidence and verification
+
+- The fresh-source automation verifies both example-root and template
+  `AGENTS.md` files and exact one-line `CLAUDE.md` imports. The template calls
+  itself a scaffold source and keeps application edits project-owned. The real
+  Claude Code 2.1.332 executable (SHA-256
+  `a2df1f41bb00250992926420d0063f89b127cb81abdd284dbefb80c50ff1d026`)
+  passed the existing local-mock relative-import checks for both files; controls
+  without imports omitted the guidance. This is version-specific evidence,
+  not a claim about every Claude version.
+- The example guidance links its actual source, quick reference, status,
+  syntax and verifier. Documentation validation passed (138 files, 317 links),
+  and the existing reference tests verify source excerpts and reject unverified
+  D# blocks. The actual documented command from the example root checked,
+  compiled and executed both files and returned 42. Eleven focused application,
+  reference, negative-control and Claude-safety tests passed, including a fresh
+  committed snapshot and independent observation of immutable updates.
+- Guidance requires updating affected docs/examples with syntax or API changes
+  and distinguishes supported compiler behavior from unimplemented production
+  runtime behavior. No public syntax or API change is made by this audit.
+  Supported-example documentation and verification coordinate in the checked
+  files/tests; this does not claim completion of broader AI-01/02 deliverables.
+  SDK initialization, documentation packaging and upgrade mechanics remain
+  separate AI-04 work, as the issue specifies, and are not claimed implemented.
+- `bash .github/ai/bootstrap.sh` passed. `bash .github/ai/verify.sh` passed
+  documentation and all 66 automation tests; its pinned MCR image pull returned
+  `Forbidden` before the offline compiler container ran.
+- `bash scripts/verify-compiler.sh` in fresh `/tmp/21`, using the existing
+  hosted short-output layout, passed 18 baseline and 416 feature tests across
+  234- and 182-case partitions. The unchanged guards accepted the 293,192- and
+  220,695-byte reports. Hosted exact-head checks remain required.
+
+These results cover #326's stated supported-example criteria. The issue remains
+open until this completion PR is reviewed and merged; confirm actual GitHub
+closure then. Earlier slices' deferral of broader AI-01/02/04 work remains
+accurate for those separate deliverables.
+
 ## Follow-on: independently observe stock snapshots
 
 Base `30904529bf42ddb3b885b3a1e4a64506291717ca` executes the application
