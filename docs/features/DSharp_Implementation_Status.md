@@ -371,7 +371,9 @@ resource-free Handle can also directly await a value-returning ordinary async
 Invoke chain with its input forwarded once alongside primitive literals; the
 scoped dispatcher, result and faults remain isolated. A resource-free Handle can also directly await
 a same-actor async helper that directly invokes a target, forwarding the single
-input unchanged through both calls. Other actor-body shapes remain unimplemented.
+input unchanged through both calls. Generated-host tests also verify Unit and
+business Result.Error values on this helper path, with independent host contexts.
+Other actor-body shapes remain unimplemented.
 Direct or transitive actor operations
 are rejected while a locally owned `using` scope is live; without transaction
 classification this conservatively includes ordinary owned resources. Ordinary
