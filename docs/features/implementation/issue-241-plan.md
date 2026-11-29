@@ -24,6 +24,27 @@ verifier and compiler with the unchanged guards using a fresh short snapshot.
 dispatch.
 
 
+### Same-PR CI repair plan
+
+Hosted CI #517 built successfully and passed 18 baseline and 412 feature tests,
+but the trusted base compiler verifier rejected the resulting TRX as oversized;
+subsequent pilot artifact steps had no files. Shorten only the isolated compiler
+container mount from `/work` to `/w`, retaining offline execution, all guard
+limits, trusted tests, security flags and evidence. For this exact base only,
+apply a hash-checked, symlink-safe path migration to the temporary trusted
+checkout before base verification; refuse changed content and leave other bases
+untouched. Add focused migration tests for reviewed content, tampering and unsafe
+paths, and exercise the existing compiler/runtime negative and clean pilots in
+hosted CI at the repaired exact head. No test, check or report guard is removed.
+
+### Same-PR CI repair evidence
+
+- CI #517 built and ran all 18 baseline and 412 feature tests successfully, then the trusted base verifier rejected the feature TRX as oversized; its 512,000-byte guard remains unchanged.
+- Four focused migration tests pass: exact reviewed base and verifier only, changed trusted/candidate bytes rejected, symlinked files/parents rejected, and workflow pin verified. A fresh archive of exact base `9dab04059a59c546d7985c641de1b931cab7b506` migrated to bytes identical to the candidate verifier with no other archive differences; a tampered base failed closed unchanged.
+- Bootstrap and documentation passed (138 files, 311 links), and all 61 automation tests passed. The full local verifier reached the known pinned MCR pull `Forbidden` before container execution.
+- The exact-base migrated isolated verifier restored its dependencies, then hit the same pinned MCR `Forbidden` before container execution. Hosted exact-head trusted base and compiler/runtime failure/clean pilots remain required.
+- `bash scripts/verify-compiler.sh` in fresh `/tmp/!` with the existing hosted short-output layout passed 18 baseline and 412 feature tests; the unchanged report guard accepted 508,867 bytes.
+
 ### Executed checks for this slice
 
 - `ActorRelayArgumentTests` passed generated-host and CLI checks, including a literal before the actor input, separate transformed target messages, independent pending results and fault identity. Eight focused new/prior actor, Invoke and resource-boundary tests passed together; existing feature tests were unchanged.
