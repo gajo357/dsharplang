@@ -10066,6 +10066,40 @@ public static class CSharpEmitter
                 output.Append("        }\n        catch (").Append(signalType).Append("<").Append(CType(function.ReturnType)).Append("> __dsharp_return)\n        {\n            return __dsharp_return.Value;\n        }\n");
             output.Append("    }\n");
         }
+        // Actor instances are internal execution objects. D# application code
+        // still cannot construct them or call Handle directly; the host supplies
+        // per-attempt borrowed dependencies and, when needed, its dispatcher.
+        SetTypeParameters(Array.Empty<string>(), Array.Empty<bool>());
+        for (var actorIndex = 0; actorIndex < module.Actors.Count; actorIndex++)
+        {
+            var actor = module.Actors[actorIndex];
+            var handle = module.Functions.Single(function => function.Name == actor.ImplementationName);
+            var actorType = UniqueGlobal("__DSharp_Actor_" + actorIndex.ToString(CultureInfo.InvariantCulture));
+            var dependencyCount = handle.Parameters.Count - 1;
+            output.Append("    internal sealed class @").Append(actorType).Append("\n    {\n");
+            if (handle.RequiresDispatcher)
+                output.Append("        private readonly global::DSharp.Runtime.IActorDispatcher __dispatcher;\n");
+            for (var i = 0; i < dependencyCount; i++)
+                output.Append("        private readonly ").Append(CType(handle.ParameterTypes[i])).Append(" __dependency").Append(i).Append(";\n");
+            output.Append("        internal @").Append(actorType).Append("(");
+            var constructorArguments = new List<string>();
+            if (handle.RequiresDispatcher)
+                constructorArguments.Add("global::DSharp.Runtime.IActorDispatcher dispatcher");
+            for (var i = 0; i < dependencyCount; i++)
+                constructorArguments.Add(CType(handle.ParameterTypes[i]) + " dependency" + i.ToString(CultureInfo.InvariantCulture));
+            output.Append(string.Join(", ", constructorArguments)).Append(")\n        {\n");
+            if (handle.RequiresDispatcher) output.Append("            __dispatcher = dispatcher;\n");
+            for (var i = 0; i < dependencyCount; i++)
+                output.Append("            __dependency").Append(i).Append(" = dependency").Append(i).Append(";\n");
+            output.Append("        }\n        internal global::System.Threading.Tasks.Task<").Append(CType(handle.ReturnType))
+                .Append("> __dsharp_handle(").Append(CType(handle.ParameterTypes[dependencyCount])).Append(" message) => @")
+                .Append(handle.Name).Append("(");
+            var handleArguments = new List<string>();
+            if (handle.RequiresDispatcher) handleArguments.Add("__dispatcher");
+            for (var i = 0; i < dependencyCount; i++) handleArguments.Add("__dependency" + i.ToString(CultureInfo.InvariantCulture));
+            handleArguments.Add("message");
+            output.Append(string.Join(", ", handleArguments)).Append(");\n    }\n");
+        }
         foreach (var definition in closureDefinitions) output.Append(definition);
         output.Append("}\n");
         foreach (var entry in delegateNames.OrderBy(pair => pair.Key))
