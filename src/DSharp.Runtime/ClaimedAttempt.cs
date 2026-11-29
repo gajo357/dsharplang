@@ -1,0 +1,45 @@
+namespace DSharp.Runtime;
+
+// A single-use view of a successful volatile claim snapshot. It does not
+// establish that the owner is still current or prevent copies of the snapshot.
+internal sealed class ClaimedAttempt
+{
+    private readonly TargetedRecord invocation;
+    private int started;
+
+    internal ClaimedAttempt(AttemptTransitionResult claim)
+    {
+        ArgumentNullException.ThrowIfNull(claim);
+        var ownership = claim.Ownership;
+        if (claim.Status != AttemptTransitionStatus.Applied || ownership is null ||
+            ownership.State != TargetedAttemptState.Running || ownership.AttemptId is null || ownership.AttemptId == Guid.Empty ||
+            ownership.Token is null || ownership.Token == Guid.Empty || ownership.LeaseUntil is null ||
+            ownership.Invocation is null || string.IsNullOrWhiteSpace(ownership.Invocation.SelectedImplementation))
+            throw new ArgumentException("A complete successful claim is required.", nameof(claim));
+        invocation = ownership.Invocation;
+    }
+
+    internal Task<TResult> Run<TScope, TActor, TMessage, TResult>(
+        string implementation,
+        Func<TargetedRecord, TMessage> decode,
+        Func<CancellationToken, ValueTask<TScope>> acquireScope,
+        Func<TScope, TActor> createActor,
+        Func<TActor, TMessage, CancellationToken, Task<TResult>> handle,
+        CancellationToken cancellationToken = default)
+        where TScope : class, IAsyncDisposable
+        where TActor : class
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(implementation);
+        ArgumentNullException.ThrowIfNull(decode);
+        ArgumentNullException.ThrowIfNull(acquireScope);
+        ArgumentNullException.ThrowIfNull(createActor);
+        ArgumentNullException.ThrowIfNull(handle);
+        if (!string.Equals(implementation, invocation.SelectedImplementation, StringComparison.Ordinal))
+            throw new InvalidOperationException("The implementation does not match the recorded selection.");
+        if (Interlocked.CompareExchange(ref started, 1, 0) != 0)
+            throw new InvalidOperationException("This claimed-attempt wrapper has already started.");
+
+        var message = decode(invocation);
+        return ScopedAttemptExecutor.Run(message, acquireScope, createActor, handle, cancellationToken);
+    }
+}

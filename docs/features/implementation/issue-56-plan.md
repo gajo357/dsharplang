@@ -74,3 +74,50 @@ regular tests passed and the named intentional test failed; its 509,280-byte
 report was accepted by the unchanged parser. Removing the fixture restored 387
 passing tests with a 506,913-byte report. This host simulation does not replace
 the hosted isolated pilot.
+
+## Next slice: an exact selected claim, before implementation
+
+Base: `c7d5d1d0a873b3525fd08e4bf5ac7c903858a96b`. The first scoped
+executor is merged. Extend #56 with an internal, single-use wrapper over an
+already-successful volatile claim snapshot: reject failed or incomplete claims,
+require the caller-supplied implementation identity to match the recorded one
+ordinally before decoding or acquiring a scope, and pass the claimed record to
+one caller-supplied decoder and the existing scoped executor. Do not search for
+or fall back to another implementation. The wrapper is single-use in one
+process, including after decode or execution failure; a mismatch does not
+consume it. It does not revalidate a lease, prevent a copied claim from being
+used elsewhere, select or authorize an implementation, encode/decode a public
+wire format, run a queue, or persist completion. Those remain host/durability
+work. The caller still provides the fresh factory, binding and decoder.
+
+Affected files: a new internal runtime source file, a new runtime feature test,
+this plan, and implementation status. Preserve existing tests and all guards.
+Use real `VolatileTargetedStore` accept/claim operations to prove an applied
+claim carries the exact selected implementation and payload, two distinct
+attempt wrappers isolate pending results and scopes, mismatched selection fails
+before callbacks and permits a correct retry, and failed claims, reuse and
+concurrent calls do not invoke another factory or handler. Exercise decoder
+failure and confirm the single-use/cleanup boundary. This advances the selected
+claim portion of AC1/AC2; actual generated D# actors, resource binding, durable
+ownership/fencing and integration host evidence remain open under #56.
+
+Run focused tests, runtime and SQLite verifiers, bootstrap/full verification and
+compiler regression; use the unchanged guards and exact-base trusted runtime
+failure/clean pilot. Record real results and leave one draft unmerged.
+
+### Verification for the claimed-attempt slice
+
+- The focused claim test passed. In a fresh short snapshot, the runtime verifier
+  passed 2 baseline and 388 feature tests; its unchanged guard accepted a
+  508,153-byte feature report. An additional host simulation with the named
+  deliberate failure produced a 510,520-byte report and 388 passing tests; the
+  unchanged parser identified the expected failure. This is not isolated proof.
+- The SQLite verifier passed 1 baseline and 56 feature tests. The compiler
+  verifier passed 18 baseline and 416 features in two disjoint partitions;
+  unchanged report guards accepted 296,944 and 223,615 bytes.
+- Bootstrap, documentation checks (139 files, 318 links), and all 66 automation
+  tests passed. Full isolated verification restored but its pinned MCR image
+  pull returned `Forbidden` before the compiler container started. An attempt
+  with the exact-base trusted runtime verifier also restored and staged the
+  candidate but hit the same image-pull denial. Hosted exact-head base and
+  failure/clean verification is required; no isolated success is claimed here.
