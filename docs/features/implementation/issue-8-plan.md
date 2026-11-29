@@ -1,5 +1,41 @@
 # Implementation plan: #8 — Reconcile planning documents
 
+## Current startup order and status table
+
+Base `0718ffaaccd81abd7db83971aaa02ba1608ed72a`. The previous handoff
+correction distinguished the original bootstrap from later work, but README
+still directs new Codex web tasks to start #7 even though #7 is closed and its
+immutable locals are implemented. It also points to the historical bootstrap
+as the current exact subset. The current status table says all runtime work is
+unimplemented and calls the checked dispatcher interface absent, conflicting
+with its own tested seam descriptions. These contradictions affect the #8
+onboarding acceptance directly.
+
+Update README to retain the historical #8/#7 links without suggesting completed
+work be restarted, and point to the current status for the tested subset. Clarify
+the status table's dispatcher and runtime rows without claiming production
+dispatch, durability, interop or host behavior. Preserve plans, policy, source,
+tests and provisional decisions. Verify #7 is closed, compare wording to the
+existing runtime and compiler evidence, run documentation validation,
+`bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh` and
+`bash scripts/verify-compiler.sh`, and record results. This is a bounded #8
+documentation follow-on; leave #8 open until its full acceptance is assessed.
+
+### Verification
+
+- GitHub confirms #7 is closed, and the current implementation status records
+  immutable locals, a typed dispatcher interface and bounded runtime store
+  seams. README retains the historical #8/#7 links but no longer asks a new
+  contributor to restart #7. The status table does not claim production
+  dispatcher, durable worker/queue delivery, interop or language-server support.
+- `bash .github/ai/bootstrap.sh` passed. `bash .github/ai/verify.sh` passed
+  documentation (138 files, 316 links) and all 66 automation tests; its pinned
+  MCR image pull returned `Forbidden` before the offline compiler container ran.
+- `bash scripts/verify-compiler.sh` in fresh `/tmp/18`, using the existing
+  hosted short-output layout, passed 18 baseline and 416 feature tests across
+  234- and 182-case partitions. The unchanged guards accepted the 293,192- and
+  220,695-byte feature reports. Hosted exact-head checks remain required.
+
 ## Current bootstrap handoff correction
 
 Base `93599a0c155be07c12e763126829d9c00761c7b0`. The original #8 handoff
