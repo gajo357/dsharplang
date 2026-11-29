@@ -28,6 +28,13 @@ dispatch.
 
 ### Same-PR CI repair plan
 
+After the initial repair, Compiler #516 passed 18 baseline and 414 feature
+tests but its feature TRX still exceeded the unchanged guard on the hosted
+runner. Shorten only the temporary compiler test assembly name in the existing
+hosted short-output targets, leaving the project, test names and assertions
+unchanged. Re-run the complete compiler suite and retain both report validation
+and the hosted exact-head check.
+
 Hosted CI #522 built and passed all 18 baseline and 414 feature tests, then the
 trusted compiler verifier rejected its report as oversized; later pilot artifact
 steps consequently had no files. Apply the existing hosted Compiler workflow's
@@ -43,6 +50,7 @@ proposed verifier and failure/clean pilots at the repaired exact head.
 
 ### Same-PR CI repair evidence
 
+- Compiler #516 passed all 18 baseline and 414 feature tests but rejected its oversized TRX. With only the temporary hosted compiler test assembly shortened to `T`, a fresh `/tmp/12` run passed all 18 baseline and 414 feature tests and the unchanged guard accepted the 510,306-byte report. The project, test names and assertions were unchanged; hosted exact-head proof remains required.
 - CI #522 built and ran all 18 baseline and 414 feature tests, then the trusted base compiler verifier rejected the feature TRX as oversized; its 512,000-byte guard remains unchanged.
 - Four new output-migration tests and all four prior mount-migration tests pass, covering exact reviewed base/verifier, changed trusted or candidate bytes, symlinked files/parents and workflow pins. The prior test fixture reconstructs its exact earlier verifier so its existing checks remain meaningful. A fresh archive of exact base `616e47a1471f9c9a741eedc06122bd7058c41e9f` migrated the verifier and prior fixture to bytes identical to the candidate, with no other archive differences; tampered base bytes failed closed without partial writes.
 - Bootstrap and documentation passed (138 files, 311 links), and all 65 automation tests passed. Full local verification reached the known pinned MCR pull `Forbidden` before container execution.

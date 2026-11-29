@@ -42,10 +42,12 @@ jobs:
           # VSTest repeats the absolute test assembly path in each TRX entry.
           # Keep the same five directory levels expected by existing tests,
           # while moving only the compiler test output to shorter components.
+          # A short assembly name saves two more bytes in each repeated path.
           cat > "$test_output_targets" <<'EOF'
           <Project>
             <PropertyGroup Condition="'$(MSBuildProjectName)' == 'DSharp.Compiler.Tests'">
               <OutputPath>../../t/a/b/c/d/</OutputPath>
+              <AssemblyName>T</AssemblyName>
             </PropertyGroup>
           </Project>
           EOF
