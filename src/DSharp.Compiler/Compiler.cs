@@ -8089,16 +8089,22 @@ public static class Binder
         bool IsReceiptRelay(BoundFunction owner, BoundCall call) =>
             receiptRelayEntries.Contains(owner.Name) && owner.ReturnType == functionByName[call.Name].ReturnType &&
             owner.Expression is BoundAwait awaited && ReferenceEquals(awaited.Operand, call);
+        bool IsRelayInput(BoundExpression argument, string input) =>
+            argument is BoundReference reference && reference.Name == input;
+        bool IsRelayLiteral(BoundExpression argument) => argument is
+            BoundInt or BoundInteger or BoundDecimal or BoundFloat32 or BoundFloat64 or BoundBool or BoundText or BoundUnit;
         bool IsActorHandleRelay(BoundFunction owner, BoundCall call) =>
             actorMethodsByBody.TryGetValue(owner.Name, out var context) && context.Actor.Dependencies.Count == 0 &&
             context.Methods.TryGetValue("Handle", out var handle) && handle.Id == owner.Name &&
             owner.Body is null && owner.Expression is BoundAwait awaited && ReferenceEquals(awaited.Operand, call) &&
-            (explicitAsyncSourceFunctions.Contains(call.Name) ||
+            (explicitAsyncSourceFunctions.Contains(call.Name) &&
+             call.Arguments.Count(argument => IsRelayInput(argument, handle.Method.Parameters[0].Name.Text)) == 1 &&
+             call.Arguments.All(argument => IsRelayInput(argument, handle.Method.Parameters[0].Name.Text) || IsRelayLiteral(argument)) ||
              context.Methods.Values.Any(item => item.Id == call.Name && item.Method.IsAsync) &&
              functionByName.TryGetValue(call.Name, out var helper) && helper.Body is null && helper.Parameters.Count == 1 &&
              helper.Expression is BoundAwait { Operand: BoundActorInvocation invocation } &&
-             invocation.Message is BoundReference helperInput && helperInput.Name == helper.Parameters[0]) && call.Arguments.Count == 1 &&
-            call.Arguments[0] is BoundReference reference && reference.Name == handle.Method.Parameters[0].Name.Text;
+             invocation.Message is BoundReference helperInput && helperInput.Name == helper.Parameters[0] &&
+             call.Arguments.Count == 1 && IsRelayInput(call.Arguments[0], handle.Method.Parameters[0].Name.Text));
         void WalkBound(object? node, Action<object, bool, bool> visit, bool immediateAwait = false, bool inLambda = false)
         {
             if (node is null or string) return;

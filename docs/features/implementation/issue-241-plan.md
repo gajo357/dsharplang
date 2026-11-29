@@ -1,5 +1,35 @@
 # Issue #241 — typed actor dispatcher surface
 
+## Scoped slice: literal arguments for ordinary actor Invoke relays
+
+Base `9dab04059a59c546d7985c641de1b931cab7b506` supports a resource-free
+Handle directly awaiting an ordinary async Invoke chain only when it passes its
+input as the sole argument. Allow that ordinary async entry to take additional
+primitive literals, with the Handle input referenced exactly once among its
+arguments. Continue to reject altered input, arbitrary argument expressions,
+locals, captures, active resource scopes, dependencies and receipt forwarding.
+Keep the separate same-actor helper case restricted to its single input.
+
+Change resolved dispatcher-call validation, add a generated-host feature test,
+and update status and this plan. AC1/AC3 and scoped isolation: exercise a
+Handle -> two-argument ordinary async chain -> targeted Invoke with a literal
+configuration and input-derived target message, interleave two recording hosts,
+check exact route, transformed values, independent result/fault identity and
+CLI behavior. Reject effectful/nonliteral argument expressions, duplicated or
+missing input, unsupported helper shapes, dependencies, active resources and
+captures. Keep existing feature tests unchanged. Prerequisites #9, #13, #14,
+#51, #267, #279, #393 and #394 are merged. Run focused tests, bootstrap, full
+verifier and compiler with the unchanged guards using a fresh short snapshot.
+#241 remains open for general helper arguments, closures, receipts and production
+dispatch.
+
+
+### Executed checks for this slice
+
+- `ActorRelayArgumentTests` passed generated-host and CLI checks, including a literal before the actor input, separate transformed target messages, independent pending results and fault identity. Eight focused new/prior actor, Invoke and resource-boundary tests passed together; existing feature tests were unchanged.
+- `bash .github/ai/bootstrap.sh`: passed. `bash .github/ai/verify.sh /tmp/-`: documentation passed (138 files, 311 links) and automation passed (57); the pinned MCR SDK image pull returned `Forbidden` before the offline compiler container ran. Hosted exact-head isolated checks remain required.
+- `bash scripts/verify-compiler.sh` in fresh `/tmp/-`, using the existing hosted Compiler workflow's temporary `CustomBeforeMicrosoftCommonTargets` short-output layout: 18 baseline and 412 feature cases passed and the unchanged report guard accepted the 508,867-byte feature TRX. No old feature test or guard was modified.
+
 ## Scoped slice: directly awaited actor-helper Invoke
 
 Base `348eb4943959aa3c4c4327e69dedc00b33cf56a8` forwards the scoped
