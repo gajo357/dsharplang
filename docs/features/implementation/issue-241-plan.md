@@ -1,5 +1,31 @@
 # Issue #241 — typed actor dispatcher surface
 
+## Scoped slice: Unit and business-error actor-helper results
+
+Base `a0ef58dd7c787565c918c3b7ede67b94fb6f27ee` supports a narrow
+resource-free Handle -> same-actor async helper -> targeted Invoke path; its
+execution evidence currently covers only an integer result. Issue #241 AC1
+requires exact Unit and business Result.Error propagation after one await. Verify
+those result shapes on this newly supported helper path, including independent
+host contexts and pending results, without claiming durable execution. If a
+real defect is found, fix only that scoped path on this branch.
+
+Add a generated-host feature test under `tests/features/`; update this plan
+and implementation status only for observed behavior. Map AC1 to Unit, business
+error and exact route execution; retain previous integer, wrong-target, resource,
+capture and dispatcher-isolation rejection coverage unchanged. Prerequisites #9,
+#13, #14, #51, #267, #279, #393, #394 and #395 are merged. Run the focused
+checks, bootstrap, full verifier and compiler with unchanged guards in a fresh
+short snapshot. Keep #241 open for general actor helpers, receipts, closures,
+unrestricted bodies and production dispatch.
+
+
+### Executed checks for this slice
+
+- `ActorHelperResultTests` passed generated-host execution for Unit and business Result.Error through separate actor helpers and independent recording hosts. Five focused new/prior helper, Invoke and resource-boundary tests passed together; existing feature tests were unchanged.
+- `bash .github/ai/bootstrap.sh`: passed. `bash .github/ai/verify.sh /tmp/+`: documentation passed (138 files, 311 links) and automation passed (61); the pinned MCR SDK image pull returned `Forbidden` before offline compiler execution. Hosted exact-head isolated checks remain required.
+- `bash scripts/verify-compiler.sh` in fresh `/tmp/+`, using the existing hosted Compiler workflow's temporary `CustomBeforeMicrosoftCommonTargets` short-output layout: 18 baseline and 413 feature cases passed and the unchanged report guard accepted the 510,045-byte feature TRX. No old feature test or guard was modified.
+
 ## Scoped slice: literal arguments for ordinary actor Invoke relays
 
 Base `9dab04059a59c546d7985c641de1b931cab7b506` supports a resource-free
