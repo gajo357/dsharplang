@@ -1,0 +1,102 @@
+using System.Runtime.ExceptionServices;
+
+namespace DSharp.Runtime;
+
+// Internal per-attempt ownership only. The caller supplies the resource
+// bindings; this scope does not select providers or establish lease ownership.
+internal sealed class AttemptResourceScope : IAsyncDisposable
+{
+    private enum ScopeState { Configuring, Ready, Disposed }
+    private readonly SemaphoreSlim gate = new(1, 1);
+    private readonly HashSet<object> owned = new(ReferenceEqualityComparer.Instance);
+    private readonly List<Func<ValueTask>> releases = [];
+    private ScopeState state;
+    private Task? cleanup;
+
+    private AttemptResourceScope() { }
+
+    internal static async ValueTask<AttemptResourceScope> CreateAsync(
+        Func<AttemptResourceScope, CancellationToken, ValueTask> configure,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        var scope = new AttemptResourceScope();
+        try
+        {
+            await configure(scope, cancellationToken).ConfigureAwait(false);
+            await scope.gate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (scope.state != ScopeState.Configuring)
+                    throw new InvalidOperationException("The resource scope is no longer configuring.");
+                scope.state = ScopeState.Ready;
+            }
+            finally { scope.gate.Release(); }
+            return scope;
+        }
+        catch
+        {
+            await scope.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    internal async ValueTask<T> AcquireAsync<T>(
+        Func<CancellationToken, ValueTask<T>> acquire,
+        Func<T, ValueTask> release,
+        CancellationToken cancellationToken = default) where T : class
+    {
+        ArgumentNullException.ThrowIfNull(acquire);
+        ArgumentNullException.ThrowIfNull(release);
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (state != ScopeState.Configuring)
+                throw new InvalidOperationException("Resources can only be acquired while configuring the scope.");
+            var resource = await acquire(cancellationToken).ConfigureAwait(false)
+                ?? throw new InvalidOperationException("Resource acquisition returned null.");
+            if (!owned.Add(resource))
+                throw new InvalidOperationException("A resource cannot be owned twice by the same scope.");
+            releases.Add(() => release(resource));
+            return resource;
+        }
+        finally { gate.Release(); }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        TaskCompletionSource? owner = null;
+        Task pending;
+        await gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (cleanup is null)
+            {
+                state = ScopeState.Disposed;
+                owner = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                cleanup = owner.Task;
+            }
+            pending = cleanup;
+        }
+        finally { gate.Release(); }
+
+        if (owner is not null)
+        {
+            try { await ReleaseAllAsync().ConfigureAwait(false); owner.TrySetResult(); }
+            catch (Exception error) { owner.TrySetException(error); }
+        }
+        await pending.ConfigureAwait(false);
+    }
+
+    private async Task ReleaseAllAsync()
+    {
+        var errors = new List<Exception>();
+        for (var i = releases.Count - 1; i >= 0; i--)
+        {
+            try { await releases[i]().ConfigureAwait(false); }
+            catch (Exception error) { errors.Add(error); }
+        }
+        if (errors.Count == 1) ExceptionDispatchInfo.Capture(errors[0]).Throw();
+        if (errors.Count > 1) throw new AggregateException("Multiple resource releases failed.", errors);
+    }
+}

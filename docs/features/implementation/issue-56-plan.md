@@ -225,6 +225,46 @@ projection, no-op for other bases and fail-closed behavior; retain historical
 migration fixtures, all checks and existing tests. Rerun host tests and require
 the exact updated head's hosted base, proposed and failure/clean proof.
 
+## Next slice: owned attempt resource scope, before implementation
+
+Base: `3f87831aa922883abc8f752eb59d90a84748e21c`. The executor accepts a
+caller-supplied scope, but it does not yet provide a way to acquire several
+resources and clean up the ones already acquired if a later acquisition fails.
+Add an internal attempt-owned asynchronous scope: an explicit setup callback
+acquires resources with caller-supplied acquisition and release functions;
+successful acquisitions are released in reverse order on setup failure,
+cancellation, or disposal. Attempt all releases even if one faults, and make
+concurrent disposal await one shared cleanup. A scope cannot acquire after setup
+completes or disposal begins. Integrate it through the existing executor's scope
+callback; do not change public APIs, infer resource registration, instantiate a
+production host, or claim live ownership fencing or durability.
+
+Change only new internal runtime source, a new runtime feature test, this plan,
+and implementation status. Preserve existing tests and guards. Test real
+asynchronous suspension, two independently acquired resources, LIFO cleanup
+after normal/faulted Handle, partial acquisition failure and cancellation,
+duplicate ownership rejection, release failures, and repeated/concurrent
+disposal. Verify that the executor waits for scope cleanup and does not create
+an actor when setup fails. Generated-resource binding and production host
+integration remain open; #56 is partial. Run focused, runtime and SQLite checks,
+bootstrap/full and compiler regression, and the exact-base trusted runtime
+verifier; record actual evidence and leave one draft unmerged.
+
+### Verification for owned attempt resources
+
+- The focused scope test passed. The runtime verifier passed 2 baseline and
+  389 feature tests; the unchanged guard accepted a 509,438-byte feature report.
+  A host-only deliberate-failure simulation preserved the named failure and
+  389 passing tests in a 511,805-byte report accepted by the unchanged parser;
+  this does not establish isolated failure/clean proof.
+- The SQLite verifier passed 1 baseline and 56 feature tests. The compiler
+  verifier passed 18 baseline and 418 features in two disjoint partitions;
+  unchanged report guards accepted 299,364 and 223,615 bytes. Bootstrap,
+  documentation checks (139 files, 318 links) and 70 automation tests passed.
+- Full and exact-base isolated runtime attempts restored but the pinned MCR pull
+  returned `Forbidden` before containers started. Hosted exact-head base and
+  failure/clean verification remains required; no isolated success is claimed.
+
 The migration validates the full verifier and historical output-migration test
 fixture on both sides before writing either; the fixture change only projects
 away this later assembly-name line when exercising the older pinned migration.
