@@ -66,6 +66,14 @@ failure and cleanup precedence. The caller must supply a fresh factory; this
 does not implement selection, claimed invocation, generated-D# host integration,
 durable execution or a public runtime protocol. See [#56's plan](implementation/issue-56-plan.md).
 
+An internal single-use wrapper now accepts a complete successful volatile claim
+snapshot and checks its recorded implementation against one caller-supplied
+identity before decoding or entering that seam. Tests use real volatile claims
+to cover exact selection, concurrent independent attempts, mismatch, failed
+claims, decode failure and competing starts. This does not revalidate leases,
+prevent copied claims, implement binding or selection, run generated actors,
+or establish durable execution.
+
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That
 coordinator alone does not establish physical rollback, persistence or restart.
