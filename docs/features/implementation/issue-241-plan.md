@@ -24,6 +24,38 @@ general helpers, receipts, closures and production dispatch.
 
 ### Executed checks
 
+- Same-PR CI repair plan: hosted Compiler #522 passed 18 baseline and all 416
+  features but rejected its oversized TRX. The separate trusted CI #529 passed.
+  Partition the standalone compiler feature run using complementary VSTest
+  fully-qualified-class-name filters for `DSharp.Tests.A` through `M` and all
+  remaining tests. Validate both nonempty reports with the unchanged per-report
+  512,000-byte guard, verify identity sets are disjoint and their reported
+  method classes are in the expected partition even with custom display names,
+  retain every test and both reports, and test failure, skip, missing, duplicate
+  and wrong-partition rejection. Do not alter the trusted isolated verifier,
+  pinned image, CI protections or the existing report guard. Compare the sum
+  of real partition results with the 416-test unpartitioned baseline, and rerun
+  hosted Compiler and CI on the exact repaired head.
+
+### Same-PR CI repair evidence
+
+- Hosted Compiler #522 ran all 18 baseline and 416 feature tests, then failed
+  the unchanged size guard. CI #529's trusted isolated verifier and pilots
+  passed without modification.
+- A real unpartitioned rehearsal discovered 416 passing feature test IDs. The
+  final complementary filters ran 234 and 182 feature cases in a fresh `/tmp/16`
+  snapshot; the combined 416 IDs exactly matched the unpartitioned set with no
+  missing, extra or duplicate IDs. The raw TRX files were 293,192 and 220,695
+  bytes and each passed the unchanged 512,000-byte guard; all 18 baseline tests
+  passed. The final checker also accepted those exact reports after its method
+  identity checks were tightened.
+- New automation controls pass for custom display names and reject failures,
+  skips, missing reports, duplicated identities, wrong partitions, missing
+  method information, oversized and symlinked reports. Bootstrap, docs (138
+  files, 311 links) and all 66 automation tests passed. The local full verifier
+  restored but the pinned MCR image pull returned `Forbidden`; hosted exact-head
+  Compiler and trusted CI remain required.
+
 - Seven focused actor helper, Invoke relay and resource-boundary tests passed.
   The new feature test executes middle- and last-position inputs with scoped
   host isolation and CLI check/compile. It rejects duplicate, computed and
