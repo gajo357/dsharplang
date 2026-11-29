@@ -34,12 +34,35 @@ internal sealed class ClaimedAttempt
         ArgumentNullException.ThrowIfNull(acquireScope);
         ArgumentNullException.ThrowIfNull(createActor);
         ArgumentNullException.ThrowIfNull(handle);
+        var message = DecodeOnce(implementation, decode);
+        return ScopedAttemptExecutor.Run(message, acquireScope, createActor, handle, cancellationToken);
+    }
+
+    internal Task<AttemptObservation<TResult>> Observe<TScope, TActor, TMessage, TResult>(
+        string implementation,
+        Func<TargetedRecord, TMessage> decode,
+        Func<CancellationToken, ValueTask<TScope>> acquireScope,
+        Func<TScope, TActor> createActor,
+        Func<TActor, TMessage, CancellationToken, Task<TResult>> handle,
+        CancellationToken cancellationToken = default)
+        where TScope : class, IAsyncDisposable
+        where TActor : class
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(implementation);
+        ArgumentNullException.ThrowIfNull(decode);
+        ArgumentNullException.ThrowIfNull(acquireScope);
+        ArgumentNullException.ThrowIfNull(createActor);
+        ArgumentNullException.ThrowIfNull(handle);
+        var message = DecodeOnce(implementation, decode);
+        return ScopedAttemptExecutor.Observe(message, acquireScope, createActor, handle, cancellationToken);
+    }
+
+    private TMessage DecodeOnce<TMessage>(string implementation, Func<TargetedRecord, TMessage> decode)
+    {
         if (!string.Equals(implementation, invocation.SelectedImplementation, StringComparison.Ordinal))
             throw new InvalidOperationException("The implementation does not match the recorded selection.");
         if (Interlocked.CompareExchange(ref started, 1, 0) != 0)
             throw new InvalidOperationException("This claimed-attempt wrapper has already started.");
-
-        var message = decode(invocation);
-        return ScopedAttemptExecutor.Run(message, acquireScope, createActor, handle, cancellationToken);
+        return decode(invocation);
     }
 }

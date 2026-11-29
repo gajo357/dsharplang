@@ -297,6 +297,49 @@ partial draft unmerged.
   image pull returned `Forbidden` before container start. No local isolated
   proof is claimed; exact-head hosted base and failure/clean checks are required.
 
+## Next slice: retain attempt result and phase failures, before implementation
+
+Base: `e73a0fe6992f436b536e6f128416cc2cafb2b349`. The existing scoped
+executor forwards the typed result or throws, and cleanup failure can replace a
+Handle exception. Add an internal observed execution path that retains a
+completed typed value independently from setup, Handle and cleanup exceptions.
+It must await cleanup, invoke Handle at most once, and preserve exception
+objects including cancellation rather than infer retry, business outcome,
+durability or public error spelling. A completed business-error value remains a
+value. Keep the existing throwing path unchanged and allow a selected claim to
+use the observed path with the same exact-selection and single-use checks.
+Selection and decoding remain pre-execution operations and may throw directly;
+the observation covers scope/actor setup, Handle and cleanup only.
+
+Change the internal scoped executor/claim seam, add one internal observation
+type and a new runtime feature test, plus this plan and implementation status.
+Preserve all existing tests, public APIs, verifiers and report limits. Test
+Unit-like and business-error values, setup/Handle/cancellation/cleanup failures,
+combined Handle and cleanup failures, exact exception identity and no result
+erasure, single Handle execution and awaited cleanup. Live-lease fencing,
+provider registration, public outcome encoding and production hosting remain
+open under #56 and its dependent issues. Run focused, runtime/SQLite, bootstrap,
+full and compiler checks plus exact-base trusted runtime verification; record
+actual results and leave one partial draft unmerged.
+
+### Verification for observed attempt outcomes
+
+- The new observation test and three existing claim/scope tests passed. The
+  runtime verifier passed 2 baseline and 390 feature tests; its unchanged guard
+  accepted the 510,720-byte feature report.
+- A host-only deliberate-failure run had 390 passes and the named failure but
+  produced a 513,087-byte report, which the unchanged 512,000-byte guard
+  rejected. Substituting the shorter hosted root in a size-only calculation
+  gives 509,167 bytes. This estimate is not an isolated run or hosted proof;
+  exact-head hosted failure/clean evidence is necessary.
+- The SQLite verifier passed 1 baseline and 56 features. The compiler verifier
+  passed 18 baseline and 419 features in two guarded partitions (299,364 and
+  224,807 bytes). Bootstrap, documentation checks for 139 files and 318 links,
+  and all 70 automation tests passed.
+- Full and exact-base isolated runtime attempts restored but the pinned MCR
+  pull returned `Forbidden` before container start. No local isolated success
+  is claimed.
+
 The migration validates the full verifier and historical output-migration test
 fixture on both sides before writing either; the fixture change only projects
 away this later assembly-name line when exercising the older pinned migration.

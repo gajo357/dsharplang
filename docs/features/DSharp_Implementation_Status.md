@@ -100,6 +100,13 @@ suspended Handles, awaited releases on success and fault, and release of an
 already acquired generated resource when a later binding fails. The adapters are
 test code; registry-based binding and production hosting remain unimplemented.
 
+An internal observed attempt path retains a typed Handle result separately from
+setup, Handle and cleanup exceptions, including a Handle exception alongside a
+cleanup exception. Tests cover business-error and Unit-like values, cancellation
+objects, claimed single-use selection and awaited cleanup. Selection/decoding
+still precede observation; no retry policy, durable outcome or public error
+contract is implied.
+
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That
 coordinator alone does not establish physical rollback, persistence or restart.
