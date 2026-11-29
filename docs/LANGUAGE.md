@@ -1,16 +1,17 @@
 # Type system and syntax
 
-The [21 November actor handoff](features/DSharp_Actor_Runtime_Instructions.md) takes precedence over conflicting historical actor, service, worker, queue and dispatch proposals. Its examples are illustrative; declaration and registration spelling and the runtime fault surface require bounded review in #51/#54 and #13/#14. Current executable compiler behavior is recorded in [implementation status](features/DSharp_Implementation_Status.md); the actor runtime is not implemented.
+The [21 November actor handoff](features/DSharp_Actor_Runtime_Instructions.md) takes precedence over conflicting historical actor, service, worker, queue and dispatch proposals. Its examples are illustrative. The checked actor-declaration slice in [#51](https://github.com/gajo357/dsharplang/issues/51) and the design documents for [#13](https://github.com/gajo357/dsharplang/issues/13) and [#14](https://github.com/gajo357/dsharplang/issues/14) have landed; registration in [#54](https://github.com/gajo357/dsharplang/issues/54) and exact public fault spelling remain open. See [implementation status](features/DSharp_Implementation_Status.md) for tested compiler and runtime seams. A production actor dispatcher and application host are not implemented.
 
 This document separates established language semantics from syntax that has not
 been designed. It is based on [Feature specification v0.2](design/FEATURES.md),
 sections 1–6 and 11–13. See [Architecture](ARCHITECTURE.md) for runtime behavior.
 The older conceptual examples below are not compiler fixtures; see the precedence note above.
 
-**Grammar beyond the approved bootstrap and selected revision 0.3 requirements remains open.** The notation below is
-pseudocode for reviewing contracts, not a proposed executable grammar. It does
-not select declaration keywords, punctuation, primitive type names, or generic
-syntax. This document must not be treated as a finalized parser specification.
+The notation below is historical pseudocode for reviewing contracts, not an
+executable grammar or a finalized parser specification. Later reviewed slices
+extend the original bootstrap; consult the [syntax reference](features/DSharp_Syntax_Reference.md)
+and implementation status for adopted decisions and tested support. Do not
+infer that illustrative examples finalize other proposed syntax or APIs.
 
 ## Established type-system direction
 
