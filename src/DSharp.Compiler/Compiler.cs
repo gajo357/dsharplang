@@ -4095,11 +4095,21 @@ public static class Binder
             bool FinishedActorResourceRead(BoundExpression expression, ISet<string> allowed)
             {
                 if (expression is not BoundUsing owned || !DataType(owned.Type) ||
-                    owned.Acquisition is not BoundServiceConstruction acquisition ||
-                    acquisition.Type != owned.ResourceType ||
-                    !acquisition.Arguments.All(argument => PureActorData(argument, allowed)) ||
                     !owned.Body.CanComplete || !owned.Body.EvaluateResult)
                     return false;
+                bool OwnedFactory(BoundCall call, bool awaited) =>
+                    ownedFactories.Contains(call.Name) && signatures.TryGetValue(call.Name, out var factory) &&
+                    factory.ReturnType.Text == owned.ResourceType && factory.IsAsync == awaited &&
+                    call.Arguments.All(argument => PureActorData(argument, allowed));
+                var acquisitionAllowed = owned.Acquisition switch
+                {
+                    BoundServiceConstruction direct => direct.Type == owned.ResourceType &&
+                        direct.Arguments.All(argument => PureActorData(argument, allowed)),
+                    BoundCall call => OwnedFactory(call, false),
+                    BoundAwait { Operand: BoundCall call } => OwnedFactory(call, true),
+                    _ => false
+                };
+                if (!acquisitionAllowed) return false;
                 var scopeData = new HashSet<string>(allowed, StringComparer.Ordinal);
                 bool DirectRead(BoundExpression value)
                 {

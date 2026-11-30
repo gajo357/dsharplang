@@ -1,5 +1,45 @@
 # Issue 45: Scoped resource lifetime
 
+## Owned factory acquisition before actor Invoke, before implementation
+
+Base: `ba045dbc97e883b42a8bead9bf23c8f7f1af7477`. #45 explicitly requires
+preserving immediate consumption by eligible resource factories. Direct
+construction is supported in a completed actor-local scope, but the same scope
+acquired from an already checked owned factory currently fails DS2047. Support
+a fully applied direct function factory returning the exact scoped resource,
+with previously allowed immutable data arguments, or its directly awaited async
+form. The existing owned-factory and scope binder must still validate ownership,
+immediate transfer, and awaiting; preserve all scope, escape, actor-wait, message
+purity and arbitrary-effect restrictions. Interface provider factories and
+Result-propagating acquisition remain outside this narrow slice; no public
+contract or production binding is added.
+
+Change only the actor local admission check in `src/DSharp.Compiler/Compiler.cs`;
+add a separate feature test and update status and this plan. Prerequisites #41,
+#43, #44 and #17 are closed and #172 is merged. Execute generated actor bodies
+for synchronous and awaited async direct factories and cleanup, including an
+acquisition fault before dispatcher admission. Reject resource escape, impure
+arguments, unawaited factories, and actor waits inside an active scope with
+expected diagnostics. Preserve prior tests. Run bootstrap and the full verifier
+in the checkout, guarded compiler, runtime and SQLite checks and exact-base
+isolated compiler attempt. Record actual evidence; #45 remains open.
+
+Verification on this slice:
+
+- Focused generated-host and existing actor/resource tests passed (5): sync and
+  async factory scopes, acquisition and cleanup faults before dispatch, and
+  five exact diagnostics for ownership and actor-boundary rejection.
+- Bootstrap, documentation 139 files/318 links, and all 77 automation checks
+  passed in the checkout. The full verifier restored then could not pull the
+  pinned MCR image (`Forbidden`) before isolated execution.
+- Guarded runtime 2+393 and SQLite 1+56 passed; compiler baseline 18 and
+  complementary identity-checked feature partitions 242+185 passed. Runtime and
+  compiler feature report sizes were 508866, 309116 and 229125 bytes.
+- The exact-base isolated compiler restore initially failed NU1900 on NuGet
+  HTTP 503 and succeeded on recovery; the pinned MCR pull then returned
+  `Forbidden` before container execution. No local isolated clean or failure-pilot
+  result is claimed; exact-head hosted verification remains required.
+
 ## Scoped Unit resource operations before actor Invoke, before implementation
 
 Base: `756280d3131228f7fb5e8622b0fe21f72756eaca`. Issue #45 requires
