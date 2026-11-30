@@ -4098,18 +4098,32 @@ public static class Binder
                     owned.Acquisition is not BoundServiceConstruction acquisition ||
                     acquisition.Type != owned.ResourceType ||
                     !acquisition.Arguments.All(argument => PureActorData(argument, allowed)) ||
-                    owned.Body.Locals.Count != 0 || owned.Body.Statements.Count != 0 ||
                     !owned.Body.CanComplete || !owned.Body.EvaluateResult)
                     return false;
-                var call = owned.Body.Result switch
+                var scopeData = new HashSet<string>(allowed, StringComparer.Ordinal);
+                bool DirectRead(BoundExpression value)
                 {
-                    BoundServiceCall direct => direct,
-                    BoundAwait { Operand: BoundServiceCall awaited } => awaited,
-                    _ => null
-                };
-                return call is not null && call.Receiver is BoundReference receiver &&
-                    receiver.Name == owned.Name && call.ReceiverType == owned.ResourceType &&
-                    call.Arguments.All(argument => PureActorData(argument, allowed));
+                    var call = value switch
+                    {
+                        BoundServiceCall direct => direct,
+                        BoundAwait { Operand: BoundServiceCall awaited } => awaited,
+                        _ => null
+                    };
+                    return call is not null && call.Receiver is BoundReference receiver &&
+                        receiver.Name == owned.Name && call.ReceiverType == owned.ResourceType &&
+                        call.Arguments.All(argument => PureActorData(argument, scopeData));
+                }
+                var read = false;
+                foreach (var statement in owned.Body.Statements)
+                {
+                    if (statement is not BoundLetStatement local || local.Local.Expression is null ||
+                        !DataType(local.Local.Type)) return false;
+                    if (DirectRead(local.Local.Expression)) read = true;
+                    else if (!PureActorData(local.Local.Expression, scopeData)) return false;
+                    scopeData.Add(local.Local.Name);
+                }
+                if (DirectRead(owned.Body.Result)) return true;
+                return read && PureActorData(owned.Body.Result, scopeData);
             }
             var directResourceAwait = false;
             CallSyntax? directlyAwaitedActorHelper = null;

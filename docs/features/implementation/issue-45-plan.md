@@ -1,5 +1,45 @@
 # Issue 45: Scoped resource lifetime
 
+## Sequential owned reads before actor Invoke, before implementation
+
+Base: `caaa69830d72886314af580df240451125945316`. #45 keeps ordinary
+resource operations legal while rejecting resources live across actor waits.
+The prior slice permits one resource call in a completed owned scope; a valid
+actor Handle that completes two reads in the same scope still fails DS2047.
+Permit a bounded sequence of immutable local bindings to direct calls on the
+scoped resource, with arguments limited to previously proven immutable data;
+then permit a pure immutable result or final direct resource call. The scope and
+cleanup must finish before Invoke. Continue to reject actor waits inside the
+scope, escaped handles, resource aliases or nested operations, arbitrary effectful
+locals, resource operations in messages and unproven control flow. No new syntax,
+provider binding, transaction policy, production host or public contract.
+
+Change only the actor local validation in `src/DSharp.Compiler/Compiler.cs`;
+add a separate feature test and update implementation status and this plan.
+#41, #43, #44 and #17 are closed. Test generated actors with two synchronous
+and two immediately awaited resource calls, local-data dependencies and cleanup
+faults before dispatcher admission; reject active-scope actor waits, resource
+escape, unrelated or nested calls and use-before-definition. Preserve existing
+tests. Run bootstrap, full verifier in the checkout, guarded compiler/runtime
+and SQLite checks, and exact-base isolated compiler; record actual evidence.
+#45 remains open for remaining actor/provider and #240 migration work.
+
+Verification on this slice:
+
+- Focused generated-host test passed for synchronous and immediately awaited
+  sequential reads and a cleanup fault before admission. Five negative cases
+  assert actor-boundary, lifetime and unbound-local diagnostics; three prior
+  actor/resource focused tests passed in the same run.
+- Bootstrap and documentation 139 files/318 links passed; all 77 automation
+  checks passed in the checkout. The local full verifier then could not pull
+  its pinned MCR image (`Forbidden`) before isolated execution.
+- Guarded runtime 2+393 and SQLite 1+56 passed. Compiler 18 baseline and
+  241+184 feature tests passed in complementary identity-checked partitions.
+  Runtime and feature report sizes were 508866, 307896 and 227884 bytes.
+- Exact-base isolated compiler restore succeeded but its pinned MCR image pull
+  was also `Forbidden` before the container ran. Hosted exact-head clean and
+  failure-pilot evidence is required before readiness.
+
 ## Closed resource read before actor Invoke, before implementation
 
 Base: `e4685bd0cb311f1f5f053e736f4669cf28138ce1`. #45 requires
