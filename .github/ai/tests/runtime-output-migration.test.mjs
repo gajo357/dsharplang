@@ -8,7 +8,8 @@ import { migrateRuntimeOutput } from '../migrate-runtime-output.mjs';
 
 const base = 'a54fad79136f2a19efcd4952bb77d4ed3d6aa803';
 const relative = 'tests/DSharp.Runtime.Tests/DSharp.Runtime.Tests.csproj';
-const proposed = readFileSync(new URL('../../../tests/DSharp.Runtime.Tests/DSharp.Runtime.Tests.csproj', import.meta.url), 'utf8');
+// Freeze this historical migration independently of future project changes.
+const proposed = readFileSync(new URL('./fixtures/runtime-output-project.txt', import.meta.url), 'utf8');
 const proposedPath = `<OutputPath Condition="'$(Configuration)' == 'Release'">../../r/</OutputPath>
     <OutputPath Condition="'$(Configuration)' != 'Release'">../../r/bin/$(Configuration)/</OutputPath>`;
 const original = proposed.replace(proposedPath, '<OutputPath>../../r/bin/$(Configuration)/</OutputPath>');

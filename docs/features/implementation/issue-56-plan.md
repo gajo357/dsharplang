@@ -40,7 +40,9 @@ the real failure/clean pilots before readiness.
   proposed project byte-for-byte. Ten focused migration, staging and pilot
   tests passed, including modified bytes, symlinks and wrong-base cases. The
   workflow pins the migration code and base; the script pins both project
-  hashes and the exact replacement before writing.
+  hashes and the exact replacement before writing. The historical project
+  fixture is frozen separately so future project edits do not rewrite the
+  migration test's baseline.
 - Bootstrap, documentation (139 files, 318 links), all 77 automation tests and
   SQLite 1 + 56 passed. Compiler passed 18 baseline and 422 features in guarded
   303,535/225,173-byte reports using the same Release output path before the
