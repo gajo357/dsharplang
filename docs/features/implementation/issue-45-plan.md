@@ -35,8 +35,9 @@ Verification on this slice:
 - Guarded runtime 2+393 and SQLite 1+56 passed; compiler baseline 18 and
   complementary identity-checked feature partitions 242+185 passed. Runtime and
   compiler feature report sizes were 508866, 309116 and 229125 bytes.
-- The exact-base isolated compiler restore failed NU1900 after three attempts:
-  the NuGet service index returned HTTP 503. No isolated clean or failure-pilot
+- The exact-base isolated compiler restore initially failed NU1900 on NuGet
+  HTTP 503 and succeeded on recovery; the pinned MCR pull then returned
+  `Forbidden` before container execution. No local isolated clean or failure-pilot
   result is claimed; exact-head hosted verification remains required.
 
 ## Scoped Unit resource operations before actor Invoke, before implementation
