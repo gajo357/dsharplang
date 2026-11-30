@@ -439,8 +439,10 @@ primitive literals and pure boolean `!`,
 `&&` and `||` expressions, plus conditionals with pure conditions and
 statement-free pure branches; arithmetic, arbitrary calls and other statement forms
 remain unsupported. Before that Invoke, a local can also receive immutable data
-from a completed owned-resource scope consisting of a direct construction and
-sequential direct resource calls with pure arguments and immutable local results.
+from a completed owned-resource scope acquired by direct construction or a
+direct checked owned function factory, with immutable arguments, followed by
+sequential direct resource calls and immutable local results. Async factories
+are directly awaited.
 Direct Unit-valued resource calls can also be statements within that scope;
 async calls and async release are awaited.
 A cleanup failure prevents the Invoke. Resource capture, a live scope across an
