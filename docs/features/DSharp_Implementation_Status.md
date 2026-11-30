@@ -117,6 +117,11 @@ host-provided scope and actor factories. Tests cover two overlapping volatile
 claims and their distinct parent/selection identities; this does not expose an
 ownership token or establish live lease ownership or production hosting.
 
+An executed generated-actor host test connects two selected volatile claims to
+distinct context-bound dispatcher substitutes. It verifies independent
+suspended calls, exact messages and identities, results/faults and awaited
+cleanup. The substitutes are test code, not durable dispatch or host routing.
+
 The generated-actor integration host also exercises actual generated `Unit`
 and business `Result.Error` values through selected volatile claims and the
 observed path, alongside independent thrown Handle and cleanup faults. Its
