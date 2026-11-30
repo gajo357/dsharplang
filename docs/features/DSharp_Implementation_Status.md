@@ -107,6 +107,11 @@ objects, claimed single-use selection and awaited cleanup. Selection/decoding
 still precede observation; no retry policy, durable outcome or public error
 contract is implied.
 
+The generated-actor integration host also exercises actual generated `Unit`
+and business `Result.Error` values through selected volatile claims and the
+observed path, alongside independent thrown Handle and cleanup faults. Its
+host-provided scopes and dependencies are test fixtures, not a production host.
+
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That
 coordinator alone does not establish physical rollback, persistence or restart.
