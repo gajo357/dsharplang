@@ -439,8 +439,9 @@ primitive literals and pure boolean `!`,
 `&&` and `||` expressions, plus conditionals with pure conditions and
 statement-free pure branches; arithmetic, arbitrary calls and other statement forms
 remain unsupported. Before that Invoke, a local can also receive immutable data
-from a completed owned-resource scope consisting of a direct construction and a
-single direct resource call with pure arguments; async calls and async release are awaited.
+from a completed owned-resource scope consisting of a direct construction and
+sequential direct resource calls with pure arguments and immutable local results;
+async calls and async release are awaited.
 A cleanup failure prevents the Invoke. Resource capture, a live scope across an
 actor wait, and arbitrary effectful locals remain rejected. Checked actor
 metadata identifies this body signature.
