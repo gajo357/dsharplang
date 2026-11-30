@@ -1,5 +1,54 @@
 # Issue #56 — selected actor attempt
 
+## Same-PR runtime pilot repair, before changes
+
+Hosted CI for `c6718dbdd092c5d35d051541d16dfdf2d299b1e4` passed the
+clean 393-test runtime run, but the real deliberate-failure pilot failed when
+its expected feature TRX was absent. The pilot's detailed archived log could
+not be retrieved through the managed file-service network. A local reproduction
+ran all 393 real features plus the named intentional failure and produced a
+517,525-byte TRX, above the unchanged 512,000-byte guard; this supports a size
+diagnosis but does not prove the hosted report size.
+
+First test whether shortening only the runtime test assembly output path
+provides enough headroom for the full clean and intentional-failure reports.
+Preserve the assembly identity, every existing test, both pilot cases, the
+unchanged strict report guard and container isolation. Since the hosted base
+verifier uses its own trusted project, any needed path change must be carried by
+an exact-base and exact-file-hash anchored migration that fails closed on
+unexpected content or symlinks; exercise both accepted and rejected migration
+cases. If the shorter path does not provide sufficient headroom, use a
+complementary validated partition with unchanged per-report limits instead.
+Record local evidence without equating it to hosted proof. Push the repair on
+this branch and require exact-head hosted trusted base and proposed checks and
+the real failure/clean pilots before readiness.
+
+### Same-PR runtime pilot repair evidence
+
+- The final change shortens only the Release output to `../../r/`; Debug and
+  other configurations retain their previous configuration-specific output
+  paths. The assembly name, test sources, verifier, strict parser, per-report
+  512,000-byte guard and real pilot are unchanged.
+- In a fresh short host snapshot, all 393 runtime features passed in a
+  505,722-byte report. Adding the pilot's exact deliberate-failure fixture
+  yielded 393 passing tests and that one named failure in a 508,069-byte report;
+  the unchanged parser accepted it and identified the named failure. The clean
+  report's 393 test identities exactly matched the pre-change report. These are
+  local results, not the unavailable hosted pilot log or isolated proof.
+- The migration applied to a fresh archive of exact base
+  `a54fad79136f2a19efcd4952bb77d4ed3d6aa803` and its output matched the
+  proposed project byte-for-byte. Ten focused migration, staging and pilot
+  tests passed, including modified bytes, symlinks and wrong-base cases. The
+  workflow pins the migration code and base; the script pins both project
+  hashes and the exact replacement before writing.
+- Bootstrap, documentation (139 files, 318 links), all 77 automation tests and
+  SQLite 1 + 56 passed. Compiler passed 18 baseline and 422 features in guarded
+  303,535/225,173-byte reports using the same Release output path before the
+  non-Release condition was added; MSBuild confirmed the final Release path is
+  identical and Debug retains its old path. Full and exact-base isolated
+  runtime verification restored, but the pinned MCR pull returned `Forbidden`
+  before container start. Exact-head hosted checks remain required.
+
 ## Observed decoder faults, before implementation
 
 Base: `a54fad79136f2a19efcd4952bb77d4ed3d6aa803`. The selected-claim

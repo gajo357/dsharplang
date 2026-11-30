@@ -3,7 +3,8 @@
     <IsTestProject>true</IsTestProject>
     <IsPackable>false</IsPackable>
     <AssemblyName>DSR</AssemblyName>
-    <OutputPath>../../r/bin/$(Configuration)/</OutputPath>
+    <OutputPath Condition="'$(Configuration)' == 'Release'">../../r/</OutputPath>
+    <OutputPath Condition="'$(Configuration)' != 'Release'">../../r/bin/$(Configuration)/</OutputPath>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="[17.14.1]" />

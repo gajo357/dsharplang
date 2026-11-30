@@ -121,6 +121,21 @@ jobs:
             echo 'fcda7d4d803d417e3a26553a21bc2fe6435ed0fc59489525dfcb9b3a9e090d37  candidate/.github/ai/migrate-compiler-partitions.mjs' | sha256sum --check --status
             node candidate/.github/ai/migrate-compiler-partitions.mjs trusted candidate "$BASE_SHA"
           fi
+      # Apply only the reviewed runtime test output path at its exact base;
+      # the original project, candidate project and migration code are pinned.
+      - name: Reconcile the reviewed runtime test output path
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$BASE_SHA" == "a54fad79136f2a19efcd4952bb77d4ed3d6aa803" ]]; then
+            test "$(git -C trusted rev-parse HEAD)" = "$BASE_SHA"
+            for path in candidate candidate/.github candidate/.github/ai candidate/.github/ai/migrate-runtime-output.mjs; do
+              test ! -L "$path"
+            done
+            echo '0e67aba0092c8427d202f83b4f6356163aa2ba111af56c94a8921b565bac5f62  candidate/.github/ai/migrate-runtime-output.mjs' | sha256sum --check --status
+            node candidate/.github/ai/migrate-runtime-output.mjs trusted candidate "$BASE_SHA"
+          fi
       - name: Verify candidate with the base harness when available
         run: |
           if [[ -f trusted/.github/ai/bootstrap.sh && -f trusted/.github/ai/verify.sh ]]; then
