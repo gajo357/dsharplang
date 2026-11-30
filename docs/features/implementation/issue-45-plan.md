@@ -1,5 +1,45 @@
 # Issue 45: Scoped resource lifetime
 
+## Scoped Unit resource operations before actor Invoke, before implementation
+
+Base: `756280d3131228f7fb5e8622b0fe21f72756eaca`. Issue #45 requires
+ordinary awaited resource operations to remain legal while a resource scope
+finishes before an actor wait. After #420, a resource-free actor Handle can read
+sequential immutable values from a completed owned scope, but a direct Unit
+resource operation used as a statement before the final read still fails DS2047.
+This blocks ordinary write-like operations followed by reading within one scope.
+Permit only direct Unit-valued calls on that scoped resource as statements, with
+previously checked immutable arguments, including immediately awaited calls.
+Maintain scope cleanup before Invoke and all existing receiver, non-escape,
+actor-wait, message purity, and non-Unit-discard rules. Do not permit general
+effectful calls, nested resources, control flow, provider binding or new syntax.
+
+Change the bounded actor-local check in `src/DSharp.Compiler/Compiler.cs`;
+add a separate feature test, update implementation status and this plan. #41,
+#43, #44 and #17 are merged. Execute generated actors with synchronous and
+asynchronous Unit operations followed by reads, and faults stopping dispatch;
+assert negative diagnostics for non-resource calls, non-Unit discard, escapes,
+and actor waits inside scope. Keep existing tests immutable. Run bootstrap and
+full verifier in the checkout, guarded compiler/runtime and SQLite checks, and
+exact-base isolated compiler; record results. #45 remains open for remaining
+provider integration and #240 migration.
+
+Verification on this slice:
+
+- The generated-host feature and four existing actor/resource focused tests
+  passed. Synchronous and awaited Unit operation faults prevent dispatcher
+  admission; five negative cases assert specific lifetime, typing and boundary
+  diagnostics.
+- Bootstrap and documentation 139 files/318 links passed; all 77 automation
+  checks passed in the checkout. The full verifier then encountered a pinned
+  MCR image pull `Forbidden` before isolated execution.
+- Guarded runtime 2+393 and SQLite 1+56 passed; compiler baseline 18 and
+  complementary identity-checked feature partitions 241+185 passed. Runtime and
+  feature report sizes were 508866, 307896 and 229125 bytes.
+- Exact-base isolated compiler restore succeeded but its pinned image pull was
+  also `Forbidden` before container execution. Hosted exact-head clean and
+  failure-pilot evidence is required before readiness.
+
 ## Sequential owned reads before actor Invoke, before implementation
 
 Base: `caaa69830d72886314af580df240451125945316`. #45 keeps ordinary

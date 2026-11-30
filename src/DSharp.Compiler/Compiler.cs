@@ -4089,9 +4089,9 @@ public static class Binder
                 BoundInt or BoundInteger or BoundDecimal or BoundFloat32 or BoundFloat64 or BoundBool or BoundText or BoundUnit => true,
                 _ => false
             };
-            // A direct owned resource read may produce immutable data before
-            // an actor wait, provided its entire scope and release complete
-            // first. Keep this separate from pure message expressions.
+            // Direct owned resource operations may produce immutable data
+            // before an actor wait, once the scope and release complete.
+            // Keep this separate from pure message expressions.
             bool FinishedActorResourceRead(BoundExpression expression, ISet<string> allowed)
             {
                 if (expression is not BoundUsing owned || !DataType(owned.Type) ||
@@ -4116,6 +4116,13 @@ public static class Binder
                 var read = false;
                 foreach (var statement in owned.Body.Statements)
                 {
+                    // The binder already requires expression statements to
+                    // have Unit type and immediately awaits async operations.
+                    if (statement is BoundExpressionStatement action && DirectRead(action.Expression))
+                    {
+                        read = true;
+                        continue;
+                    }
                     if (statement is not BoundLetStatement local || local.Local.Expression is null ||
                         !DataType(local.Local.Type)) return false;
                     if (DirectRead(local.Local.Expression)) read = true;

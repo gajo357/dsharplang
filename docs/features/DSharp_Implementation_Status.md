@@ -440,7 +440,8 @@ primitive literals and pure boolean `!`,
 statement-free pure branches; arithmetic, arbitrary calls and other statement forms
 remain unsupported. Before that Invoke, a local can also receive immutable data
 from a completed owned-resource scope consisting of a direct construction and
-sequential direct resource calls with pure arguments and immutable local results;
+sequential direct resource calls with pure arguments and immutable local results.
+Direct Unit-valued resource calls can also be statements within that scope;
 async calls and async release are awaited.
 A cleanup failure prevents the Invoke. Resource capture, a live scope across an
 actor wait, and arbitrary effectful locals remain rejected. Checked actor
