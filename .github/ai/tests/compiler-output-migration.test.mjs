@@ -9,7 +9,7 @@ import { migrateCompilerOutput } from '../migrate-compiler-output.mjs';
 const base = '616e47a1471f9c9a741eedc06122bd7058c41e9f';
 // Project away the later assembly-name-only migration when testing this older
 // output-path migration against its original, pinned verifier bytes.
-const current = readFileSync(new URL('../verify-compiler.mjs', import.meta.url), 'utf8');
+const current = readFileSync(new URL('./fixtures/prepartition-verifier.txt', import.meta.url), 'utf8');
 const assemblyLine = '    <AssemblyName>T</AssemblyName>\n';
 assert.equal(current.split(assemblyLine).length, 2, 'Unexpected short-assembly insertion count');
 const proposed = current.replace(assemblyLine, '');
@@ -19,7 +19,7 @@ assert(start >= 0 && end > start, 'Missing reviewed short-output insertion');
 const projected = proposed.slice(0, start) + proposed.slice(end);
 assert.equal(projected.split('export CustomBeforeMicrosoftCommonTargets=/w/test-output.targets\n').length, 2);
 const original = projected.replace('export CustomBeforeMicrosoftCommonTargets=/w/test-output.targets\n', '');
-const fixtureProposed = readFileSync(new URL('./compiler-mount-migration.test.mjs', import.meta.url), 'utf8');
+const fixtureProposed = readFileSync(new URL('./fixtures/prepartition-mount-test.txt', import.meta.url), 'utf8');
 const fixtureStart = fixtureProposed.indexOf('// Reconstruct the exact earlier /w-only verifier;');
 const lastLine = "const original = proposed.replaceAll('/w', '/work');";
 const fixtureEnd = fixtureProposed.indexOf(lastLine, fixtureStart) + lastLine.length;

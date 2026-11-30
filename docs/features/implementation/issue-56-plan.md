@@ -1,5 +1,83 @@
 # Issue #56 — selected actor attempt
 
+## Next slice: observe actual generated result shapes, before implementation
+
+Base: `f1b26f3ddb2ca67b217357405fa5b540676cce3b`. The merged observed
+execution seam has only host-defined Unit-like and business-error values. Test
+the real generated D# Unit and Result error shapes through separate selected
+volatile claims, generated actor instances and observed scoped execution. Use
+controlled asynchronous cleanup and an actual generated actor whose dependency
+throws to show a thrown Handle fault and cleanup fault remain separate. The
+fixture is an integration host, not production registration, durable completion,
+live fencing or a public outcome contract. #56 remains open.
+
+Add a new compiler feature test and update this plan and implementation status;
+preserve existing tests, dependencies, guard limits and trusted verification.
+Map AC2 to executed generated values and phase faults, and AC1 to selected
+claims, one actor and Handle per attempt and awaited test-scope cleanup. Run
+the focused test, runtime and SQLite regressions, bootstrap/full verification,
+compiler regression and exact-base isolated compiler attempt. Record actual
+results and leave one partial draft unmerged.
+
+### Verification for generated observed outcomes
+
+- The focused generated-actor test passed. It executes actual generated Unit,
+  business Result.Error and faulting Handle paths through separate selected
+  volatile claims and observes independent asynchronous cleanup and faults.
+- Runtime verification passed 2 baseline and 390 feature tests, with the
+  unchanged report guard accepting 510,720 bytes. SQLite passed 1 baseline and
+  56 features. Compiler verification passed 18 baseline and 420 features across
+  two guarded reports of 300,589 and 224,807 bytes.
+- Bootstrap, documentation checks (139 files, 318 links) and all 70 automation
+  tests passed. An archive-only first full-verifier run failed five automation
+  checks because the archive had no Git metadata; the real checkout rerun
+  passed. A first checkout restore hit a read-only NuGet cache; a narrow cache
+  write grant allowed the unchanged verifier to restore. Full and exact-base
+  isolated compiler verification then encountered the pinned MCR image pull
+  `Forbidden` before container start. No local isolated proof is claimed;
+  hosted exact-head checks remain necessary.
+
+### Same-PR report-size repair, before changes
+
+Hosted CI #559 ran all 420 compiler features with the trusted base verifier,
+but the single raw feature report exceeded the unchanged 512,000-byte guard.
+Shorten the identifier of the new test only, preserving its entire body and
+assertions, to reduce repeated test metadata in the report. Keep all existing
+tests, output depth, checks, guards and trusted harness unchanged. Run the
+renamed feature test and require the exact updated head's hosted base, failure
+and clean proofs before readiness; if still oversized, a guarded complementary
+partition repair remains necessary.
+
+The renamed feature test passed locally. The hosted exact-head report is the
+authoritative size and trusted-verification result; no local projection is
+claimed as proof.
+
+Hosted CI #560 again rejected the single report after 420 tests passed, so
+restore the descriptive test identifiers. Split only the isolated compiler
+feature run into the existing complementary A–M and remaining-name filters.
+Each raw report retains the same 512,000-byte guard and strict parser; require
+both, validate partition membership and disjoint IDs with the existing trusted
+checker, and preserve all container restrictions, baseline and pilot scenarios.
+The pilot supplies a passing anchor in the first partition; its pre-existing
+isolation test expects the resulting two features while retaining its failure,
+build-failure, zero-test and source-isolation assertions. The exact base and
+both verifier versions are hash-pinned for a one-time migration. Historical
+verifier/fixture snapshots are pinned to their original base hashes so existing
+migration checks still exercise their original bytes. Reject unexpected files,
+altered snapshots and symlinks before writing. No existing feature tests change.
+
+An independent unpartitioned run passed all 420 features; its 523,922-byte
+report was oversized and used only for local identity comparison. Its 420 IDs
+exactly matched the 420 distinct IDs in both passing, guarded reports of
+300,589 and 224,807 bytes. The exact-base migration applied to a fresh archive;
+13 historical migration and partition-check tests passed there. Focused
+candidate migration, pilot and evidence-rejection tests passed, and the full
+candidate automation suite passed all 74 checks with documentation validation
+(139 files, 318 links). Bootstrap passed. Local isolated verification restored
+but the pinned MCR image pull returned `Forbidden` before container start.
+Require actual exact-head hosted trusted-base and proposed checks, compiler
+failure/clean pilots and runtime failure/clean pilot before readiness.
+
 Issue: https://github.com/gajo357/dsharplang/issues/56
 Base: `87fe5468b70d2020b4fab86be08aa217ead50782`.
 

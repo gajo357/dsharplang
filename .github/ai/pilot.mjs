@@ -29,7 +29,9 @@ try {
     writeFileSync(destination, '// Existing feature excluded from isolated pilot.\n');
   }
   const feature = join(candidate, 'tests/features/PilotTests.cs');
+  const firstFeature = join(candidate, 'tests/features/PilotAnchor.cs');
   mkdirSync(dirname(feature), { recursive: true });
+  writeFileSync(firstFeature, 'using Xunit; namespace DSharp.Tests; public sealed class Anchor { [Fact] public void Pass() { Assert.True(true); } }\n');
   writeFileSync(feature, String.raw`using Xunit;
 using DSharp.Compiler;
 public sealed class PilotTests {
@@ -49,6 +51,7 @@ public sealed class PilotTests {
     if (scenario === 'zero-tests') {
       writeFileSync(source, original);
       writeFileSync(feature, '// No discoverable tests: verification must fail.\n');
+      writeFileSync(firstFeature, '// No discoverable tests in either partition.\n');
     }
     const destination = join(reports, scenario); mkdirSync(destination, { recursive: true });
     const logPath = join(destination, 'verification.log');

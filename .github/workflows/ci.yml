@@ -106,6 +106,21 @@ jobs:
             echo 'f2b702edb898e325853018bf3451d68bdcc5f9d1a49ab64f679262c459f262fa  candidate/.github/ai/migrate-compiler-assembly.mjs' | sha256sum --check --status
             node candidate/.github/ai/migrate-compiler-assembly.mjs trusted candidate "$BASE_SHA"
           fi
+      # Exact-base migration to complementary compiler reports; each retains
+      # the original cap and strict test-result validation.
+      - name: Reconcile the reviewed compiler partitions
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$BASE_SHA" == "f1b26f3ddb2ca67b217357405fa5b540676cce3b" ]]; then
+            test "$(git -C trusted rev-parse HEAD)" = "$BASE_SHA"
+            for path in candidate candidate/.github candidate/.github/ai candidate/.github/ai/migrate-compiler-partitions.mjs; do
+              test ! -L "$path"
+            done
+            echo 'fcda7d4d803d417e3a26553a21bc2fe6435ed0fc59489525dfcb9b3a9e090d37  candidate/.github/ai/migrate-compiler-partitions.mjs' | sha256sum --check --status
+            node candidate/.github/ai/migrate-compiler-partitions.mjs trusted candidate "$BASE_SHA"
+          fi
       - name: Verify candidate with the base harness when available
         run: |
           if [[ -f trusted/.github/ai/bootstrap.sh && -f trusted/.github/ai/verify.sh ]]; then
