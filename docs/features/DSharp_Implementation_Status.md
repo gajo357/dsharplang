@@ -112,6 +112,11 @@ objects when a later resource acquisition fails after earlier acquisitions.
 Tests verify reverse-order awaited cleanup and that no actor or Handle runs on
 that failure; existing throwing paths retain their prior behavior.
 
+An opt-in claimed-attempt path forwards a per-attempt identity snapshot to
+host-provided scope and actor factories. Tests cover two overlapping volatile
+claims and their distinct parent/selection identities; this does not expose an
+ownership token or establish live lease ownership or production hosting.
+
 The generated-actor integration host also exercises actual generated `Unit`
 and business `Result.Error` values through selected volatile claims and the
 observed path, alongside independent thrown Handle and cleanup faults. Its
