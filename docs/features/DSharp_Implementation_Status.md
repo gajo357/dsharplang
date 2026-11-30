@@ -438,7 +438,11 @@ locals, record fields/construction, declared union cases with pure payloads,
 primitive literals and pure boolean `!`,
 `&&` and `||` expressions, plus conditionals with pure conditions and
 statement-free pure branches; arithmetic, arbitrary calls and other statement forms
-remain unsupported. Checked actor
+remain unsupported. Before that Invoke, a local can also receive immutable data
+from a completed owned-resource scope consisting of a direct construction and a
+single direct resource call with pure arguments; async calls and async release are awaited.
+A cleanup failure prevents the Invoke. Resource capture, a live scope across an
+actor wait, and arbitrary effectful locals remain rejected. Checked actor
 metadata identifies this body signature.
 Recording tests cover isolated host contexts, exact results and faults. A
 resource-free Handle can also directly await a value-returning ordinary async
