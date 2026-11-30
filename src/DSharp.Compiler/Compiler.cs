@@ -4101,18 +4101,33 @@ public static class Binder
                     ownedFactories.Contains(call.Name) && signatures.TryGetValue(call.Name, out var factory) &&
                     factory.ReturnType.Text == returnType && factory.IsAsync == awaited &&
                     call.Arguments.All(argument => PureActorData(argument, allowed));
+                bool OwnedProvider(BoundServiceCall call, bool awaited, string returnType) =>
+                    call.Receiver is BoundServiceConstruction provider &&
+                    provider.Type == call.ReceiverType && services.ContainsKey(provider.Type) &&
+                    !resourceNames.Contains(provider.Type) && OwnedTransfer(returnType) &&
+                    call.Type == (awaited ? taskSymbol + "<" + returnType + ">" : returnType) &&
+                    provider.Arguments.All(argument => PureActorData(argument, allowed)) &&
+                    call.Arguments.All(argument => PureActorData(argument, allowed));
                 var acquisitionAllowed = owned.Acquisition switch
                 {
                     BoundServiceConstruction direct => direct.Type == owned.ResourceType &&
                         direct.Arguments.All(argument => PureActorData(argument, allowed)),
                     BoundCall call => OwnedFactory(call, false, owned.ResourceType),
                     BoundAwait { Operand: BoundCall call } => OwnedFactory(call, true, owned.ResourceType),
+                    BoundServiceCall call => OwnedProvider(call, false, owned.ResourceType),
+                    BoundAwait { Operand: BoundServiceCall call } => OwnedProvider(call, true, owned.ResourceType),
                     BoundPropagation { Operand: BoundCall call } propagated when
                         propagated.Type == owned.ResourceType && OwnedResult(propagated.OperandType) =>
                         OwnedFactory(call, false, propagated.OperandType),
                     BoundPropagation { Operand: BoundAwait { Operand: BoundCall call } } propagated when
                         propagated.Type == owned.ResourceType && OwnedResult(propagated.OperandType) =>
                         OwnedFactory(call, true, propagated.OperandType),
+                    BoundPropagation { Operand: BoundServiceCall call } propagated when
+                        propagated.Type == owned.ResourceType && OwnedResult(propagated.OperandType) =>
+                        OwnedProvider(call, false, propagated.OperandType),
+                    BoundPropagation { Operand: BoundAwait { Operand: BoundServiceCall call } } propagated when
+                        propagated.Type == owned.ResourceType && OwnedResult(propagated.OperandType) =>
+                        OwnedProvider(call, true, propagated.OperandType),
                     _ => false
                 };
                 if (!acquisitionAllowed) return false;
