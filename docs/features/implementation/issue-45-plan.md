@@ -1,5 +1,47 @@
 # Issue 45: Scoped resource lifetime
 
+## Owned Result factory acquisition before actor Invoke, before implementation
+
+Base: `ad72f42975abc4a33fab04b9a7798222dbc9d892`. #45 explicitly requires
+immediate ownership transfer from eligible factories with typed errors. After
+#422, a resource-free actor Handle can complete a scope acquired directly from
+a checked owned function factory before its final Invoke, but an equivalent
+`Result<Resource,E>` factory propagated directly into that scope fails DS2047.
+Support only directly propagated owned Result function factories with allowed
+immutable arguments, including an immediately awaited async factory. Reuse the
+existing binder's direct-transfer and matching error-type checks and the existing
+Result propagation semantics; no provider binding, public protocol or new syntax.
+Keep live scopes, capability escape, arbitrary effectful locals, unawaited
+factories and actor waits inside scopes rejected.
+
+Change only the actor-local admission check in `src/DSharp.Compiler/Compiler.cs`;
+add a separate feature test and update status and this plan. Prerequisites #41,
+#43, #44 and #17 are closed; #174's owned Result support is merged. Execute
+generated actors with synchronous and awaited async factories: success cleans
+up before dispatch, factory Error is the unchanged business result without
+dispatch or release, and cleanup failure prevents dispatch. Assert negative
+diagnostics for error type mismatches, escape, unawaited factories, impure
+arguments and actor waits within active scopes. Preserve existing tests. Run
+bootstrap and full verifier in checkout, guarded compiler/runtime and SQLite
+checks, and exact-base isolated compiler attempt. Record evidence; #45 remains
+open for provider integration and #240 migration.
+
+Verification on this slice:
+
+- Generated-host and four prior actor/resource focused tests passed. Sync and
+  awaited factories return a successful result after cleanup; a factory Error
+  propagates without dispatch, cleanup faults stop dispatch, and six negative
+  cases assert exact ownership, type and actor-boundary diagnostics.
+- Bootstrap, documentation 139 files/318 links and all 77 automation checks
+  passed in the checkout. The full verifier restored but the pinned MCR pull
+  returned `Forbidden` before isolated execution.
+- Guarded runtime 2+393 and SQLite 1+56 passed. Compiler baseline 18 and
+  complementary identity-checked feature partitions 243+185 passed. Runtime
+  and compiler feature reports were 508866, 310375 and 229125 bytes.
+- Exact-base isolated compiler restore succeeded; the pinned MCR pull also
+  returned `Forbidden` before the container ran. No isolated clean or
+  failure-pilot result is claimed; exact-head hosted proof remains required.
+
 ## Owned factory acquisition before actor Invoke, before implementation
 
 Base: `ba045dbc97e883b42a8bead9bf23c8f7f1af7477`. #45 explicitly requires

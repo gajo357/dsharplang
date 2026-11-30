@@ -4097,16 +4097,22 @@ public static class Binder
                 if (expression is not BoundUsing owned || !DataType(owned.Type) ||
                     !owned.Body.CanComplete || !owned.Body.EvaluateResult)
                     return false;
-                bool OwnedFactory(BoundCall call, bool awaited) =>
+                bool OwnedFactory(BoundCall call, bool awaited, string returnType) =>
                     ownedFactories.Contains(call.Name) && signatures.TryGetValue(call.Name, out var factory) &&
-                    factory.ReturnType.Text == owned.ResourceType && factory.IsAsync == awaited &&
+                    factory.ReturnType.Text == returnType && factory.IsAsync == awaited &&
                     call.Arguments.All(argument => PureActorData(argument, allowed));
                 var acquisitionAllowed = owned.Acquisition switch
                 {
                     BoundServiceConstruction direct => direct.Type == owned.ResourceType &&
                         direct.Arguments.All(argument => PureActorData(argument, allowed)),
-                    BoundCall call => OwnedFactory(call, false),
-                    BoundAwait { Operand: BoundCall call } => OwnedFactory(call, true),
+                    BoundCall call => OwnedFactory(call, false, owned.ResourceType),
+                    BoundAwait { Operand: BoundCall call } => OwnedFactory(call, true, owned.ResourceType),
+                    BoundPropagation { Operand: BoundCall call } propagated when
+                        propagated.Type == owned.ResourceType && OwnedResult(propagated.OperandType) =>
+                        OwnedFactory(call, false, propagated.OperandType),
+                    BoundPropagation { Operand: BoundAwait { Operand: BoundCall call } } propagated when
+                        propagated.Type == owned.ResourceType && OwnedResult(propagated.OperandType) =>
+                        OwnedFactory(call, true, propagated.OperandType),
                     _ => false
                 };
                 if (!acquisitionAllowed) return false;
