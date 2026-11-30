@@ -37,6 +37,21 @@ results and leave one partial draft unmerged.
   `Forbidden` before container start. No local isolated proof is claimed;
   hosted exact-head checks remain necessary.
 
+### Same-PR report-size repair, before changes
+
+Hosted CI #559 ran all 420 compiler features with the trusted base verifier,
+but the single raw feature report exceeded the unchanged 512,000-byte guard.
+Shorten the identifier of the new test only, preserving its entire body and
+assertions, to reduce repeated test metadata in the report. Keep all existing
+tests, output depth, checks, guards and trusted harness unchanged. Run the
+renamed feature test and require the exact updated head's hosted base, failure
+and clean proofs before readiness; if still oversized, a guarded complementary
+partition repair remains necessary.
+
+The renamed feature test passed locally. The hosted exact-head report is the
+authoritative size and trusted-verification result; no local projection is
+claimed as proof.
+
 Issue: https://github.com/gajo357/dsharplang/issues/56
 Base: `87fe5468b70d2020b4fab86be08aa217ead50782`.
 

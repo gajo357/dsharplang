@@ -5,10 +5,10 @@ using Xunit;
 
 namespace DSharp.Tests;
 
-public sealed class GeneratedAttemptOutcomeTests
+public sealed class AttemptOutcomeTests
 {
     [Fact]
-    public async Task ObservedClaimsRetainGeneratedResultsAndPhaseFaults()
+    public async Task Generated()
     {
         const string source = """
             module Demo
