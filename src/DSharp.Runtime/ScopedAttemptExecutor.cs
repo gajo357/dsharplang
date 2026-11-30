@@ -4,6 +4,23 @@ namespace DSharp.Runtime;
 // freshness are the caller's responsibility; no public runtime API is implied.
 internal static class ScopedAttemptExecutor
 {
+    internal static async Task<AttemptObservation<TResult>> ObserveOwned<TActor, TMessage, TResult>(
+        TMessage message,
+        Func<AttemptResourceScope, CancellationToken, ValueTask> configure,
+        Func<AttemptResourceScope, TActor> createActor,
+        Func<TActor, TMessage, CancellationToken, Task<TResult>> handle,
+        CancellationToken cancellationToken = default)
+        where TActor : class
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        ArgumentNullException.ThrowIfNull(createActor);
+        ArgumentNullException.ThrowIfNull(handle);
+        var creation = await AttemptResourceScope.CreateObservedAsync(configure, cancellationToken).ConfigureAwait(false);
+        if (creation.Scope is null)
+            return new AttemptObservation<TResult>(false, default, creation.SetupException, null, creation.CleanupException);
+        return await Observe(message, _ => ValueTask.FromResult(creation.Scope), createActor, handle, cancellationToken).ConfigureAwait(false);
+    }
+
     internal static async Task<AttemptObservation<TResult>> Observe<TScope, TActor, TMessage, TResult>(
         TMessage message,
         Func<CancellationToken, ValueTask<TScope>> acquireScope,

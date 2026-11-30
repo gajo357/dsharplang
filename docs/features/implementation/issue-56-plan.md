@@ -1,5 +1,47 @@
 # Issue #56 — selected actor attempt
 
+## Next slice: retain owned-scope setup and cleanup faults, before implementation
+
+Base: `7245b548dca26d6f67da29dd5b703f62b7ba555d`. The merged observed
+executor retains separate setup and cleanup exceptions after it acquires a
+scope, but `AttemptResourceScope.CreateAsync` disposes internally when a later
+resource acquisition fails. If that cleanup also fails, the existing throwing
+factory surfaces only cleanup. Add an internal opt-in observed owned-scope
+creation/execution path that retains both original exception objects, awaits
+all acquired-resource cleanup, and never constructs an actor or runs Handle
+after setup failure. Keep all existing throwing paths and public contracts
+unchanged; this does not add provider selection, durable completion, lease
+fencing or production hosting.
+
+Update the internal resource scope, observed executor and selected-claim seam;
+add a runtime feature test and update this plan and implementation status.
+AC1 maps to real selected claims, partial resource acquisition, reverse-order
+awaited cleanup and no actor/Handle on setup failure. AC2 maps to preserved
+setup and cleanup faults, cancellation and ordinary typed results. Include
+successful setup and Handle failure with cleanup failure so this path composes
+with existing observation. Preserve all existing tests, guards and trusted
+verification; run focused, runtime and SQLite checks, bootstrap/full and
+compiler verification plus exact-base isolated runtime attempt. Record actual
+results and leave one partial draft unmerged.
+
+### Verification for observed owned-scope setup
+
+- The focused new test and four existing claim/scope regressions passed.
+  Runtime verification passed 2 baseline and 391 features; its unchanged
+  guard accepted a 511,870-byte feature report in the short host snapshot.
+  SQLite passed 1 baseline and 56 features.
+- A host-only deliberate-failure run had 391 passes and the named failure,
+  but its 514,237-byte report exceeded the unchanged 512,000-byte guard.
+  Substituting the hosted `/w` root for the local root in a size-only
+  calculation yields 510,307 bytes; that estimate is not isolated or hosted
+  proof, and the actual exact-head failure/clean pilot is required.
+- Compiler verification passed 18 baseline and 420 features in two guarded
+  reports of 300,589 and 224,807 bytes. Bootstrap, documentation checks for
+  139 files and 318 links, and all 74 automation tests passed. Full and
+  exact-base isolated runtime attempts restored but the pinned MCR pull
+  returned `Forbidden` before container start. No local isolated proof is
+  claimed.
+
 ## Next slice: observe actual generated result shapes, before implementation
 
 Base: `f1b26f3ddb2ca67b217357405fa5b540676cce3b`. The merged observed

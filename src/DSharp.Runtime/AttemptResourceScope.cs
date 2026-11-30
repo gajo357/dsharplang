@@ -15,6 +15,38 @@ internal sealed class AttemptResourceScope : IAsyncDisposable
 
     private AttemptResourceScope() { }
 
+    internal sealed record Creation(AttemptResourceScope? Scope, Exception? SetupException, Exception? CleanupException);
+
+    // Preserve both phases for an observing executor. The original throwing
+    // factory remains available with its existing exception behavior.
+    internal static async ValueTask<Creation> CreateObservedAsync(
+        Func<AttemptResourceScope, CancellationToken, ValueTask> configure,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        var scope = new AttemptResourceScope();
+        try
+        {
+            await configure(scope, cancellationToken).ConfigureAwait(false);
+            await scope.gate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (scope.state != ScopeState.Configuring)
+                    throw new InvalidOperationException("The resource scope is no longer configuring.");
+                scope.state = ScopeState.Ready;
+            }
+            finally { scope.gate.Release(); }
+            return new Creation(scope, null, null);
+        }
+        catch (Exception setup)
+        {
+            Exception? cleanup = null;
+            try { await scope.DisposeAsync().ConfigureAwait(false); }
+            catch (Exception error) { cleanup = error; }
+            return new Creation(null, setup, cleanup);
+        }
+    }
+
     internal static async ValueTask<AttemptResourceScope> CreateAsync(
         Func<AttemptResourceScope, CancellationToken, ValueTask> configure,
         CancellationToken cancellationToken = default)

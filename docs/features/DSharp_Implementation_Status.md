@@ -107,6 +107,11 @@ objects, claimed single-use selection and awaited cleanup. Selection/decoding
 still precede observation; no retry policy, durable outcome or public error
 contract is implied.
 
+An opt-in observed owned-scope path retains both setup and cleanup exception
+objects when a later resource acquisition fails after earlier acquisitions.
+Tests verify reverse-order awaited cleanup and that no actor or Handle runs on
+that failure; existing throwing paths retain their prior behavior.
+
 The generated-actor integration host also exercises actual generated `Unit`
 and business `Result.Error` values through selected volatile claims and the
 observed path, alongside independent thrown Handle and cleanup faults. Its
