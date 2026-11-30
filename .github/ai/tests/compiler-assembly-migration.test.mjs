@@ -7,11 +7,11 @@ import test from 'node:test';
 import { migrateCompilerAssembly } from '../migrate-compiler-assembly.mjs';
 
 const base = '77835086a216aee22fc42c6aeab0061db7cccb5e';
-const proposed = readFileSync(new URL('../verify-compiler.mjs', import.meta.url), 'utf8');
+const proposed = readFileSync(new URL('./fixtures/prepartition-verifier.txt', import.meta.url), 'utf8');
 const line = '    <AssemblyName>T</AssemblyName>\n';
 assert.equal(proposed.split(line).length, 2);
 const original = proposed.replace(line, '');
-const fixtureProposed = readFileSync(new URL('./compiler-output-migration.test.mjs', import.meta.url), 'utf8');
+const fixtureProposed = readFileSync(new URL('./fixtures/prepartition-output-test.txt', import.meta.url), 'utf8');
 const start = fixtureProposed.indexOf('// Project away the later assembly-name-only migration');
 const end = fixtureProposed.indexOf('const start = proposed.indexOf(', start);
 assert(start >= 0 && end > start);

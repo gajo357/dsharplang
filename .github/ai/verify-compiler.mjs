@@ -59,7 +59,13 @@ dotnet build DSharp.slnx --no-restore -c Release
 echo success > build-status
 dotnet test tests/DSharp.Compiler.Tests --no-build --no-restore -c Release --logger 'trx;LogFileName=acceptance.trx' --results-directory /w/results
 if [[ "$1" = yes ]]; then
-  dotnet test tests/DSharp.Compiler.Tests --no-restore -c Release -p:DSharpTestGroup=Features --logger 'trx;LogFileName=features.trx' --results-directory /w/results
+  first_filter='' other_filter=''
+  for prefix in {A..M}; do
+    first_filter="\${first_filter:+$first_filter|}FullyQualifiedName~DSharp.Tests.$prefix"
+    other_filter="\${other_filter:+$other_filter&}FullyQualifiedName!~DSharp.Tests.$prefix"
+  done
+  dotnet test tests/DSharp.Compiler.Tests --no-restore -c Release -p:DSharpTestGroup=Features --filter "$first_filter" --logger 'trx;LogFileName=features-first.trx' --results-directory /w/results
+  dotnet test tests/DSharp.Compiler.Tests --no-build --no-restore -c Release -p:DSharpTestGroup=Features --filter "$other_filter" --logger 'trx;LogFileName=features.trx' --results-directory /w/results
 fi
 `;
   const args = ['run', '--rm', '--cidfile', join(config, 'cid'), '--network=none', '--cap-drop=ALL', '--security-opt=no-new-privileges',
@@ -75,8 +81,8 @@ fi
   }
   const marker = join(stage, 'build-status');
   if (existsSync(marker) && !lstatSync(marker).isSymbolicLink() && readFileSync(marker, 'utf8').trim() === 'success') evidence.build = 'success';
-  for (const name of ['acceptance', 'features']) {
-    if (name === 'features' && !features) continue;
+  for (const name of ['acceptance', 'features-first', 'features']) {
+    if (name !== 'acceptance' && !features) continue;
     const path = join(stage, 'results', `${name}.trx`);
     if (!existsSync(path) && completed.status !== 0) continue;
     assert(!lstatSync(join(stage, 'results')).isSymbolicLink(), 'Unsafe report directory');
@@ -88,6 +94,12 @@ fi
   if (completed.error) throw completed.error;
   assert(completed.status === 0, 'Offline compiler build/test failed');
   assert(evidence.acceptance?.total >= 18, 'Trusted acceptance tests missing');
+  if (features) {
+    assert(evidence['features-first'] && evidence.features, 'Both feature partitions required');
+    run('node', [join(trusted, 'scripts/check-test-partitions.mjs'), join(reports, 'features-first.trx'), join(reports, 'features.trx')]);
+    evidence.features = { suite: 'compiler', total: evidence['features-first'].total + evidence.features.total,
+      passed: evidence['features-first'].passed + evidence.features.passed, skipped: 0, partitions: 2 };
+  }
 } finally {
   if (config) rmSync(config, { recursive: true, force: true });
   writeFileSync(join(reports, 'compiler.json'), JSON.stringify(evidence));

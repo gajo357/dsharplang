@@ -9,7 +9,7 @@ import { migrateCompilerMount } from '../migrate-compiler-mount.mjs';
 const base = '9dab04059a59c546d7985c641de1b931cab7b506';
 // Reconstruct the exact earlier /w-only verifier; the following short-output
 // migration is separate and must not change the earlier migration's evidence.
-const current = readFileSync(new URL('../verify-compiler.mjs', import.meta.url), 'utf8');
+const current = readFileSync(new URL('./fixtures/prepartition-verifier.txt', import.meta.url), 'utf8');
 const start = current.indexOf('  // Keep the same five-level test path used by the hosted Compiler workflow.');
 const end = current.indexOf('  const features = files(', start);
 assert(start >= 0 && end > start, 'Missing reviewed short-output insertion');

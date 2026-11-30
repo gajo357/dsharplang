@@ -52,6 +52,32 @@ The renamed feature test passed locally. The hosted exact-head report is the
 authoritative size and trusted-verification result; no local projection is
 claimed as proof.
 
+Hosted CI #560 again rejected the single report after 420 tests passed, so
+restore the descriptive test identifiers. Split only the isolated compiler
+feature run into the existing complementary A–M and remaining-name filters.
+Each raw report retains the same 512,000-byte guard and strict parser; require
+both, validate partition membership and disjoint IDs with the existing trusted
+checker, and preserve all container restrictions, baseline and pilot scenarios.
+The pilot supplies a passing anchor in the first partition; its pre-existing
+isolation test expects the resulting two features while retaining its failure,
+build-failure, zero-test and source-isolation assertions. The exact base and
+both verifier versions are hash-pinned for a one-time migration. Historical
+verifier/fixture snapshots are pinned to their original base hashes so existing
+migration checks still exercise their original bytes. Reject unexpected files,
+altered snapshots and symlinks before writing. No existing feature tests change.
+
+An independent unpartitioned run passed all 420 features; its 523,922-byte
+report was oversized and used only for local identity comparison. Its 420 IDs
+exactly matched the 420 distinct IDs in both passing, guarded reports of
+300,589 and 224,807 bytes. The exact-base migration applied to a fresh archive;
+13 historical migration and partition-check tests passed there. Focused
+candidate migration, pilot and evidence-rejection tests passed, and the full
+candidate automation suite passed all 74 checks with documentation validation
+(139 files, 318 links). Bootstrap passed. Local isolated verification restored
+but the pinned MCR image pull returned `Forbidden` before container start.
+Require actual exact-head hosted trusted-base and proposed checks, compiler
+failure/clean pilots and runtime failure/clean pilot before readiness.
+
 Issue: https://github.com/gajo357/dsharplang/issues/56
 Base: `87fe5468b70d2020b4fab86be08aa217ead50782`.
 

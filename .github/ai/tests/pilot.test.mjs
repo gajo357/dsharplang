@@ -52,7 +52,8 @@ process.exit(broken || failing || total === 0 ? 1 : 0);
     assert.equal(result.status, 0, result.stdout + result.stderr);
     const summary = JSON.parse(readFileSync(join(root, 'reports/pilot.json'), 'utf8'));
     assert.equal(summary.success.exitCode, 0);
-    assert.equal(summary.success.compiler.features.total, 1);
+    // The isolated pilot now supplies one passing test in each partition.
+    assert.equal(summary.success.compiler.features.total, 2);
     assert.equal(summary['test-failure'].exitCode, 1);
     assert.equal(summary['build-failure'].exitCode, 1);
     assert.equal(summary['zero-tests'].exitCode, 1);
