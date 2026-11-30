@@ -923,7 +923,10 @@ expressions and blocks. Their explicit `async` marker permits `await` in the
 lambda itself, and the resulting function value returns a Task. Immutable
 captures, contextual and body result inference, lambda-local returns and Result
 propagation are checked. Builder captures remain rejected; builders created by
-the lambda may survive its own await. Ordinary `List.map` does not implicitly
+the lambda may survive its own await. A generated-code test rejects direct and
+nested scoped-resource captures by async lambdas, while allowing an immutable
+value read before cleanup to survive an async closure's later suspension.
+Ordinary `List.map` does not implicitly
 await callbacks, and task-valued lists remain unsupported by the existing
 immutable-data rule, so map-of-tasks execution is not yet available. See the
 [D# example](../../examples/async-lambdas.ds) and
