@@ -1,5 +1,44 @@
 # Issue 42: Async lambdas
 
+## Scoped resource-capture acceptance evidence, before changes
+
+Base: `b2040ac1030ab594e00b695d70b20e0d42f1f9ea`. #42 AC2 requires
+async lambdas to retain resource-capture restrictions. Existing async-lambda
+coverage rejects mutable-builder captures, and existing resource tests reject a
+synchronous closure capturing a handle, but neither directly exercises an
+async closure retaining a scoped resource. Add one separate compiler feature
+test without changing existing tests or compiler behavior.
+
+Check escaping, immediately invoked and nested async capture attempts with
+source diagnostics. As a positive control, execute generated D# that reads an
+immutable value while a resource is live, returns an async closure over only
+that value, then resumes it after the resource has been released; observe the
+release and suspension through a controlled test host. This distinguishes safe
+data capture from a resource capability escaping its scope. Update this plan
+and implementation status only with demonstrated behavior. #41 and #34 are
+closed; #42 stays open for its separately documented task-valued collection
+boundary. No language rule, public API, dependency or old test is changed.
+
+Run focused generated-code/diagnostic tests, bootstrap, full verifier, guarded
+compiler and applicable runtime checks, and attempt exact-base isolated compiler
+verification. Record actual results and publish one partial draft.
+
+### Resource-capture verification
+
+- The focused async-lambda, scoped-resource and new acceptance tests passed
+  (three tests). The new case rejects direct escaping, immediately invoked and
+  nested async resource captures, with source paths; generated C# proves an
+  immutable value read before cleanup survives a later suspended async closure,
+  and observes release exactly once before the closure runs.
+- Bootstrap, documentation checks (139 files, 318 links) and all 77 automation
+  tests passed. Standalone runtime passed 2 baseline and 393 feature tests with
+  its unchanged report guard (505,722-byte feature report); SQLite passed 1
+  baseline and 56 features. Guarded compiler verification passed 18 baseline
+  and 423 features in two reports of 304,756 and 225,173 bytes.
+- Full and exact-base isolated compiler attempts restored, but the pinned MCR
+  image pull returned `Forbidden` before container start. No local isolated
+  success is claimed; exact-head hosted verification is still required.
+
 **Base:** `6bc164926dda9ea0278b0ab275aeb875cf12519b` (merged #41).
 **Dependencies:** async functions and Task #41; immutable closures #34; builder
 non-escape #40. DEC-02 adopts the async lambda grammar; syntax reference §9.5
