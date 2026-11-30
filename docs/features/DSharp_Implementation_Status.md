@@ -1057,7 +1057,9 @@ and lifetime restrictions remain unchanged. See the
 [Issue #135](https://github.com/gajo357/dsharplang/issues/135) adds positional
 partial application of ordinary functions and function values. Supplied values
 and dynamic receivers are evaluated once when a partial is formed; calls run
-only when saturated. Pipes can supply the first remaining parameter. Further async
+only when saturated. Pipes can supply the first remaining parameter. A generated-code
+test observes one captured argument evaluation and independent suspended calls for
+an ordinary async partial, including fault propagation. Further async
 and service/interface/extension integrations remain tracked by #129. See the
 [implementation plan](implementation/issue-135-plan.md).
 [Issue #136](https://github.com/gajo357/dsharplang/issues/136) adds synchronous
