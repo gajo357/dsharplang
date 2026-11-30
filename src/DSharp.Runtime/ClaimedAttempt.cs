@@ -57,6 +57,24 @@ internal sealed class ClaimedAttempt
         return ScopedAttemptExecutor.Observe(message, acquireScope, createActor, handle, cancellationToken);
     }
 
+    internal Task<AttemptObservation<TResult>> ObserveOwned<TActor, TMessage, TResult>(
+        string implementation,
+        Func<TargetedRecord, TMessage> decode,
+        Func<AttemptResourceScope, CancellationToken, ValueTask> configure,
+        Func<AttemptResourceScope, TActor> createActor,
+        Func<TActor, TMessage, CancellationToken, Task<TResult>> handle,
+        CancellationToken cancellationToken = default)
+        where TActor : class
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(implementation);
+        ArgumentNullException.ThrowIfNull(decode);
+        ArgumentNullException.ThrowIfNull(configure);
+        ArgumentNullException.ThrowIfNull(createActor);
+        ArgumentNullException.ThrowIfNull(handle);
+        var message = DecodeOnce(implementation, decode);
+        return ScopedAttemptExecutor.ObserveOwned(message, configure, createActor, handle, cancellationToken);
+    }
+
     private TMessage DecodeOnce<TMessage>(string implementation, Func<TargetedRecord, TMessage> decode)
     {
         if (!string.Equals(implementation, invocation.SelectedImplementation, StringComparison.Ordinal))
