@@ -1,5 +1,45 @@
 # Issue #56 — selected actor attempt
 
+## Observed decoder faults, before implementation
+
+Base: `a54fad79136f2a19efcd4952bb77d4ed3d6aa803`. The selected-claim
+observation entry points retain scope, factory, Handle and cleanup faults, but
+their decoder runs before observation and throws directly. Capture a decoder
+exception as the existing internal setup observation so an executor consumer can
+distinguish it from a declared result and Handle fault. No scope, actor or Handle
+may run after decode fails. Preserve the selected-identity check before decode,
+single-use consumption even after a decoder fault, synchronous rejection of a
+wrong selection or reused claim, and the existing throwing `Run` behavior. This
+does not define a public fault, codec or malformed-payload policy; #64 owns
+durable outcome handling and #58 owns registration and binding.
+
+Change only `src/DSharp.Runtime/ClaimedAttempt.cs`, add a separate
+`tests/runtime-features/` test, and update this plan and implementation status.
+Use actual volatile claims to cover all three observation entry points, exact
+exception identity, no work after failure, mismatch not consuming the claim,
+and retry after failure being rejected. Preserve existing tests. Run focused,
+runtime, SQLite, compiler, bootstrap and full checks, plus exact-base isolated
+runtime verification, and record actual results before opening one draft.
+
+### Verification for observed decoder faults
+
+- The focused decoder, claim, context and observation regressions passed (four
+  discovered tests). The new test covers each observed entry point, exact fault
+  identity, rejection of a wrong selection without consumption, single use after
+  decoder failure, and absence of acquisition, actor construction or Handle.
+- Bootstrap and documentation passed (139 files, 318 links). Full verification
+  passed all 74 automation tests, then its pinned compiler image pull returned
+  `Forbidden` before container start. SQLite passed 1 baseline and 56 features.
+- Runtime ran 2 baseline and 393 feature tests successfully, but the unchanged
+  512,000-byte guard rejected the 515,154-byte local feature report in a fresh
+  short snapshot. Compiler passed 18 baseline and 422 features in two guarded
+  reports of 303,535 and 225,173 bytes. No guard or existing test was changed.
+- The exact-base isolated runtime verifier initially encountered a transient
+  NuGet restore failure; retry restored successfully. Two attempts to pull the
+  pinned SDK image then returned HTTP 503 before container start. No local
+  isolated success or failure/clean pilot is claimed; exact-head hosted proof is
+  required.
+
 ## Selected-claim locals across suspension
 
 Base: `e4b2a7b912da03ed68469d56031777c60ac57208`. Issue #56 asks

@@ -57,8 +57,8 @@ internal sealed class ClaimedAttempt
         ArgumentNullException.ThrowIfNull(acquireScope);
         ArgumentNullException.ThrowIfNull(createActor);
         ArgumentNullException.ThrowIfNull(handle);
-        var message = DecodeOnce(implementation, decode);
-        return ScopedAttemptExecutor.Observe(message, acquireScope, createActor, handle, cancellationToken);
+        return ObserveDecoded(implementation, decode,
+            message => ScopedAttemptExecutor.Observe(message, acquireScope, createActor, handle, cancellationToken));
     }
 
     internal Task<AttemptObservation<TResult>> ObserveOwned<TActor, TMessage, TResult>(
@@ -75,8 +75,8 @@ internal sealed class ClaimedAttempt
         ArgumentNullException.ThrowIfNull(configure);
         ArgumentNullException.ThrowIfNull(createActor);
         ArgumentNullException.ThrowIfNull(handle);
-        var message = DecodeOnce(implementation, decode);
-        return ScopedAttemptExecutor.ObserveOwned(message, configure, createActor, handle, cancellationToken);
+        return ObserveDecoded(implementation, decode,
+            message => ScopedAttemptExecutor.ObserveOwned(message, configure, createActor, handle, cancellationToken));
     }
 
     internal Task<AttemptObservation<TResult>> ObserveOwnedWithContext<TActor, TMessage, TResult>(
@@ -93,18 +93,37 @@ internal sealed class ClaimedAttempt
         ArgumentNullException.ThrowIfNull(configure);
         ArgumentNullException.ThrowIfNull(createActor);
         ArgumentNullException.ThrowIfNull(handle);
-        var message = DecodeOnce(implementation, decode);
-        return ScopedAttemptExecutor.ObserveOwned(message,
-            (scope, token) => configure(context, scope, token),
-            scope => createActor(context, scope), handle, cancellationToken);
+        return ObserveDecoded(implementation, decode,
+            message => ScopedAttemptExecutor.ObserveOwned(message,
+                (scope, token) => configure(context, scope, token),
+                scope => createActor(context, scope), handle, cancellationToken));
     }
 
     private TMessage DecodeOnce<TMessage>(string implementation, Func<TargetedRecord, TMessage> decode)
+    {
+        BeginOnce(implementation);
+        return decode(invocation);
+    }
+
+    private Task<AttemptObservation<TResult>> ObserveDecoded<TMessage, TResult>(
+        string implementation, Func<TargetedRecord, TMessage> decode,
+        Func<TMessage, Task<AttemptObservation<TResult>>> execute)
+    {
+        BeginOnce(implementation);
+        TMessage message;
+        try { message = decode(invocation); }
+        catch (Exception error)
+        {
+            return Task.FromResult(new AttemptObservation<TResult>(false, default, error, null, null));
+        }
+        return execute(message);
+    }
+
+    private void BeginOnce(string implementation)
     {
         if (!string.Equals(implementation, invocation.SelectedImplementation, StringComparison.Ordinal))
             throw new InvalidOperationException("The implementation does not match the recorded selection.");
         if (Interlocked.CompareExchange(ref started, 1, 0) != 0)
             throw new InvalidOperationException("This claimed-attempt wrapper has already started.");
-        return decode(invocation);
     }
 }
