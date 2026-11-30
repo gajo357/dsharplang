@@ -1,5 +1,48 @@
 # Issue #56 — selected actor attempt
 
+## Next slice: forward selected attempt identity, before implementation
+
+Base: `7be9bbb90fc86a60279bec7e843dfdb9e3bff2e4`. #56's executor input
+includes the invocation context. The current selected-claim wrapper validates
+the attempt identity but discards it before scope and actor construction, so a
+host cannot bind per-attempt context to a scoped dispatcher from this seam.
+Capture an internal immutable snapshot of the already-validated application,
+invocation, attempt, selected implementation and existing parent identifiers.
+Add an opt-in observed owned-scope path that forwards the same snapshot to the
+scope configuration and actor factory, retaining exact-selection and single-use
+checks. Do not expose the ownership token, claim validity/fencing, persist
+anything, select a provider, define a public protocol or implement a host.
+Existing execution paths remain unchanged.
+
+Update the claimed-attempt seam and add an internal identity type and a new
+runtime feature test, plus this plan and implementation status. Map #56's
+invocation-context input and isolation requirements to two actual volatile
+claims with distinct identities and parent relationships: use barriers to show
+both configured scopes/actors receive their own immutable context during
+overlapping attempts, cleanup is awaited, selection mismatch does not run a
+callback, and reuse is rejected. Preserve all existing tests and trusted
+guards; run focused, runtime/SQLite, bootstrap/full and compiler checks, plus
+an exact-base isolated runtime attempt. Record results and leave one partial
+draft unmerged.
+
+### Verification for selected attempt identity
+
+- The new context test and four existing claim/observation tests passed. The
+  runtime verifier executed 2 baseline and 392 feature tests successfully,
+  but the unchanged 512,000-byte guard rejected the 513,092-byte local feature
+  report. A hosted-root substitution gives a 509,172-byte size estimate, not
+  an isolated or hosted result.
+- A host-only intentional-failure run executed 392 passing tests and the named
+  failure; its 515,459-byte report also exceeded the guard. The same root-only
+  substitution gives 511,519 bytes. This is not a real failure/clean proof;
+  exact-head hosted trusted checks are required before readiness.
+- SQLite passed 1 baseline and 56 features. Compiler passed 18 baseline and
+  420 features in guarded reports of 300,589 and 224,807 bytes. Bootstrap,
+  documentation checks (139 files, 318 links) and all 74 automation tests
+  passed. Full and exact-base isolated runtime verification restored, but the
+  pinned MCR image pull returned `Forbidden` before container start. No local
+  isolated proof is claimed.
+
 ## Next slice: retain owned-scope setup and cleanup faults, before implementation
 
 Base: `7245b548dca26d6f67da29dd5b703f62b7ba555d`. The merged observed

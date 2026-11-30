@@ -5,6 +5,7 @@ namespace DSharp.Runtime;
 internal sealed class ClaimedAttempt
 {
     private readonly TargetedRecord invocation;
+    private readonly AttemptInvocationContext context;
     private int started;
 
     internal ClaimedAttempt(AttemptTransitionResult claim)
@@ -17,6 +18,9 @@ internal sealed class ClaimedAttempt
             ownership.Invocation is null || string.IsNullOrWhiteSpace(ownership.Invocation.SelectedImplementation))
             throw new ArgumentException("A complete successful claim is required.", nameof(claim));
         invocation = ownership.Invocation;
+        context = new AttemptInvocationContext(invocation.Request.ApplicationId, invocation.InvocationId,
+            ownership.AttemptId.Value, invocation.Request.RequestedTarget, invocation.SelectedImplementation,
+            invocation.Request.ParentInvocationId, invocation.Request.ParentAttemptId);
     }
 
     internal Task<TResult> Run<TScope, TActor, TMessage, TResult>(
@@ -73,6 +77,26 @@ internal sealed class ClaimedAttempt
         ArgumentNullException.ThrowIfNull(handle);
         var message = DecodeOnce(implementation, decode);
         return ScopedAttemptExecutor.ObserveOwned(message, configure, createActor, handle, cancellationToken);
+    }
+
+    internal Task<AttemptObservation<TResult>> ObserveOwnedWithContext<TActor, TMessage, TResult>(
+        string implementation,
+        Func<TargetedRecord, TMessage> decode,
+        Func<AttemptInvocationContext, AttemptResourceScope, CancellationToken, ValueTask> configure,
+        Func<AttemptInvocationContext, AttemptResourceScope, TActor> createActor,
+        Func<TActor, TMessage, CancellationToken, Task<TResult>> handle,
+        CancellationToken cancellationToken = default)
+        where TActor : class
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(implementation);
+        ArgumentNullException.ThrowIfNull(decode);
+        ArgumentNullException.ThrowIfNull(configure);
+        ArgumentNullException.ThrowIfNull(createActor);
+        ArgumentNullException.ThrowIfNull(handle);
+        var message = DecodeOnce(implementation, decode);
+        return ScopedAttemptExecutor.ObserveOwned(message,
+            (scope, token) => configure(context, scope, token),
+            scope => createActor(context, scope), handle, cancellationToken);
     }
 
     private TMessage DecodeOnce<TMessage>(string implementation, Func<TargetedRecord, TMessage> decode)
