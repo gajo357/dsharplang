@@ -103,9 +103,11 @@ test code; registry-based binding and production hosting remain unimplemented.
 An internal observed attempt path retains a typed Handle result separately from
 setup, Handle and cleanup exceptions, including a Handle exception alongside a
 cleanup exception. Tests cover business-error and Unit-like values, cancellation
-objects, claimed single-use selection and awaited cleanup. Selection/decoding
-still precede observation; no retry policy, durable outcome or public error
-contract is implied.
+objects, claimed single-use selection and awaited cleanup. Its three
+claimed-attempt observation paths also retain decoder exceptions as setup
+faults before scope acquisition; wrong selections and reused claims still
+throw without invoking the decoder. The throwing path remains unchanged. No
+retry policy, durable outcome or public error contract is implied.
 
 An opt-in observed owned-scope path retains both setup and cleanup exception
 objects when a later resource acquisition fails after earlier acquisitions.
