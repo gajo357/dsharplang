@@ -1,5 +1,42 @@
 # Issue #56 — selected actor attempt
 
+## Next slice: generated actors with context-bound dispatchers, before implementation
+
+Base: `6c6960391ad2dfc8286c02f7bdc1b8974924a428`. #56 requires generated
+actors in isolated attempts and an invocation context. Prior slices separately
+tested generated actor dispatch and forwarding selected-claim context. Add a
+host-only compiler feature test joining those paths: compile D# caller/target
+actors; execute two generated caller instances through separate real volatile
+claims and owned scopes; construct one controlled dispatcher substitute per
+attempt from that claim's context. Suspend both dispatcher calls and releases,
+then prove exact identities, messages, results, distinct instances and awaited
+cleanup without cross-attempt interference. Check one fault path independently.
+
+Add one new `tests/features/` test and update this plan and implementation
+status. No runtime or compiler behavior, existing tests, verifiers, guards or
+dependencies change. This is integration evidence for #56 AC1–3, not production
+registration, durable dispatch, waiting, lease fencing or completion. Run the
+focused test, runtime and SQLite regressions, bootstrap/full and compiler
+checks, plus exact-base isolated compiler verification. Record actual results
+and leave one partial draft unmerged.
+
+### Verification for generated context-bound dispatch
+
+- The focused generated-D# host test passed. It executes separate selected
+  claims and generated actors with distinct test dispatchers, independently
+  suspended results, a controlled fault and awaited cleanup.
+- Runtime executed 2 baseline and 392 feature tests successfully, but its
+  unchanged report guard rejected the 513,092-byte local feature report.
+  This slice changes no runtime files; the prior exact-head hosted runtime
+  verifier and failure/clean pilot passed for the same runtime suite. New
+  exact-head hosted checks are still required.
+- SQLite passed 1 baseline and 56 features. Compiler passed 18 baseline and
+  421 features in guarded reports of 301,814 and 224,807 bytes. Bootstrap,
+  documentation checks (139 files, 318 links) and all 74 automation tests
+  passed. Full and exact-base isolated compiler attempts restored but the
+  pinned MCR image pull returned `Forbidden` before container start. No local
+  isolated success is claimed.
+
 ## Next slice: forward selected attempt identity, before implementation
 
 Base: `7be9bbb90fc86a60279bec7e843dfdb9e3bff2e4`. #56's executor input
