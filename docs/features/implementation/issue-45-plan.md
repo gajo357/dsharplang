@@ -1,5 +1,48 @@
 # Issue 45: Scoped resource lifetime
 
+## Closed resource read before actor Invoke, before implementation
+
+Base: `e4685bd0cb311f1f5f053e736f4669cf28138ce1`. #45 requires
+owned resources to finish before an actor wait while allowing ordinary resource
+operations. Existing ordinary host functions already support a closed `using`
+expression before Invoke, but a resource-free actor Handle rejects that same
+safe ordering because its pre-Invoke locals must currently be pure expressions.
+Permit only a local whose initializer is a complete direct resource `using`
+expression: construct the resource from already allowed immutable data, invoke
+one of its own methods with allowed data, await it when required, and return
+immutable data after the scope finishes. Keep the final Invoke's message pure.
+Do not permit live resources across the wait, borrowed actor dependencies,
+arbitrary effectful locals, resource/capability escape, helper or closure
+dispatch, direct actor calls, or changes to existing tests.
+
+In `src/DSharp.Compiler/Compiler.cs`, narrowly check this bound local form using
+the existing lifetime checker; do not broaden general pure-message validation.
+Add a separate feature test, update status and record results here. Execute
+generated actors through a recording dispatcher: verify the resource value is
+passed only after cleanup, and a release fault prevents dispatch. Cover both
+sync and async resource operations where supported; reject waits inside active
+scopes, resource-valued results and unrelated effectful locals. #41/#43/#44/#17
+are closed. #45 stays open for its other actor/provider and #240 migration
+work. Run focused and existing actor/resource regressions, bootstrap, full,
+guarded compiler and runtime checks, plus exact-base isolated compiler attempt.
+Verification on the proposed tree:
+
+- Focused generated-host test passed, including synchronous and asynchronous
+  cleanup faults before dispatch and seven rejected unsafe forms; five focused actor/resource tests passed
+  before the final expanded fixture.
+- Bootstrap and documentation checks passed (139 files, 318 links); 77
+  automation checks passed in the checkout. The archive snapshot could not run
+  Git-history-dependent automation, so those checks were rerun in the checkout.
+- Guarded runtime 2+393 and SQLite 1+56 passed. Guarded compiler baseline 18
+  and complementary feature partitions 241+183 passed with identity checks;
+  runtime and compiler feature reports were 508866, 307896 and 226637 bytes.
+- Full and exact-base isolated compiler verification restored but the pinned MCR
+  image pull returned `Forbidden` before container execution. These local
+  attempts do not establish isolated clean or failure-pilot evidence; exact-head
+  hosted checks remain required before readiness.
+
+Publish one partial draft.
+
 **Base:** `a9fe0b5` (merged #44 / PR #168).
 **Issue:** [#45](https://github.com/gajo357/dsharplang/issues/45).
 **Status:** The direct-construction slice on PR #169 follows C# `using` semantics, as directed by the maintainer.

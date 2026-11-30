@@ -4089,6 +4089,28 @@ public static class Binder
                 BoundInt or BoundInteger or BoundDecimal or BoundFloat32 or BoundFloat64 or BoundBool or BoundText or BoundUnit => true,
                 _ => false
             };
+            // A direct owned resource read may produce immutable data before
+            // an actor wait, provided its entire scope and release complete
+            // first. Keep this separate from pure message expressions.
+            bool FinishedActorResourceRead(BoundExpression expression, ISet<string> allowed)
+            {
+                if (expression is not BoundUsing owned || !DataType(owned.Type) ||
+                    owned.Acquisition is not BoundServiceConstruction acquisition ||
+                    acquisition.Type != owned.ResourceType ||
+                    !acquisition.Arguments.All(argument => PureActorData(argument, allowed)) ||
+                    owned.Body.Locals.Count != 0 || owned.Body.Statements.Count != 0 ||
+                    !owned.Body.CanComplete || !owned.Body.EvaluateResult)
+                    return false;
+                var call = owned.Body.Result switch
+                {
+                    BoundServiceCall direct => direct,
+                    BoundAwait { Operand: BoundServiceCall awaited } => awaited,
+                    _ => null
+                };
+                return call is not null && call.Receiver is BoundReference receiver &&
+                    receiver.Name == owned.Name && call.ReceiverType == owned.ResourceType &&
+                    call.Arguments.All(argument => PureActorData(argument, allowed));
+            }
             var directResourceAwait = false;
             CallSyntax? directlyAwaitedActorHelper = null;
             CallSyntax? directlyAwaitedInvoke = null;
@@ -8043,7 +8065,8 @@ public static class Binder
                 {
                     var statement = body.Block.Statements[index];
                     if (statement is not BoundLetStatement local || local.Local.Expression is null ||
-                        !DataType(local.Local.Type) || !PureActorData(local.Local.Expression, allowed))
+                        !DataType(local.Local.Type) ||
+                        !(PureActorData(local.Local.Expression, allowed) || FinishedActorResourceRead(local.Local.Expression, allowed)))
                         Fail("DS2047", index < sourceBindings.Length ? sourceBindings[index].Name : actorHandle.Method.Name,
                             "Actor Handle locals before Invoke must be pure immutable data.");
                     allowed.Add(local.Local.Name);
