@@ -1,5 +1,46 @@
 # Issue 45: Scoped resource lifetime
 
+## Inline provider factories before actor Invoke, before implementation
+
+Base: `39cd42f68ff0c49ae0c91fb18752b39419c9ed13`. #45 requires immediate
+consumption from eligible resource-provider factories, including interface
+defaults and typed errors. After #423, actor-local owned scopes accept direct
+function factories, but an inline constructed provider's default factory still
+fails DS2047 before actor Invoke. Support only a direct method on an inline
+constructed non-resource service provider, with immutable construction and call
+arguments, returning the exact owned resource or directly propagated owned
+Result; support immediately awaited async forms. Existing binder checks for
+full application, owned transfer, correct error type and awaiting remain in
+force. No local or host-bound provider capability, provider lifetime contract,
+new syntax, general side effects, or active-scope actor waits are introduced.
+
+Change only the bounded actor-local admission in `src/DSharp.Compiler/Compiler.cs`;
+add a separate feature test and update status and this plan. Prerequisites #41,
+#43, #44, #17 and #174 are closed. Exercise generated actors using inline
+provider interface defaults for synchronous and awaited async direct and owned
+Result factories. Verify business Error and cleanup faults prevent dispatch;
+reject resource escape, impure provider/method arguments, unawaited operations,
+wrong error types and actor waits within scopes. Preserve all existing tests.
+Run bootstrap and full verifier in the checkout, guarded compiler/runtime and
+SQLite checks and exact-base isolated compiler attempt; record actual results.
+#45 remains open for host provider integration and #240 fixture migration.
+
+Verification on this slice:
+
+- Generated-host and three prior actor/resource focused tests passed. Sync and
+  awaited interface-default factories cover direct and owned Result transfers;
+  business Error and cleanup faults prevent dispatch. Seven negative cases
+  assert ownership, type and actor-boundary diagnostics.
+- Bootstrap, documentation 139 files/318 links and all 77 automation checks
+  passed in the checkout. Full verification restored but its pinned MCR image
+  pull returned `Forbidden` before isolated execution.
+- Guarded runtime 2+393 and SQLite 1+56 passed. Compiler baseline 18 and
+  complementary identity-checked feature partitions 244+185 passed. Runtime
+  and compiler feature reports were 508866, 311625 and 229125 bytes.
+- Exact-base isolated compiler restore succeeded; the pinned MCR pull also
+  returned `Forbidden` before the container ran. No isolated clean or
+  failure-pilot result is claimed; exact-head hosted proof remains required.
+
 ## Owned Result factory acquisition before actor Invoke, before implementation
 
 Base: `ad72f42975abc4a33fab04b9a7798222dbc9d892`. #45 explicitly requires

@@ -440,10 +440,11 @@ primitive literals and pure boolean `!`,
 statement-free pure branches; arithmetic, arbitrary calls and other statement forms
 remain unsupported. Before that Invoke, a local can also receive immutable data
 from a completed owned-resource scope acquired by direct construction or a
-direct checked owned function factory, with immutable arguments, followed by
-sequential direct resource calls and immutable local results. Owned Result
-function factories may be propagated directly into that scope; a factory Error
-returns before dispatch. Async factories are directly awaited.
+direct checked owned function factory, or an inline-constructed service provider
+method including an interface default, with immutable arguments. Sequential
+direct resource calls and immutable local results are supported. Owned Result
+factories may be propagated directly into that scope; a factory Error returns
+before dispatch. Async factories are directly awaited.
 Direct Unit-valued resource calls can also be statements within that scope;
 async calls and async release are awaited.
 A cleanup failure prevents the Invoke. Resource capture, a live scope across an
