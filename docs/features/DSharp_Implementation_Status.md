@@ -121,6 +121,9 @@ An executed generated-actor host test connects two selected volatile claims to
 distinct context-bound dispatcher substitutes. It verifies independent
 suspended calls, exact messages and identities, results/faults and awaited
 cleanup. The substitutes are test code, not durable dispatch or host routing.
+A separate generated-host test captures each claimed message's value in a local
+before suspending on its own resource, resumes two attempts out of order, and
+checks distinct results and awaited cleanup. The bindings remain test-only.
 
 The generated-actor integration host also exercises actual generated `Unit`
 and business `Result.Error` values through selected volatile claims and the

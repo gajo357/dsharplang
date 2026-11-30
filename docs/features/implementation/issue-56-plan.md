@@ -1,5 +1,38 @@
 # Issue #56 — selected actor attempt
 
+## Selected-claim locals across suspension
+
+Base: `e4b2a7b912da03ed68469d56031777c60ac57208`. Issue #56 asks
+for concurrent generated Handles with isolated locals. Existing owned-resource
+coverage suspends before assigning its local; test a value derived from each
+input *before* an awaited dependency and used after resumption instead.
+Use two real volatile claims, distinct generated actors and owned resources,
+controlled out-of-order completion, and awaited cleanup. Keep the dependency
+and resource binding in the test host; this does not claim production hosting,
+lease fencing, or durable completion. Add a separate feature test without
+changing existing tests. Run focused, bootstrap, documentation, automation,
+runtime, SQLite and guarded compiler checks, and attempt exact-base isolated
+compiler verification; record actual limitations before opening one draft.
+
+### Verification for suspended locals
+
+- The focused generated-host test passed. Two selected volatile claims retain
+  distinct input-derived locals across independently suspended dependency calls,
+  resume in reverse order, and await exactly-once cleanup; a partial setup
+  failure also awaits release without constructing another actor.
+- Bootstrap and documentation passed (139 files, 318 links); automation passed
+  all 74 tests. SQLite passed 1 baseline and 56 feature tests. Compiler passed
+  18 baseline and 422 features in complementary guarded reports of 303,535
+  and 225,173 bytes.
+- Runtime executed 2 baseline and 392 features successfully, but the unchanged
+  512,000-byte report guard rejected the local 513,876-byte feature report even
+  in a short snapshot. This slice changes no runtime files; the preceding #415
+  exact-head hosted runtime verifier and failure/clean pilot passed for the same
+  suite. New exact-head hosted verification is required.
+- Full and exact-base isolated compiler verification restored, but the pinned
+  MCR image pull returned `Forbidden` before a container started. No local
+  isolated success is claimed.
+
 ## Next slice: generated actors with context-bound dispatchers, before implementation
 
 Base: `6c6960391ad2dfc8286c02f7bdc1b8974924a428`. #56 requires generated
