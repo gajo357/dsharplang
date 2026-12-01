@@ -430,7 +430,11 @@ tests exercise interleaved hosts, pending calls and faults. An otherwise empty
 inferred async module function can directly await and return either opaque
 Dispatch receipt through a fully applied nongeneric relay, forwarding only data
 parameters or Unit. Recording tests cover separate receipt kinds, interleaved
-host scopes and faults. Receipt storage, captures, partials, unawaited calls and
+host scopes and faults. Generated direct entries and qualified relays also preserve
+cancelled task state and token provenance, synchronous and asynchronous fault identity,
+and independent pending hosts for all three dispatcher operations with recording fakes.
+This does not implement host cancellation policy or prove durable acceptance. Receipt
+storage, captures, partials, unawaited calls and
 dispatcher operations inside lambdas remain unsupported. A resource-free actor Handle whose sole
 result directly invokes a target can also use an explicit host-supplied
 dispatcher. Its message may use the input, sequential proven pure immutable

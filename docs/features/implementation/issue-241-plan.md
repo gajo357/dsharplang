@@ -1,5 +1,48 @@
 # Issue #241 — typed actor dispatcher surface
 
+## Scoped slice: cancelled dispatcher awaitables
+
+Base `5bde1ba4c8d9e9a3b916c634b03127872be381c6`. #241 owns generated
+compiler dispatch and scoped recording-dispatcher evidence; #57/#61/#69 own
+runtime waiting, durable acceptance and publication. Existing tests cover faults
+and independent pending calls but not cancelled awaitables across all three
+operations. Add a new feature test exercising direct and multi-module relay
+entries for Invoke, targeted Dispatch and publication through independently
+scoped recording hosts. Hold each result pending, cancel one with its own token,
+assert its generated task remains cancelled rather than becoming a result or
+receipt and that other calls remain pending; complete the other host normally.
+Check once-only routing and identity. Test synchronous dispatcher exceptions
+and asynchronous task failures separately if supported, preserving the original
+exception rather than interpreting it as a business result. These checks prove
+only generated async propagation, not cancellation policy, durability, retries
+or receipt semantics of production hosts.
+
+The applicable #9/#13/#14/#51 and #241 seam work is merged. Preserve every
+existing test, resource-boundary rejection, trusted verifier and report guard.
+Add only a feature test, this plan and precisely scoped status evidence. Map
+#241's exact typed results and scoped host isolation to generated-host tests;
+run focused test, bootstrap, full verifier in the Git checkout, guarded runtime,
+SQLite and compiler suites and exact-base isolation. Record all results and
+keep #241 open.
+
+### Executed checks for cancelled dispatcher awaitables
+
+- The focused `DispatcherCancellationTests` passed. Generated direct and
+  qualified relay entries for all three operations preserve cancellation state
+  and token provenance, independent pending host scopes, exact successful
+  results/receipts, and synchronous or asynchronous fault identity; a recording
+  fake proves routing and message identity. No production host behavior is claimed.
+- Bootstrap and documentation passed (144 files, 326 links); full-checkout
+  automation passed 77. The full verifier restored but the pinned MCR image pull
+  returned `Forbidden` before isolated compiler execution.
+- Guarded runtime passed 2 baseline and 393 feature tests (508,866-byte feature
+  report); SQLite passed 1 baseline and 56 features. Guarded compiler passed
+  18 baseline and 432 features in identity-checked 246/186 partitions (314,125
+  and 230,345 bytes); no guard or existing test changed.
+- The exact-base compiler verifier at `5bde1ba4c8d9e9a3b916c634b03127872be381c6`
+  restored successfully but the pinned MCR image pull returned `Forbidden`
+  before container execution. Hosted exact-head isolation remains required.
+
 ## Scoped slice: actor helper message argument position
 
 Base `809387c093253ba980171e9dafcdad07b7a84af4` accepts literal
