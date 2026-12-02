@@ -483,6 +483,12 @@ root and checks a conservative nested data subset after generic substitution;
 it rejects mismatched contracts, unsupported shapes and duplicate queue names.
 The checked binding does not register a target, encode a message or deliver work.
 The queue codec and general HTTP trigger surface remain unimplemented.
+For missing Handle, mismatched queue input and unknown targeted Dispatch, a
+feature test compares compiler API diagnostics with CLI `check` and rejected
+`compile` output, including a multi-file mismatch and expected Handle location.
+Rejected compilation creates no output directory in those cases. This bounded
+parity evidence does not establish stable diagnostic codes, policy diagnostics
+or complete [#96](https://github.com/gajo357/dsharplang/issues/96).
 
 Actor event declarations now expose checked candidate message metadata using
 the same structural data and Handle-input rules. They do not create a
