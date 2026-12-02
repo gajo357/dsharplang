@@ -1,3 +1,35 @@
+# Issue 48: Numeric conversion API proposal
+
+## Plan before drafting
+
+Base `ac42f5a6df107ec572112790a67a397e5095a9bd`. [#48](https://github.com/gajo357/dsharplang/issues/48) AC3 requires approved explicit numeric conversions; adopted [DEC-01](DEC-01.md) specifies value behavior and `ValueError` but defers the conversion entry-point names. Draft a concrete, independently reviewable naming and typing candidate with examples and an acceptance-to-evidence map in `issue-48-conversion-proposal.md`. Distinguish adopted behavior from proposed API spelling and unresolved implementation choices. This planning slice does not adopt a public API or implement conversions. #48 and #49 remain open.
+
+1. Inventory DEC-01's numeric conversion cases and source types. Propose destination-specific ordinary functions, identifying namespace, typing, same-type behavior, overload and error semantics as choices for review. Give boundary examples and explicit negative examples without changing arithmetic, implicit-conversion, or precision rules.
+2. Map candidate signatures and conversion cases to compiler, generated-code and boundary tests, including precision and `NonFinite`/`OutOfRange`. Identify limitations of CLR casts, package/setup and future implementation dependencies. Do not imply a conversion is executable today.
+3. Keep DEC-02's numeric-name reservation and its conflict with the existing `short` feature-test identifier as a separate unresolved compatibility question. Do not change or weaken existing tests, source, dependencies, trusted verification or status claims.
+4. Run bootstrap and the full verifier in the Git checkout, guarded compiler/runtime/SQLite verification in a fresh short snapshot, and an exact-base isolated compiler attempt; record commands, actual outcomes and limitations. Open a single draft PR with no issue-closing keyword.
+
+## Verification
+
+- `bash .github/ai/bootstrap.sh` passed. `bash .github/ai/verify.sh` in the
+  Git checkout passed documentation (155 files, 342 local links) and all 77
+  automation tests. Locked restore passed, but the pinned MCR image pull returned
+  `Forbidden` before isolated compiler execution. This is not an isolation pass.
+- In a fresh short snapshot, `bash scripts/verify-runtime.sh` passed 2 baseline
+  and 393 feature tests (505,722-byte feature report), and
+  `bash scripts/verify-sqlite.sh` passed 1 baseline and 56 feature tests.
+  `bash scripts/verify-compiler.sh` passed 18 baseline and 432 feature tests in
+  identity-checked 246/186 partitions (312,157 and 228,857-byte reports).
+  Existing tests, per-report limits and trusted verifier were unchanged.
+- The exact-base `node .github/ai/verify-compiler.mjs /tmp/zUn
+  /tmp/dsharp434-isolated-reports` attempt at
+  `ac42f5a6df107ec572112790a67a397e5095a9bd` restored, but the pinned MCR pull
+  returned `Forbidden` before the container ran. Hosted exact-head isolation
+  remains required.
+- Documentation and link validation was repeated after narrowing the proposal
+  to #48 integer destinations; it again passed 155 files and 342 local links.
+  This is a proposal only, not evidence of a conversion implementation.
+
 # Issue 48: Integer widths and literals
 
 ## Signed quotient and remainder evidence, before changes
