@@ -1,3 +1,54 @@
+# Issue 48: unsigned quotient and remainder boundaries
+
+## Plan before implementation
+
+Base `3c270e99f9d0dfc5448cf25cc8a04545a3fdde1e`. #48 AC2 asks for boundary
+and checked arithmetic evidence across integer widths. Its current width test
+executes unsigned quotient/remainder on small values and divide-by-zero; the
+separate signed matrix covers signed boundaries. Neither compares unsigned
+maximum-width quotient and nonzero remainder against an independent mathematical
+reference. This bounded evidence slice adds that test without changing numeric
+semantics or selecting an explicit conversion API. #19 and #11 are closed;
+#48 remains open for its conversion and reserved-name decisions.
+
+1. Add `tests/features/UnsignedDivisionWidthTests.cs` to compile generated D#
+   functions for `byte`, `ushort`, `uint` and `ulong` division/remainder.
+   Execute representative 0/1, equal, adjacent and max-width operands,
+   including max / 2 and max / 3; calculate quotient, remainder and the identity
+   with BigInteger so the reference cannot overflow. Check zero-divisor faults.
+2. Preserve all prior tests, signed arithmetic, compiler/API behavior, report
+   guards and trusted verification. Record only the actual unsigned cases in the
+   implementation status; do not claim #48 or the conversion API is complete.
+3. Run the new focused generated-execution test, bootstrap/full verification in
+   the Git checkout, guarded runtime/SQLite/compiler checks in a fresh short
+   snapshot and exact-base isolated compiler attempt. Record results and
+   limitations before opening one draft without issue-closing keywords.
+
+## Verification
+
+- The focused `UnsignedDivisionWidthTests` test passed, executing generated D#
+  for `byte`, `ushort`, `uint` and `ulong`, including maximum operands and
+  zero-divisor faults, with quotient/remainder checked against BigInteger.
+  The first run exposed an inherited-method lookup omission in the new test
+  harness; correcting its reflection flags produced the passing result.
+- `bash .github/ai/bootstrap.sh` passed. Full `bash .github/ai/verify.sh` in
+  the Git checkout passed documentation (167 files, 383 local links) and all
+  77 automation tests. Locked restore passed, but the pinned MCR image pull
+  returned `Forbidden` before the isolated compiler container started. This is
+  not an isolation pass.
+- In fresh short snapshot `/tmp/cCJ`, `bash scripts/verify-runtime.sh` passed
+  2 baseline and 393 feature tests (505,722-byte feature report), and
+  `bash scripts/verify-sqlite.sh` passed 1 baseline and 56 feature tests.
+  `bash scripts/verify-compiler.sh` passed 18 baseline and 434 feature tests in
+  identity-checked 247/187 partitions (313,381 and 230,066-byte reports). The
+  second report records the new test as passed. Existing tests, report guards
+  and trusted verification were unchanged.
+- Base-anchored `node .github/ai/verify-compiler.mjs /tmp/cCJ
+  /tmp/dsharp444-isolated-reports`, using the verifier from
+  `3c270e99f9d0dfc5448cf25cc8a04545a3fdde1e`, restored but the pinned MCR
+  pull returned `Forbidden` before container start. Hosted exact-head isolated
+  verification remains required. #48 remains open.
+
 # Issue 48: Numeric conversion API proposal
 
 ## Plan before drafting
