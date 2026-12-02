@@ -1,3 +1,53 @@
+# Issue 56: selected-attempt acceptance audit
+
+## Plan before implementation
+
+Base `6f2cb09acdfb942b6c1202c7671b3ef1d0db6fc8`. #56 asks for a
+selected-attempt executor and generated-actor integration. Its #9 and #51
+prerequisites are closed, and the existing plan records a sequence of merged
+partial slices rather than one current acceptance map. Audit those actual
+runtime/compiler tests and internal seams against each issue criterion. This is
+an independently scoped evidence review: it does not implement production
+registration (#58), durable outcomes (#64), live lease fencing, or close #56.
+
+1. Trace claim, scope, actor construction, Handle, result and cleanup through
+   the current internal APIs and generated-host tests. Identify exactly which
+   callbacks and adapters are provided by the test host rather than production.
+2. Map the three issue criteria to real discovered tests and controlled cases,
+   identifying what they demonstrate and what remains unproven. Inspect the
+   relevant sources and TRX results rather than treating old status summaries or
+   a source file alone as acceptance. Retain all tests and behavior.
+3. Add `issue-56-acceptance-audit.md` and update this plan with actual checks;
+   no compiler, runtime, API, dependency, workflow or implementation status
+   change is in scope. Keep #56 open unless every criterion and boundary is
+   independently established; this audit has no closing keyword.
+4. Run bootstrap and full verification in the actual Git checkout, guarded
+   runtime/SQLite/compiler checks in a fresh short snapshot, and attempt
+   exact-base isolated runtime verification. Record results and limitations in
+   one unmerged draft.
+
+### Verification
+
+- `bash .github/ai/bootstrap.sh` passed. Full `bash .github/ai/verify.sh` in
+  the Git checkout passed documentation (165 files, 382 local links) and all
+  77 automation tests. Locked restore passed; the pinned MCR image pull
+  returned `Forbidden` before the isolated compiler container started. This is
+  not an isolation pass.
+- In fresh short snapshot `/tmp/tPB`, `bash scripts/verify-runtime.sh` passed
+  2 baseline and 393 feature tests (505,722-byte feature report), including
+  the named claim and resource-scope tests. `bash scripts/verify-sqlite.sh`
+  passed 1 baseline and 56 feature tests. `bash scripts/verify-compiler.sh`
+  passed 18 baseline and 433 feature tests in identity-checked 247/186
+  partitions (313,381 and 228,857-byte reports). The guarded compiler TRX
+  records all three generated local-isolation, outcome and context-dispatcher
+  tests named in the audit as passed. Existing tests, report guards and
+  verification were unchanged.
+- Base-anchored `node .github/ai/verify-runtime.mjs /tmp/tPB
+  /tmp/dsharp442b-isolated-reports`, using the verifier from
+  `6f2cb09acdfb942b6c1202c7671b3ef1d0db6fc8`, restored but the pinned MCR
+  pull returned `Forbidden` before container start. Hosted exact-head isolated
+  verification remains required. #56 remains open.
+
 # Issue #56 — selected actor attempt
 
 ## Same-PR runtime pilot repair, before changes
