@@ -1,3 +1,32 @@
+# Issue 42: Task-valued collection boundary proposal
+
+## Plan before drafting
+
+Base `d84b16ccac1a2f24e7f769f4afa389544725ec72`. [#42](https://github.com/gajo357/dsharplang/issues/42) AC3 conditionally asks ordinary map to return tasks where types permit, without implicit await or a parallel-map API. Its merged plan records that current immutable collections reject `Task<T>` and requires a separately approved execution-collection boundary before claiming map-of-tasks. Draft a reviewable alternatives document in `issue-42-task-collection-proposal.md`, not a new language rule or implementation. #42 stays open.
+
+1. Compare the existing async-lambda, Task, immutable-data and resource-capture boundaries with DEC-01 and the syntax reference. Explain the exact acceptance gap and alternatives, including preserving rejection, scoped task-bearing values, and a separate execution collection. Do not claim an alternative satisfies ordinary `List.map` unless it actually does.
+2. Provide a bounded candidate and explicit open choices on eager callback invocation, task observation, faults/cancellation, ownership/escape, ordering, resource lifetimes, host boundaries and non-durable data. Distinguish already-adopted behavior from proposals; do not assume leaving a lexical scope stops an asynchronous operation.
+3. Map the acceptance and safety questions to future generated-code, diagnostics and controlled suspension/fault tests. Preserve all existing rejection tests, compiler behavior, dependencies and trusted verification. No change to #130 Result storage, production runtime, implicit awaiting or parallel scheduling is authorized.
+4. Run bootstrap and the full verifier in the Git checkout, guarded compiler/runtime/SQLite checks in a fresh short snapshot, and an exact-base isolated compiler attempt. Record actual evidence and limits; publish one draft without issue-closing keywords.
+
+## Verification
+
+- `bash .github/ai/bootstrap.sh` passed. `bash .github/ai/verify.sh` in the
+  Git checkout passed documentation (159 files, 353 local links) and all 77
+  automation tests. Locked restore passed, but the pinned MCR image pull returned
+  `Forbidden` before isolated compiler execution. This is not an isolation pass.
+- In a fresh short snapshot, `bash scripts/verify-runtime.sh` passed 2 baseline
+  and 393 feature tests (505,722-byte feature report), and
+  `bash scripts/verify-sqlite.sh` passed 1 baseline and 56 feature tests.
+  `bash scripts/verify-compiler.sh` passed 18 baseline and 432 feature tests in
+  identity-checked 246/186 partitions (312,157 and 228,857-byte reports).
+  Existing tests, per-report limits and trusted verifier were unchanged.
+- The exact-base `node .github/ai/verify-compiler.mjs /tmp/kl4
+  /tmp/dsharp437-isolated-reports` attempt at
+  `d84b16ccac1a2f24e7f769f4afa389544725ec72` restored, but the pinned MCR pull
+  returned `Forbidden` before the container ran. Hosted exact-head isolation
+  remains required. This proposal is not evidence of implemented task storage.
+
 # Issue 42: Async lambdas
 
 ## Scoped resource-capture acceptance evidence, before changes
