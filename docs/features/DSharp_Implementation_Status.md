@@ -628,7 +628,10 @@ separators between digits. Magnitudes must fit before unary negation, including
 for signed minimum values. Arithmetic and comparisons require matching types;
 checked overflow and division faults occur at execution. Generated-code tests
 verify signed quotient and remainder signs and the division identity across
-`sbyte`, `short`, `int` and `long`, including boundary operands. Numeric values work in
+`sbyte`, `short`, `int` and `long`, including boundary operands. A separate
+generated-code test checks unsigned quotient and remainder at zero, adjacent
+values and maximum operands for `byte`, `ushort`, `uint` and `ulong` against
+BigInteger, including zero-divisor faults. Numeric values work in
 the tested nullable, generic, collection, match and multi-file contexts. Explicit
 conversion entry-point names remain a later library API decision. Existing value
 identifiers such as `short` remain accepted for compatibility, despite DEC-02
