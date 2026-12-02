@@ -1,3 +1,32 @@
+# Issue 129: Provider receiver partial-application boundary
+
+## Plan before drafting
+
+Base `1df1e4a0fbbcd086c846e67030707da2c7a94eec`. [#129](https://github.com/gajo357/dsharplang/issues/129) asks partial application to retain receiver dispatch and lifetime, including interface and default methods. The adopted [#43 contract](issue-43-contract.md) treats service/interface references as execution capabilities and rejects lambda capture; it explicitly defers method partials to #129. The [actor handoff](../DSharp_Actor_Runtime_Instructions.md) and open [#240](https://github.com/gajo357/dsharplang/issues/240) retire D# service declarations while retaining ordinary interfaces and explicit providers. Independently propose a reviewable receiver-lifetime boundary in `issue-129-provider-partial-proposal.md`; do not adopt a rule or claim method partials work. #129 remains open.
+
+1. Distinguish adopted once-only receiver/prefix evaluation, saturated-call timing and dynamic/default dispatch from the unresolved permission to retain a capability. Compare keeping rejection, a narrowly bounded non-escaping receiver partial, and a longer-lived partial with an explicit provider lifetime. Mark all new choices as unadopted.
+2. Address both sync and async calls, dispatch/default overrides, exceptions and cancellation, receiver/argument evaluation order, scope/ownership, alias and generic escape paths, and the difference between lexical exit and actual completion. No resource handle, builder or actor capability may silently gain escape permission. Do not assume service declarations survive #240 or invent provider binding.
+3. Map #129 acceptance and safety to future generated-code, diagnostic and controlled async tests. Preserve current rejection tests, compiler and public contracts; no implicit await, runtime host, foreign-overload or new dependency is selected.
+4. Run bootstrap and full verifier in the Git checkout, guarded compiler/runtime/SQLite checks in a fresh short snapshot, and an exact-base isolated compiler attempt. Record commands, actual evidence and limitations; publish one draft without issue-closing keywords.
+
+## Verification
+
+- `bash .github/ai/bootstrap.sh` passed. `bash .github/ai/verify.sh` in the
+  Git checkout passed documentation (162 files, 363 local links) and all 77
+  automation tests. Locked restore passed, but the pinned MCR image pull returned
+  `Forbidden` before isolated compiler execution. This is not an isolation pass.
+- In a fresh short snapshot, `bash scripts/verify-runtime.sh` passed 2 baseline
+  and 393 feature tests (505,722-byte feature report), and
+  `bash scripts/verify-sqlite.sh` passed 1 baseline and 56 feature tests.
+  `bash scripts/verify-compiler.sh` passed 18 baseline and 432 feature tests in
+  identity-checked 246/186 partitions (312,157 and 228,857-byte reports).
+  Existing tests, per-report limits and trusted verifier were unchanged.
+- The exact-base `node .github/ai/verify-compiler.mjs /tmp/5G8
+  /tmp/dsharp439-isolated-reports` attempt at
+  `1df1e4a0fbbcd086c846e67030707da2c7a94eec` restored, but the pinned MCR pull
+  returned `Forbidden` before the container ran. Hosted exact-head isolation
+  remains required. This proposal is not evidence of implemented method partials.
+
 # Issue 129: partial application
 
 ## Async ordinary-function timing slice
