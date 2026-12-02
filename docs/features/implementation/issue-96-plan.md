@@ -1,3 +1,37 @@
+# Issue 96: CLI and API actor diagnostic parity evidence
+
+## Plan before implementation
+
+Base `eba628f287386bf53606466460dc20313d58441a`. The [#96 baseline audit](issue-96-actor-diagnostic-audit.md) measured CLI output for existing actor/queue behavior but did not execute programmatic/CLI parity. #96 AC1 asks for codes, source ranges and expected signatures from the shared semantic model. Add a bounded acceptance test for already-merged actor #51, queue #256 and targeted Dispatch #271 slices. #52 remains an explicit open implementation prerequisite and #53 owns policy spelling; this evidence does not waive either or implement/close #96.
+
+1. Add a separate feature test under `tests/features/` that creates controlled source files and compares programmatic compiler diagnostics with the actual CLI `check` and rejected `compile` outputs for missing Handle, queue/Handle input mismatch and unknown targeted Dispatch. Assert path, line, column, code and message, expected Handle signature where applicable, failure status, and absence of generated output on failure.
+2. Include a multi-file queue mismatch using actual source paths, plus a valid check-only control. Preserve every existing diagnostic, parser, feature assertion and trusted verifier; do not claim end-to-end queue admission or policy support.
+3. Record precisely the tested evidence in implementation status and this plan. Keep unsupported-draft classification, stable public code policy, exact full ranges beyond the checked starts, remaining #52/#53 behavior and all of #96's other acceptance work open. Make no compiler, API, dependency or verifier edits.
+4. Run the focused test, bootstrap and full verifier in the actual Git checkout, guarded compiler/runtime/SQLite checks in a fresh short snapshot, and an exact-base isolated compiler attempt. Record commands, actual evidence and limitations; publish one draft without issue-closing keywords.
+
+## Verification
+
+- The focused `ActorDiagnosticParityTests` test passed. It compares actual CLI
+  `check` and rejected `compile` output with compiler API diagnostics, including
+  token spans and the computed Handle declaration location; rejected compilation
+  produced no output directory. The valid control passed both paths.
+- `bash .github/ai/bootstrap.sh` passed. `bash .github/ai/verify.sh` in the Git
+  checkout passed documentation (162 files, 364 local links) and all 77
+  automation tests. Locked restore passed, but the pinned MCR image pull returned
+  `Forbidden` before the isolated compiler container ran; this is not an
+  isolation pass.
+- In fresh short snapshot `/tmp/XdT`, `bash scripts/verify-runtime.sh` passed 2
+  baseline and 393 feature tests (505,722-byte feature report), and
+  `bash scripts/verify-sqlite.sh` passed 1 baseline and 56 feature tests.
+  `bash scripts/verify-compiler.sh` passed 18 baseline and 433 feature tests in
+  identity-checked 247/186 partitions (313,381 and 228,857-byte reports), under
+  the unchanged report limits. Existing tests and trusted verifier are unchanged.
+- The base-anchored `node .github/ai/verify-compiler.mjs /tmp/XdT
+  /tmp/dsharp440-isolated-reports` attempt, using the verifier from
+  `eba628f287386bf53606466460dc20313d58441a`, restored but the pinned MCR pull
+  returned `Forbidden` before the container ran. Hosted exact-head isolation
+  remains required. #52, #53 and #96 remain open.
+
 # Issue 96: Current actor diagnostic baseline
 
 ## Plan before drafting
