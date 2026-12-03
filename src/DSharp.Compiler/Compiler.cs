@@ -4093,6 +4093,7 @@ public static class Binder
                 BoundCoalesce { ContainedType: "string", Type: "string" } fallback =>
                     PureActorData(fallback.Left, allowed) && PureActorData(fallback.Right, allowed),
                 BoundList list => DataType(list.Type) && list.Elements.All(element => PureActorData(element, allowed)),
+                BoundTuple tuple => DataType(tuple.Type) && tuple.Elements.All(element => PureActorData(element, allowed)),
                 BoundNull { Type: "int?" or "bool?" or "string?" } => true,
                 BoundNullableLift { Type: "int?" or "bool?" or "string?" } lift =>
                     PureActorData(lift.Expression, allowed),
