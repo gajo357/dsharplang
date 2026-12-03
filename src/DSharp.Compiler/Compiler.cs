@@ -4076,6 +4076,28 @@ public static class Binder
             bool PureActorBlock(BoundBlock block, ISet<string> allowed) =>
                 block.Locals.Count == 0 && block.Statements.Count == 0 && block.CanComplete && block.EvaluateResult &&
                 PureActorData(block.Result, allowed);
+            bool PureActorPattern(BoundPattern pattern, ISet<string> allowed) => pattern switch
+            {
+                BoundWildcardPattern or BoundNullPattern => true,
+                BoundBindingPattern binding => DataType(binding.Type) && allowed.Add(binding.Name),
+                BoundPresentPattern present => DataType(present.Type) && PureActorPattern(present.Inner, allowed),
+                BoundCasePattern unionCase => unionCase.Arguments.All(argument => PureActorPattern(argument, allowed)),
+                BoundLiteralPattern literal => DataType(literal.Type) &&
+                    (PureActorData(literal.Value, allowed) || literal.Value is BoundUnary
+                        { Operator: "-", Operand: BoundInt or BoundInteger or BoundDecimal or BoundFloat32 or BoundFloat64 }),
+                _ => false
+            };
+            bool PureActorMatch(BoundMatch match, ISet<string> allowed)
+            {
+                if (!DataType(match.ScrutineeType) || !DataType(match.Type) || !PureActorData(match.Scrutinee, allowed)) return false;
+                foreach (var arm in match.Arms)
+                {
+                    var scope = new HashSet<string>(allowed, StringComparer.Ordinal);
+                    if (!PureActorPattern(arm.Pattern, scope) ||
+                        (arm.Guard is not null && !PureActorData(arm.Guard, scope)) || !PureActorData(arm.Value, scope)) return false;
+                }
+                return true;
+            }
             bool PureActorData(BoundExpression expression, ISet<string> allowed) => expression switch
             {
                 BoundReference reference => allowed.Contains(reference.Name),
@@ -4095,6 +4117,7 @@ public static class Binder
                 BoundList list => DataType(list.Type) && list.Elements.All(element => PureActorData(element, allowed)),
                 BoundTuple tuple => DataType(tuple.Type) && tuple.Elements.All(element => PureActorData(element, allowed)),
                 BoundTupleItem item => PureActorData(item.Tuple, allowed),
+                BoundMatch match => PureActorMatch(match, allowed),
                 BoundMapSetFactory factory when factory.Operation is "map.empty" or "set.empty" or "set.from" =>
                     DataType(factory.Type) && factory.Arguments.All(argument => PureActorData(argument, allowed)),
                 BoundInterpolation interpolation => interpolation.Parts.All(part => part switch
