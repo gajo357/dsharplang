@@ -633,7 +633,10 @@ verify signed quotient and remainder signs and the division identity across
 `sbyte`, `short`, `int` and `long`, including boundary operands. A separate
 generated-code test checks unsigned quotient and remainder at zero, adjacent
 values and maximum operands for `byte`, `ushort`, `uint` and `ulong` against
-BigInteger, including zero-divisor faults. Numeric values work in
+BigInteger, including zero-divisor faults. A generated-code boundary matrix
+compares addition, subtraction and multiplication across all eight widths with
+BigInteger, checking in-range results and overflow in both directions where
+representable. Numeric values work in
 the tested nullable, generic, collection, match and multi-file contexts. Explicit
 conversion entry-point names remain a later library API decision. Existing value
 identifiers such as `short` remain accepted for compatibility, despite DEC-02
