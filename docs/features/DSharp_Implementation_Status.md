@@ -647,8 +647,10 @@ reserving numeric names globally; that conflict is unresolved. #48 remains open.
 and digit-separator syntax. Unrepresentable or overprecision literals are
 rejected rather than silently rounded. Same-type unary, arithmetic and comparison
 operations use the pinned .NET decimal semantics; overflow and division by zero
-fault at runtime, and equality ignores trailing scale. Decimal values work in
-supported nullable, generic and immutable data contexts, including map and set
+fault at runtime, and equality ignores trailing scale. Generated-code tests
+check positive and negative ties at the smallest decimal quantum against an
+integer quotient/remainder oracle, along with symmetric range faults. Decimal
+values work in supported nullable, generic and immutable data contexts, including map and set
 keys. `decimal` remains allowed as a value or field identifier for backward
 compatibility; DEC-02’s numeric name reservation remains unresolved, as in #48.
 Conversions, general text-formatting APIs and currency semantics remain separate
