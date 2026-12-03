@@ -186,3 +186,16 @@ shadow them. This is a compatibility deviation, not a change to DEC-02.
   `Demo.answer()` returned `42` as a `uint`.
 
 Fix any CI failures on the same PR branch.
+
+## Scoped slice: checked arithmetic boundary matrix
+
+Base `b04553a21031263189f55a46220867685189ddb3`. Issue #48 AC2 requires boundary and checked-arithmetic tests for all approved integer widths. The existing feature suite exercises max-plus-one, min-minus-one and max-times-two, and separate merged tests cover signed and unsigned division/remainder. Add a distinct generated-code feature test for addition, subtraction and multiplication across all eight existing signed and unsigned widths, comparing a cross-product of representable boundary operands with an independent `BigInteger` oracle. Include both overflow directions, minimum times negative one, maximum minus negative one and in-range results where applicable, without altering existing tests or compiler behavior. #19 and DEC-01/#11 are closed. This evidence does not adopt proposed conversion names or resolve the remaining reserved-name and conversion decisions; #48 remains open.
+
+Add only the new feature test, this plan and accurately scoped implementation-status evidence. Run the focused test, bootstrap, full verifier in the actual Git checkout, guarded compiler, runtime and SQLite suites in a fresh short snapshot, and documentation validation. Record actual outcomes and the existing local isolated-image limitation without changing report guards or trusted verification.
+
+### Verification
+
+- The focused `CheckedArithmeticWidthMatrixTests` test passed. It executes 2,616 operand/operation combinations, with both successful and overflow outcomes for each operation and width, against unbounded `BigInteger` results.
+- `bash .github/ai/bootstrap.sh` passed with the pinned SDK. `bash .github/ai/verify.sh` in the actual Git checkout passed documentation (172 files/404 local links) and all 77 automation tests; its isolated compiler container could not start because the pinned MCR image pull returned `Forbidden`. This is not an isolated compiler pass.
+- `bash scripts/verify-compiler.sh` in a fresh short snapshot containing the new test passed 18 core and 436 feature tests, with identity-checked 249/187 partitions and guarded raw reports of 316,873/230,814 bytes. Comparing both real TRX identity sets to the previous 435-test source-equivalent baseline found no missing prior results and exactly the new test; the intervening merge changed documentation only.
+- In the same snapshot, `bash scripts/verify-runtime.sh` passed 2 + 393 tests (507,294-byte guarded feature report), and `bash scripts/verify-sqlite.sh` passed 1 + 56. The new test bytes in the snapshot matched the final candidate.
