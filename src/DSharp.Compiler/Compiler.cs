@@ -4097,6 +4097,12 @@ public static class Binder
                 BoundTupleItem item => PureActorData(item.Tuple, allowed),
                 BoundMapSetFactory factory when factory.Operation is "map.empty" or "set.empty" or "set.from" =>
                     DataType(factory.Type) && factory.Arguments.All(argument => PureActorData(argument, allowed)),
+                BoundInterpolation interpolation => interpolation.Parts.All(part => part switch
+                {
+                    BoundInterpolationText => true,
+                    BoundInterpolationHole hole => PureActorData(hole.Value, allowed),
+                    _ => false
+                }),
                 BoundNull { Type: "int?" or "bool?" or "string?" } => true,
                 BoundNullableLift { Type: "int?" or "bool?" or "string?" } lift =>
                     PureActorData(lift.Expression, allowed),

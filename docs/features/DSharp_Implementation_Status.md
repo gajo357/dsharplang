@@ -443,6 +443,7 @@ dispatcher. Its message may use the input, sequential proven pure immutable
 locals (including destructured pure tuples), record fields/construction, declared union cases with pure payloads,
 immutable list and tuple literals of data types with recursively pure elements,
 immutable Map/Set empty factories and Set.from with a pure input list,
+scalar interpolation with recursively pure holes,
 primitive literals and pure boolean `!`,
 `&&` and `||` expressions, built-in `int` comparisons and nonnullable
 fallbacks from `int?`, `bool?` or `string?` whose operands are proven pure,
