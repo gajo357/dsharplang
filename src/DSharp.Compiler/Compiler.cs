@@ -4094,6 +4094,7 @@ public static class Binder
                     PureActorData(fallback.Left, allowed) && PureActorData(fallback.Right, allowed),
                 BoundList list => DataType(list.Type) && list.Elements.All(element => PureActorData(element, allowed)),
                 BoundTuple tuple => DataType(tuple.Type) && tuple.Elements.All(element => PureActorData(element, allowed)),
+                BoundTupleItem item => PureActorData(item.Tuple, allowed),
                 BoundNull { Type: "int?" or "bool?" or "string?" } => true,
                 BoundNullableLift { Type: "int?" or "bool?" or "string?" } lift =>
                     PureActorData(lift.Expression, allowed),
@@ -6292,7 +6293,7 @@ public static class Binder
                                             handleArgument.Value.Text == handle.Method.Parameters[0].Name.Text) != 1) return false;
                                     method = helper.Method;
                                 }
-                                else if (method.Body.Statements.Any(statement => statement is not LetStatementSyntax)) return false;
+                                else if (method.Body.Statements.Any(statement => statement is not (LetStatementSyntax or TupleLetStatementSyntax))) return false;
                                 ExpressionSyntax result = method.Body.Result;
                                 while (result is GroupSyntax group) result = group.Inner;
                                 if (result is not AwaitSyntax awaited) return false;
