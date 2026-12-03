@@ -644,3 +644,29 @@ Modify the actor pure-data checker in `src/DSharp.Compiler/Compiler.cs`, add a g
   (508,080-byte feature report); SQLite passed 1 baseline and 56 feature tests.
   Candidate compiler and test files were byte-checked against that snapshot.
   Existing tests, report guards and trusted verification remain unchanged.
+
+## Scoped slice: nullable primitive message values
+
+Base `71f6f10b2b191bb00d28aac5a9f956f88ff8e7f9`. #241's checked actor message construction can read nullable data, but its pure-data predicate currently rejects explicit null and implicit nullable lifts even for immutable `int?`, `bool?` and `string?` fields. Allow only typed null for these primitive nullable types, and their non-null lifts only when the underlying expression recursively passes the existing purity check. Keep other nullable types, effects, resources, unsupported arithmetic and active owned-scope boundaries unchanged. This is compiler message construction only, not a wire-format or runtime contract, and #241 remains open.
+
+Modify the actor pure-data checker in `src/DSharp.Compiler/Compiler.cs`, add a new generated-host feature test and update this plan and implementation status. Acceptance evidence: execute explicit null, lifted zero/false/empty text and conditional nullable construction across isolated pending hosts and assert exact values; reject effectful lifted operands and a typed nullable-long null, preserving all existing actor tests. Run focused regressions, bootstrap, full Git-checkout verifier, guarded compiler/runtime/SQLite in a fresh short snapshot, and documentation validation; record actual results and local isolation limits.
+
+### Verification
+
+- The generated-host nullable-value test and unchanged int-fallback, text/bool
+  fallback and pure-local regression tests passed (4 tests). Four independently
+  pending dispatchers distinguish typed null from lifted zero, false and empty
+  text through direct and conditional construction. Four negative expressions
+  retain `DS2047` at the expected paths for effectful lifts and a typed
+  nullable-long null. Non-null long literal behavior is not changed by this slice.
+- Bootstrap passed. The full Git-checkout verifier passed documentation (172
+  files/404 links) and all 77 automation tests. Locked restore passed, but the
+  pinned MCR image pull returned `Forbidden` before isolated compiler execution;
+  this is not an isolated verification pass.
+- A fresh short-snapshot compiler verifier passed 18 baseline and 442 feature
+  tests across guarded 255/187 partitions (324,976/231,188-byte reports). Test-ID
+  comparison against the source-equivalent prior snapshot found no missing IDs
+  and exactly one added test. Runtime passed 2 baseline and 393 feature tests
+  (508,080-byte feature report); SQLite passed 1 baseline and 56 feature tests.
+  Candidate compiler and test files were byte-checked against that snapshot.
+  Existing tests, report guards and trusted verification remain unchanged.
