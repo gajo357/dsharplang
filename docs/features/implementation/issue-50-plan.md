@@ -1,3 +1,53 @@
+# Issue 50: supplementary Unicode interpolation evidence
+
+## Plan before implementation
+
+Base `54558d716d684628e829531226cb6d6600eb291e`. #50 AC3 requires
+Unicode interpolation and accurate diagnostics. Existing interpolation tests
+cover BMP text, nested expressions and CRLF errors, but not supplementary
+characters before an interpolation hole and its diagnostic. This independently
+scoped acceptance test uses the already-supported string/int scalar surface;
+#23 and #11 are closed. It does not adopt nullable, Option or composite
+interpolation and does not close #50.
+
+1. Add `tests/features/InterpolationUtf16Tests.cs`: execute generated D# with
+   supplementary characters in literal text and string-valued holes, an
+   escaped-brace/nested-expression control and exact ordinal UTF-16 output.
+2. Compile single- and multi-file invalid interpolation sources containing
+   supplementary characters before an unknown identifier; verify the exact
+   file, token span, line and UTF-16 column, including CRLF. Do not weaken old
+   diagnostics or broaden any supported type.
+3. Update implementation status only with observed behavior. Preserve all
+   existing tests, compiler semantics, dependencies and trusted verification.
+   Run the focused test, bootstrap/full verifier in the Git checkout, guarded
+   runtime/SQLite/compiler checks in a fresh short snapshot, and an exact-base
+   isolated compiler attempt. Record actual results before opening one draft.
+
+## Verification
+
+- The focused `InterpolationUtf16Tests` test passed. Generated scalar
+  interpolation preserved supplementary characters, nested interpolation,
+  escaped braces and combining text. Single- and multi-file CRLF diagnostics
+  after a supplementary character matched the expected UTF-16 token spans,
+  paths, lines and columns.
+- `bash .github/ai/bootstrap.sh` passed. Full `bash .github/ai/verify.sh` in
+  the Git checkout passed documentation (167 files, 383 local links) and all
+  77 automation tests. Locked restore passed, but the pinned MCR image pull
+  returned `Forbidden` before the isolated compiler container started. This is
+  not an isolation pass.
+- In fresh short snapshot `/tmp/HPX`, `bash scripts/verify-runtime.sh` passed
+  2 baseline and 393 feature tests (505,722-byte feature report), and
+  `bash scripts/verify-sqlite.sh` passed 1 baseline and 56 feature tests.
+  `bash scripts/verify-compiler.sh` passed 18 baseline and 435 feature tests in
+  identity-checked 248/187 partitions (314,602 and 230,066-byte reports). The
+  first report records the new test as passed. Existing tests, report guards
+  and trusted verification were unchanged.
+- Base-anchored `node .github/ai/verify-compiler.mjs /tmp/HPX
+  /tmp/dsharp445-isolated-reports`, using the verifier from
+  `54558d716d684628e829531226cb6d6600eb291e`, restored but the pinned MCR pull
+  returned `Forbidden` before container start. Hosted exact-head isolated
+  verification remains required. #50 remains open.
+
 # Issue 50: Nullable scalar interpolation proposal
 
 ## Plan before drafting

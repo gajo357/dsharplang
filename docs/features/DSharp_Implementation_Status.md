@@ -707,8 +707,10 @@ interpolation slice. Embedded expressions in `$"...{expression}..."` are checked
 and evaluated once, left to right; `{{` and `}}` insert literal braces, and
 ordinary string escapes apply. Strings and characters insert their text, booleans
 render as `true` or `false`, Unit as `()`, and `sbyte`, `byte`, `short`, `ushort`,
-`int`, `uint`, `long` and `ulong` use invariant decimal formatting. Nullable
-and composite values cannot yet be interpolated, and #50 remains open. See the
+`int`, `uint`, `long` and `ulong` use invariant decimal formatting. A generated
+scalar interpolation test preserves supplementary Unicode text and checks UTF-16
+diagnostic spans after it in single- and multi-file CRLF sources. Nullable and
+composite values cannot yet be interpolated, and #50 remains open. See the
 [D# example](../../examples/interpolation.ds) and
 [implementation plan](implementation/issue-50-plan.md).
 [Issue #217](https://github.com/gajo357/dsharplang/issues/217) adds interpolation
