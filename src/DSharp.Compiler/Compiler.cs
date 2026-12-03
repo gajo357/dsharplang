@@ -4095,6 +4095,8 @@ public static class Binder
                 BoundList list => DataType(list.Type) && list.Elements.All(element => PureActorData(element, allowed)),
                 BoundTuple tuple => DataType(tuple.Type) && tuple.Elements.All(element => PureActorData(element, allowed)),
                 BoundTupleItem item => PureActorData(item.Tuple, allowed),
+                BoundMapSetFactory factory when factory.Operation is "map.empty" or "set.empty" or "set.from" =>
+                    DataType(factory.Type) && factory.Arguments.All(argument => PureActorData(argument, allowed)),
                 BoundNull { Type: "int?" or "bool?" or "string?" } => true,
                 BoundNullableLift { Type: "int?" or "bool?" or "string?" } lift =>
                     PureActorData(lift.Expression, allowed),
