@@ -4086,6 +4086,8 @@ public static class Binder
                 BoundBinary { Operator: "&&" or "||" } binary => PureActorData(binary.Left, allowed) && PureActorData(binary.Right, allowed),
                 BoundBinary { Operator: "==" or "!=" or "<" or "<=" or ">" or ">=", OperandType: "int" } binary =>
                     PureActorData(binary.Left, allowed) && PureActorData(binary.Right, allowed),
+                BoundCoalesce { ContainedType: "int", Type: "int" } fallback =>
+                    PureActorData(fallback.Left, allowed) && PureActorData(fallback.Right, allowed),
                 BoundIf conditional => PureActorData(conditional.Condition, allowed) &&
                     PureActorBlock(conditional.Then, allowed) && PureActorBlock(conditional.Else, allowed),
                 BoundInt or BoundInteger or BoundDecimal or BoundFloat32 or BoundFloat64 or BoundBool or BoundText or BoundUnit => true,

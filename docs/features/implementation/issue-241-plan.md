@@ -594,3 +594,28 @@ Affected files are the purity checker in `src/DSharp.Compiler/Compiler.cs`, one 
   (508,080-byte feature report); SQLite passed 1 baseline and 56 feature tests.
   Candidate compiler and test files were byte-checked against that snapshot.
   Existing tests, report guards and trusted verification remain unchanged.
+
+## Scoped slice: pure nullable int fallback messages
+
+Base `d157383e1fb1fef872e99069fe841cf4da59813d`. Merged #241 slices already check pure actor messages; the adopted nullable fallback operator can read immutable actor input but is not accepted inside those message expressions. Allow `int? ?? int` only when both operand trees pass the existing recursive purity check. This permits nested fallbacks over pure data while leaving other nullable types, arbitrary calls, arithmetic, resource capture and live owned scopes outside this slice. No new public runtime or data representation is adopted; #241 remains open.
+
+Modify only the actor pure-data checker in `src/DSharp.Compiler/Compiler.cs`, add a new generated-host feature test, and update this plan and implementation status. Acceptance evidence: invoke a typed target with present, zero, nested and absent optional values across independent pending host contexts and assert the exact message/results; separately reject effectful left or fallback expressions, arithmetic fallback and other nullable types. Preserve all existing tests and safety restrictions. Run focused new and existing actor regressions, bootstrap, full Git-checkout verifier, guarded compiler/runtime/SQLite in a fresh short snapshot, and documentation validation; record actual results and local isolation limits.
+
+### Verification
+
+- The generated-host fallback test and unchanged int-comparison, boolean-message
+  and pure-local regression tests passed (4 tests). Four independently pending
+  dispatchers cover present, zero, nested and absent inputs and exact results;
+  four negative expressions retain `DS2047` at the expected path for effectful
+  operands, arithmetic fallback and unsupported nullable long.
+- Bootstrap passed. The full Git-checkout verifier passed documentation (172
+  files/404 links) and all 77 automation tests. Locked restore passed, but the
+  pinned MCR image pull returned `Forbidden` before isolated compiler execution;
+  this is not an isolated verification pass.
+- A fresh short-snapshot compiler verifier passed 18 baseline and 440 feature
+  tests across guarded 253/187 partitions (322,390/231,188-byte reports). Test-ID
+  comparison against the source-equivalent prior snapshot found no missing IDs
+  and exactly one added test. Runtime passed 2 baseline and 393 feature tests
+  (508,080-byte feature report); SQLite passed 1 baseline and 56 feature tests.
+  Candidate compiler and test files were byte-checked against that snapshot.
+  Existing tests, report guards and trusted verification remain unchanged.
