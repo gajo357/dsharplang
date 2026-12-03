@@ -47,3 +47,16 @@ Affected files are this plan, a new interface/service test map and a link from t
 - `bash scripts/verify-compiler.sh` in a fresh short snapshot of the unchanged base source passed 18 core and 435 feature tests, with identity-checked 248/187 partitions and guarded raw reports of 315,594/230,814 bytes.
 - In the same snapshot, `bash scripts/verify-runtime.sh` passed 2 + 393 tests (507,294-byte guarded feature report), and `bash scripts/verify-sqlite.sh` passed 1 + 56.
 - Manually checked named execution, cross-module and separate negative cases, and mapped all 44 + 5 + 14 array inputs in source order. The other direct and indirect test families, provider forms and cutover remain open.
+
+## Next slice: indirect service fixture discovery
+
+Base `ee267bb1253c3964e1ba0ecbab52736c91763f31`. #240 expressly requires indirect inference and extension fixtures in its case-level inventory. Reconcile the prior non-exhaustive word-boundary discovery against declaration text inside escaped C# strings, map each newly discovered service-bearing source case and the remaining directly discovered families to their existing diagnostic or behavioral assertions, and identify the `service.ds` filename false positive. Preserve neighboring non-service inference, extension, resource and actor assertions. Do not claim a regex proves exhaustive discovery, settle provider syntax, alter tests or complete #240.
+
+Affected files are this plan, a new indirect-fixture map and a correction/link in the example discovery map. Check both searches against the current base, inspect service-containing source and its test assertions, preserve declaration-order variants and distinguishing diagnostic requirements, and record explicit remaining review. Run bootstrap, the full Git-checkout verifier, guarded compiler, runtime and SQLite suites, and documentation validation; record actual results. No compiler, test, dependency, verifier or public contract changes.
+
+### Verification
+
+- `bash .github/ai/bootstrap.sh` passed with the pinned SDK. `bash .github/ai/verify.sh` in the actual Git checkout passed documentation (172 files/404 local links) and all 77 automation tests; its isolated compiler container could not start because the pinned MCR image pull returned `Forbidden`. This is not an isolated compiler pass.
+- `bash scripts/verify-compiler.sh` in a fresh short snapshot of the unchanged base source passed 18 core and 435 feature tests, with identity-checked 248/187 partitions and guarded raw reports of 315,594/230,814 bytes.
+- In the same snapshot, `bash scripts/verify-runtime.sh` passed 2 + 393 tests (507,294-byte guarded feature report), and `bash scripts/verify-sqlite.sh` passed 1 + 56.
+- Repeated the word-boundary and declaration-shaped source searches (12 and 20 files), manually checked the nine added files and filename-only false positive, and checked the mapped service-containing inputs and their asserted paths/codes. These searches do not prove the full cutover inventory complete.
