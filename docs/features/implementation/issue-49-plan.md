@@ -52,3 +52,26 @@ Add one feature test, this plan and precisely scoped status evidence; leave comp
   and exactly one added ID. The runtime verifier passed 2 baseline and 393 feature
   tests (507,294-byte feature report); SQLite passed 1 baseline and 56 feature
   tests. Existing tests, report limits and trusted verification were unchanged.
+
+## Scoped slice: decimal coefficient-boundary rounding
+
+Base `3c131d44a7fa9cebe0b1a193453e0aea91933e25`. The #215 decimal operators and DEC-01/#11 are merged. The prior scale-28 evidence exercises rounding near zero, but not rounding where the 96-bit coefficient bound forces a large result to discard fractional digits. Independently execute already-supported multiplication and division for positive and negative inputs near that bound, checking exact ties and neighboring remainders at multiple scales using a BigInteger rational oracle. Preserve #48's unresolved conversion and name decisions and leave #49 open; this is not new conversion behavior.
+
+Add a separate generated-code feature test and precise status evidence. Keep the compiler, existing tests, dependencies, trusted checks and guards unchanged. Run the focused test, bootstrap, full checkout verifier, guarded compiler/runtime/SQLite checks in a fresh short snapshot, and documentation validation. Record actual results and local isolation limitations.
+
+### Verification
+
+- The focused generated-code test passed: 640 multiplication/division assertions
+  over 320 input pairs at four scales and both signs. The exact rational oracle
+  identifies 48 ties rounded up, 24 ties rounded down and 248 non-ties; it also
+  checks that coefficient capacity limits the available fractional precision.
+- Bootstrap passed. The full Git-checkout verifier passed documentation (172
+  files/404 local links) and 77 automation tests. Locked restore passed, but the
+  pinned MCR image pull returned `Forbidden` before the isolated compiler
+  container started; this is not an isolated verification pass.
+- The fresh short-snapshot compiler verifier passed 18 baseline and 438 feature
+  tests, in 251/187 guarded partitions (319,846/231,188 bytes). Comparing result
+  IDs to the source-equivalent prior snapshot found no missing IDs and exactly
+  one added test. Runtime passed 2 baseline and 393 feature tests (508,080-byte
+  feature report); SQLite passed 1 baseline and 56 feature tests. Existing tests,
+  report limits and trusted verification remain unchanged.
