@@ -4084,6 +4084,8 @@ public static class Binder
                 BoundUnionConstruction union => DeclaredActorUnion(union.Type) && union.Arguments.All(argument => PureActorData(argument, allowed)),
                 BoundUnary { Operator: "!" } unary => PureActorData(unary.Operand, allowed),
                 BoundBinary { Operator: "&&" or "||" } binary => PureActorData(binary.Left, allowed) && PureActorData(binary.Right, allowed),
+                BoundBinary { Operator: "==" or "!=" or "<" or "<=" or ">" or ">=", OperandType: "int" } binary =>
+                    PureActorData(binary.Left, allowed) && PureActorData(binary.Right, allowed),
                 BoundIf conditional => PureActorData(conditional.Condition, allowed) &&
                     PureActorBlock(conditional.Then, allowed) && PureActorBlock(conditional.Else, allowed),
                 BoundInt or BoundInteger or BoundDecimal or BoundFloat32 or BoundFloat64 or BoundBool or BoundText or BoundUnit => true,

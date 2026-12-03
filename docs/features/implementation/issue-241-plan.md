@@ -569,3 +569,28 @@ Documentation checks do not establish runtime or compiler behavior.
   These ran from a byte-checked short source snapshot; the feature TRX was
   509,900 bytes, below the unchanged 512,000-byte guard. The final plan wording
   was updated after the snapshot; no compiler or runtime source changed.
+
+## Scoped slice: pure int comparison messages
+
+Base `d78b91230fe8c16df8fdce4af70ab13bac3f3d88`. #13, #14, #51 and #9 are merged and #241's scoped dispatcher seam already accepts pure boolean message construction. Its checker currently rejects even comparisons between already-proven pure `int` operands, preventing a directly awaiting actor from deriving a boolean message without a host call. Permit only the built-in `int` equality and ordered comparisons, with both operand trees recursively subject to the existing purity check. Preserve the established rejection of arithmetic, arbitrary calls, effects, resource capture, and active owned scopes; no other types, operations or dispatch forms are newly adopted.
+
+Affected files are the purity checker in `src/DSharp.Compiler/Compiler.cs`, one new generated-host feature test, the implementation status, and this plan. AC-to-test mapping: execute each of the six comparisons in messages on independent dispatcher contexts, with true and false outcomes and pending/result checks; reject effectful call or arithmetic operands with existing diagnostics and keep the existing actor boolean rejection test unchanged. Run the focused regression, bootstrap, full Git-checkout verifier, guarded compiler/runtime/SQLite checks in a fresh short snapshot, documentation validation, and record results. This partial slice does not close #241 or implement admission/durability.
+
+### Verification
+
+- The focused generated-host test and the unchanged boolean-message and pure-local
+  regression tests passed (3 tests). It checks all six comparisons for less/equal/
+  greater inputs, two independently pending scoped dispatchers and exact results;
+  five negatives retain rejection of effectful calls, arithmetic operands and an
+  unsupported long comparison with `DS2047` at the expected path.
+- Bootstrap passed. The full Git-checkout verifier passed documentation (172
+  files/404 links) and all 77 automation tests. Locked restore passed, but the
+  pinned MCR image pull returned `Forbidden` before isolated compiler execution;
+  this is not an isolated verification pass.
+- A fresh short-snapshot compiler verifier passed 18 baseline and 439 feature
+  tests across guarded 252/187 partitions (321,103/231,188-byte reports). Test-ID
+  comparison against the source-equivalent prior snapshot found no missing IDs
+  and exactly one added test. Runtime passed 2 baseline and 393 feature tests
+  (508,080-byte feature report); SQLite passed 1 baseline and 56 feature tests.
+  Candidate compiler and test files were byte-checked against that snapshot.
+  Existing tests, report guards and trusted verification remain unchanged.
