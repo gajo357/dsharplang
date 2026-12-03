@@ -695,3 +695,28 @@ Modify the actor pure-data checker in `src/DSharp.Compiler/Compiler.cs`, add a g
   (508,080-byte feature report); SQLite passed 1 baseline and 56 feature tests.
   Candidate compiler and test files were byte-checked against that snapshot.
   Existing tests, report guards and trusted verification remain unchanged.
+
+## Scoped slice: pure immutable tuple message construction
+
+Base `9cadba68547952deff9919b2c9170524100d42ae`. #9/#13/#14/#51 and immutable-tuple implementation #36 are merged. Actor messages can forward immutable tuple data but the pure-data predicate rejects tuple construction even when each element is already proven pure. Allow existing tuple literals only when their full type passes the existing immutable-data check and each element recursively passes actor purity. Composition with previously supported pure lists, nullable primitives and nested tuples remains data-only. Effects, arithmetic, capabilities, builders, task values and active owned scopes remain outside this slice. No codec, wire format or runtime contract is adopted; #241 remains open.
+
+Modify the actor pure-data checker in `src/DSharp.Compiler/Compiler.cs`, add a generated-host feature test, and update this plan and implementation status. Acceptance evidence: execute typed messages with nested tuples, tuple/list composition and nullable elements across independent pending dispatcher contexts and check exact values; reject effectful and arithmetic elements, including nested tuples, and a capability-bearing tuple. Preserve existing actor/resource tests. Run focused regressions, bootstrap, full Git-checkout verifier, guarded compiler/runtime/SQLite in a fresh short snapshot, and documentation validation; record actual results and isolation limits.
+
+### Verification
+
+- The generated-host tuple-message test and unchanged list-message, nullable-value
+  and pure-local regression tests passed (4 tests). Two independently pending
+  hosts check exact nested tuples, tuple/list composition, nullable elements and
+  results. Four unsafe element expressions retain `DS2047` at expected paths;
+  a capability-bearing tuple message declaration remains rejected.
+- Bootstrap passed. The full Git-checkout verifier passed documentation (172
+  files/404 links) and all 77 automation tests. Locked restore passed, but the
+  pinned MCR image pull returned `Forbidden` before isolated compiler execution;
+  this is not an isolated verification pass.
+- A fresh short-snapshot compiler verifier passed 18 baseline and 444 feature
+  tests across guarded 257/187 partitions (327,406/231,188-byte reports). Test-ID
+  comparison against the source-equivalent prior snapshot found no missing IDs
+  and exactly one added test. Runtime passed 2 baseline and 393 feature tests
+  (508,080-byte feature report); SQLite passed 1 baseline and 56 feature tests.
+  Candidate compiler and test files were byte-checked against that snapshot.
+  Existing tests, report guards and trusted verification remain unchanged.
