@@ -34,3 +34,16 @@ Affected files: this plan, a new owned-test preservation map, and a link from th
 - `bash scripts/verify-compiler.sh` in a fresh short snapshot of the unchanged base source passed 18 core and 435 feature tests, with identity-checked 248/187 partitions and guarded raw reports of 315,594/230,814 bytes.
 - In the same snapshot, `bash scripts/verify-runtime.sh` passed 2 + 393 tests (507,294-byte guarded feature report), and `bash scripts/verify-sqlite.sh` passed 1 + 56.
 - Manually checked the named execution and cross-module cases and the source-order mapping of all 24 + 39 rejection inputs, plus the independent shadowing negatives. The documentation does not claim the remaining test families have been inventoried or their replacements implemented.
+
+## Next slice: interface and service test inventory
+
+Base `b9a3baf42a0bc9a2d9beb25b75d523acc84ae606`. Continue #240's explicit compiler-test inventory with the primary `ServiceAcceptanceTests.cs` and `DefaultInterfaceMethodTests.cs` families. Map generated execution, evaluation order, async and cross-module/name-resolution cases, and each source-ordered negative input; distinguish service-specific cutover assertions from independent interface, inference, type-safety and name-resolution guarantees. Document provisional preservation categories without choosing provider syntax or editing existing assertions. Other indirect fixture families, the replacement forms, actual migration and #240 closure remain open.
+
+Affected files are this plan, a new interface/service test map and a link from the existing example map. Before changes, verify the two test sources and their entry points; map every negative input and the separate negatives outside those arrays, then manually check against current source. Run bootstrap, the full Git-checkout verifier, guarded compiler, runtime and SQLite suites, and documentation validation; record actual results. No compiler, test, dependency, verifier or public contract changes.
+
+### Verification
+
+- `bash .github/ai/bootstrap.sh` passed with the pinned SDK. `bash .github/ai/verify.sh` in the actual Git checkout passed documentation (171 files/400 local links) and all 77 automation tests; its isolated compiler container could not start because the pinned MCR image pull returned `Forbidden`. This is not an isolated compiler pass.
+- `bash scripts/verify-compiler.sh` in a fresh short snapshot of the unchanged base source passed 18 core and 435 feature tests, with identity-checked 248/187 partitions and guarded raw reports of 315,594/230,814 bytes.
+- In the same snapshot, `bash scripts/verify-runtime.sh` passed 2 + 393 tests (507,294-byte guarded feature report), and `bash scripts/verify-sqlite.sh` passed 1 + 56.
+- Manually checked named execution, cross-module and separate negative cases, and mapped all 44 + 5 + 14 array inputs in source order. The other direct and indirect test families, provider forms and cutover remain open.
