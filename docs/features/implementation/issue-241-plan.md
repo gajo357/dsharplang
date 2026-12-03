@@ -670,3 +670,28 @@ Modify the actor pure-data checker in `src/DSharp.Compiler/Compiler.cs`, add a n
   (508,080-byte feature report); SQLite passed 1 baseline and 56 feature tests.
   Candidate compiler and test files were byte-checked against that snapshot.
   Existing tests, report guards and trusted verification remain unchanged.
+
+## Scoped slice: pure immutable list message construction
+
+Base `8c7562c141e37824c37290e102c7b7a767718944`. #9/#13/#14/#51 and the immutable-list implementation #37 are merged. Actor messages can forward immutable list data, but their pure-data predicate rejects even literal lists of already-proven pure elements. Allow existing `List` literals only when their full type passes the existing immutable-data check and each element recursively passes the actor purity check. Nested and empty literals use the existing immutable list implementation. Effectful elements, arithmetic, capabilities, builders, task values and active owned scopes remain outside this slice. No codec, wire format or runtime contract is adopted; #241 remains open.
+
+Modify the actor pure-data checker in `src/DSharp.Compiler/Compiler.cs`, add a generated-host feature test, and update this plan and implementation status. Acceptance evidence: execute a typed target with distinct nonempty, nested and empty list messages across independent pending dispatcher contexts and check exact element values; reject effectful and arithmetic elements, including nested lists. Preserve existing actor/resource tests unchanged. Run focused regressions, bootstrap, full Git-checkout verifier, guarded compiler/runtime/SQLite in a fresh short snapshot, and documentation validation; record actual results and local isolation limits.
+
+### Verification
+
+- The generated-host list-message test and unchanged nullable-value, union-message
+  and pure-local regression tests passed (4 tests). Two independently pending
+  hosts check exact nonempty, nested, nullable-element and empty lists and results.
+  Five unsafe element expressions retain `DS2047` at the expected paths; a
+  capability-list message declaration remains rejected.
+- Bootstrap passed. The full Git-checkout verifier passed documentation (172
+  files/404 links) and all 77 automation tests. Locked restore passed, but the
+  pinned MCR image pull returned `Forbidden` before isolated compiler execution;
+  this is not an isolated verification pass.
+- A fresh short-snapshot compiler verifier passed 18 baseline and 443 feature
+  tests across guarded 256/187 partitions (326,188/231,188-byte reports). Test-ID
+  comparison against the source-equivalent prior snapshot found no missing IDs
+  and exactly one added test. Runtime passed 2 baseline and 393 feature tests
+  (508,080-byte feature report); SQLite passed 1 baseline and 56 feature tests.
+  Candidate compiler and test files were byte-checked against that snapshot.
+  Existing tests, report guards and trusted verification remain unchanged.
