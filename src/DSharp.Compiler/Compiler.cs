@@ -4092,6 +4092,9 @@ public static class Binder
                     PureActorData(fallback.Left, allowed) && PureActorData(fallback.Right, allowed),
                 BoundCoalesce { ContainedType: "string", Type: "string" } fallback =>
                     PureActorData(fallback.Left, allowed) && PureActorData(fallback.Right, allowed),
+                BoundNull { Type: "int?" or "bool?" or "string?" } => true,
+                BoundNullableLift { Type: "int?" or "bool?" or "string?" } lift =>
+                    PureActorData(lift.Expression, allowed),
                 BoundIf conditional => PureActorData(conditional.Condition, allowed) &&
                     PureActorBlock(conditional.Then, allowed) && PureActorBlock(conditional.Else, allowed),
                 BoundInt or BoundInteger or BoundDecimal or BoundFloat32 or BoundFloat64 or BoundBool or BoundText or BoundUnit => true,

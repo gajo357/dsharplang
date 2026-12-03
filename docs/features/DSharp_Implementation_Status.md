@@ -444,7 +444,8 @@ locals, record fields/construction, declared union cases with pure payloads,
 primitive literals and pure boolean `!`,
 `&&` and `||` expressions, built-in `int` comparisons and nonnullable
 fallbacks from `int?`, `bool?` or `string?` whose operands are proven pure,
-plus conditionals with pure conditions and
+explicit typed nulls and pure non-null lifts for those nullable types, plus
+conditionals with pure conditions and
 statement-free pure branches; arithmetic, arbitrary calls and other statement forms
 remain unsupported. Before that Invoke, a local can also receive immutable data
 from a completed owned-resource scope acquired by direct construction or a
