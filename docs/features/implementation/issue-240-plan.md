@@ -21,3 +21,16 @@ Verification commands: `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.s
 - The built CLI's `dsharp check` succeeded independently on each of the five inventoried examples. The row-to-source/test references and the explicit search limitation were manually checked. Final documentation validation passed 169 files and 395 local links.
 
 These results check the current base and this documentation slice; they do not exercise a replacement provider or prove the remaining cutover acceptance criteria.
+
+## Next slice: owned factory test inventory
+
+Base `07970c78f7267255e9e0b1c0f6ceb3223230080d`. The example map above is merged, but #240 also explicitly requires case-level coverage of service-bearing compiler tests. Inventory the positive execution, cross-module and rejection cases in `OwnedServiceFactoryTests.cs` and `OwnedResultResourceTests.cs`, including the independent ordinary-function cases that must not be lost with service fixtures. Map the retained observable outcomes and appropriate provisional replacement category. Explain which inputs or groups remain separate cases, and keep unresolved replacement syntax and the rest of the test inventory open. Do not alter tests, compiler, trusted verifier, or service behavior.
+
+Affected files: this plan, a new owned-test preservation map, and a link from the example map/status. Verify source-to-map coverage manually, run bootstrap, full checkout verifier, guarded compiler, runtime and SQLite suites, and documentation checks; record exact results below. This is not authorization for the cutover or for changing existing expectations.
+
+### Verification
+
+- `bash .github/ai/bootstrap.sh` passed with the pinned SDK. `bash .github/ai/verify.sh` in the actual Git checkout passed documentation (170 files/397 local links) and all 77 automation tests; its isolated compiler container could not start because the pinned MCR image pull returned `Forbidden`. This is not an isolated compiler pass.
+- `bash scripts/verify-compiler.sh` in a fresh short snapshot of the unchanged base source passed 18 core and 435 feature tests, with identity-checked 248/187 partitions and guarded raw reports of 315,594/230,814 bytes.
+- In the same snapshot, `bash scripts/verify-runtime.sh` passed 2 + 393 tests (507,294-byte guarded feature report), and `bash scripts/verify-sqlite.sh` passed 1 + 56.
+- Manually checked the named execution and cross-module cases and the source-order mapping of all 24 + 39 rejection inputs, plus the independent shadowing negatives. The documentation does not claim the remaining test families have been inventoried or their replacements implemented.
