@@ -23,4 +23,6 @@ The same lexical search under `tests/**/*.cs` identifies `ActorInlineProviderBef
 
 `MultilineDeclarationBoundaryTests` is invoked from [`ScopedResourceTests.cs`](../../../tests/features/ScopedResourceTests.cs), which is an example of an indirect test entry point that a keyword search alone does not identify.
 
+The [owned factory test map](issue-240-owned-test-map.md) continues this work for the owned-resource and owned-Result feature families; the remaining families still need case-level inventory.
+
 Before removal, #240 still requires a reviewed case-level map for the entire affected compiler-test inventory, replacement declaration/provider forms, old-syntax rejection, generated execution of migrated cases and the other issue acceptance checks. The focused baseline-migration precedent in [#138](https://github.com/gajo357/dsharplang/issues/138) is not a blanket exception to immutable existing tests. Any necessary obsolete expectation change needs its own specifically authorized, reviewed scope. Nothing here claims #240, #58 or #64 is complete.
