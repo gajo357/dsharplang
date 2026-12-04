@@ -174,6 +174,10 @@ Unknown token provenance remains a fault, including cancellation wrapped by
 `HttpClient` around its private handler token. Controlled tests cover both signals,
 unrelated cancellation and waiting for actual termination. This is not a public
 error or deadline configuration contract and cannot force a send to stop.
+Controlled generic and ASP.NET factory-host tests also cover an earlier
+client-internal cancellation followed by owner cancellation before classification;
+the private-token cancellation remains an unclassified fault. This does not
+establish provenance for private handler tokens or production host binding.
 
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That
