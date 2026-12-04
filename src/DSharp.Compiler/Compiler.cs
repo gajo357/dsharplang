@@ -4103,6 +4103,8 @@ public static class Binder
                 BoundReference reference => allowed.Contains(reference.Name),
                 BoundFieldAccess field => DeclaredActorRecord(field.ReceiverType) && PureActorData(field.Receiver, allowed),
                 BoundRecordConstruction record => DeclaredActorRecord(record.Type) && record.Fields.All(field => PureActorData(field.Value, allowed)),
+                BoundRecordUpdate update => DeclaredActorRecord(update.Type) && DataType(update.Type) &&
+                    PureActorData(update.Receiver, allowed) && update.Fields.All(field => PureActorData(field.Value, allowed)),
                 BoundUnionConstruction union => DeclaredActorUnion(union.Type) && union.Arguments.All(argument => PureActorData(argument, allowed)),
                 BoundUnary { Operator: "!" } unary => PureActorData(unary.Operand, allowed),
                 BoundBinary { Operator: "&&" or "||" } binary => PureActorData(binary.Left, allowed) && PureActorData(binary.Right, allowed),
