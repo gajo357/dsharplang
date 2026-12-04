@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 [assembly: InternalsVisibleTo("Generic")]
 [assembly: InternalsVisibleTo("Web")]
+[assembly: InternalsVisibleTo("DSH")]
 
 namespace DSharp.Runtime.Http;
 

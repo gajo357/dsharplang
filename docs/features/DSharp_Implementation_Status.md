@@ -139,6 +139,12 @@ separate started generic and ASP.NET hosts using isolated in-memory substitute
 handlers. Tests check factory resolution, host isolation and suppression of
 synthetic request secrets in captured test logs. This setup does not implement
 a production adapter, public resource spelling, host binding or general redaction.
+An additional internal, status-only test seam validates a finite configured client
+name before acquisition, uses one factory client per GET, and disposes the acquired
+request, client and any unread response on success, send fault and cancellation. Tests cover
+both host kinds and ensure cancellation does not complete before a controlled
+uncooperative send terminates. It reads no body and is not an actor resource,
+production binding, response/error contract, retry policy or deadline implementation.
 
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That
