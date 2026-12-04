@@ -9,10 +9,10 @@ using Xunit;
 public sealed class FactoryStatusDeadlineTests
 {
     [Theory]
-    [InlineData(false, false, true, AttemptCancellation.Deadline)]
+    [InlineData(false, false, true, AttemptCancellation.None)]
     [InlineData(false, true, false, AttemptCancellation.Owner)]
     [InlineData(false, true, true, AttemptCancellation.Owner)]
-    [InlineData(true, false, true, AttemptCancellation.Deadline)]
+    [InlineData(true, false, true, AttemptCancellation.None)]
     [InlineData(true, true, false, AttemptCancellation.Owner)]
     [InlineData(true, true, true, AttemptCancellation.Owner)]
     internal async Task SignalsRemainDistinctAndWaitForSendTermination(bool web, bool cancelOwner, bool expireDeadline, AttemptCancellation expected)
@@ -22,12 +22,19 @@ public sealed class FactoryStatusDeadlineTests
         var observed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var terminated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var owner = new CancellationTokenSource();
         HttpMessageHandler Handler() => new DelegateHandler(async (message, token) =>
         {
             request = message;
             using var registration = token.Register(() => observed.TrySetResult());
             entered.TrySetResult();
-            try { await release.Task; token.ThrowIfCancellationRequested(); throw new InvalidOperationException(); }
+            try
+            {
+                await release.Task;
+                if (cancelOwner) owner.Token.ThrowIfCancellationRequested();
+                token.ThrowIfCancellationRequested();
+                throw new InvalidOperationException();
+            }
             finally { terminated.TrySetResult(); }
         });
         using IHost host = web ? WebProbeHost.Create(Handler) : GenericProbeHost.Create(Handler);
@@ -37,7 +44,6 @@ public sealed class FactoryStatusDeadlineTests
             var factory = new RecordingFactory(host.Services.GetRequiredService<IHttpClientFactory>());
             var attempt = new FactoryStatusAttempt(factory, new[] { "probe" }, "probe");
             var clock = new ManualClock();
-            using var owner = new CancellationTokenSource();
             var operation = attempt.GetStatusWithinAsync(new Uri("https://invalid.example"), [new("X-Context", "value")], TimeSpan.FromSeconds(7), clock, owner.Token);
             try
             {
@@ -49,8 +55,16 @@ public sealed class FactoryStatusDeadlineTests
                 Assert.False(operation.IsCompleted); Assert.False(terminated.Task.IsCompleted);
             }
             finally { release.TrySetResult(); }
-            var result = await operation.WaitAsync(TimeSpan.FromSeconds(10));
-            Assert.Null(result.Status); Assert.Equal(expected, result.Cancellation);
+            if (cancelOwner)
+            {
+                var result = await operation.WaitAsync(TimeSpan.FromSeconds(10));
+                Assert.Null(result.Status); Assert.Equal(expected, result.Cancellation);
+            }
+            else
+            {
+                // HttpClient's private linked token cannot be proved to be ours.
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => operation.WaitAsync(TimeSpan.FromSeconds(10)));
+            }
             Assert.True(terminated.Task.IsCompletedSuccessfully); Assert.True(clock.Disposed);
             Assert.Single(factory.Clients);
             Assert.Throws<ObjectDisposedException>(() => factory.Clients.Single().CancelPendingRequests());
@@ -100,6 +114,65 @@ public sealed class FactoryStatusDeadlineTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => attempt.GetStatusWithinAsync(new Uri("https://invalid.example"), [], TimeSpan.FromSeconds(7), clock, CancellationToken.None));
         Assert.True(clock.Disposed); Assert.Single(factory.Clients);
         Assert.Throws<ObjectDisposedException>(() => factory.Clients.Single().CancelPendingRequests());
+    }
+
+    [Fact]
+    public void OnlyKnownCancellationTokensAreClassified()
+    {
+        using var owner = new CancellationTokenSource();
+        using var deadline = new CancellationTokenSource();
+        using var combined = CancellationTokenSource.CreateLinkedTokenSource(owner.Token, deadline.Token);
+        using var unrelated = new CancellationTokenSource();
+        deadline.Cancel(); unrelated.Cancel();
+        var knownDeadline = new OperationCanceledException(deadline.Token);
+        Assert.Equal(AttemptCancellation.Deadline, FactoryStatusAttempt.ClassifyCancellation(knownDeadline, owner.Token, deadline.Token, combined.Token));
+        Assert.Equal(AttemptCancellation.Deadline, FactoryStatusAttempt.ClassifyCancellation(new OperationCanceledException(combined.Token), owner.Token, deadline.Token, combined.Token));
+        owner.Cancel();
+        Assert.Equal(AttemptCancellation.Owner, FactoryStatusAttempt.ClassifyCancellation(knownDeadline, owner.Token, deadline.Token, combined.Token));
+        var unknown = new OperationCanceledException(unrelated.Token);
+        Assert.Equal(AttemptCancellation.None, FactoryStatusAttempt.ClassifyCancellation(unknown, owner.Token, deadline.Token, combined.Token));
+        var foreignInner = new OperationCanceledException("unrelated", new IOException("controlled"), combined.Token);
+        Assert.Equal(AttemptCancellation.None, FactoryStatusAttempt.ClassifyCancellation(foreignInner, owner.Token, deadline.Token, combined.Token));
+    }
+
+    [Fact]
+    public async Task UnrelatedSendCancellationIsNotClassifiedWhenOwnerIsSignalled()
+    {
+        using var owner = new CancellationTokenSource();
+        using var unrelated = new CancellationTokenSource(); unrelated.Cancel();
+        using var handler = new DelegateHandler((_, _) =>
+        {
+            owner.Cancel();
+            throw new OperationCanceledException("unrelated send failure", null, unrelated.Token);
+        });
+        var factory = new RecordingFactory(new DelegateFactory(() => new HttpClient(handler, false)));
+        var attempt = new FactoryStatusAttempt(factory, new[] { "probe" }, "probe");
+        var clock = new ManualClock();
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => attempt.GetStatusWithinAsync(
+            new Uri("https://invalid.example"), [], TimeSpan.FromSeconds(7), clock, owner.Token));
+        Assert.IsAssignableFrom<OperationCanceledException>(error.InnerException);
+        Assert.Equal(unrelated.Token, ((OperationCanceledException)error.InnerException!).CancellationToken);
+        Assert.True(clock.Disposed);
+        Assert.Single(factory.Clients);
+        Assert.Throws<ObjectDisposedException>(() => factory.Clients.Single().CancelPendingRequests());
+    }
+
+    [Fact]
+    public async Task UnrelatedFactoryCancellationIsNotClassifiedAsOwnerCancellation()
+    {
+        using var owner = new CancellationTokenSource();
+        var factory = new RecordingFactory(new DelegateFactory(() =>
+        {
+            owner.Cancel();
+            throw new OperationCanceledException("unrelated factory failure");
+        }));
+        var attempt = new FactoryStatusAttempt(factory, new[] { "probe" }, "probe");
+        var clock = new ManualClock();
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => attempt.GetStatusWithinAsync(
+            new Uri("https://invalid.example"), [], TimeSpan.FromSeconds(7), clock, owner.Token));
+        Assert.Equal("unrelated factory failure", error.Message);
+        Assert.True(clock.Disposed);
+        Assert.Empty(factory.Clients);
     }
 
     [Fact]

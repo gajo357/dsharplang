@@ -168,11 +168,12 @@ client, request and unread response. Invalid headers are rejected before client
 acquisition; tests also cover send faults and awaiting cancelled sends. This
 does not add production registration, body handling or a public resource API.
 An internal timed status attempt combines an owning cancellation token with a
-caller-supplied finite deadline, classifies a cancelled send from those signals,
-and gives the owner precedence when both are signalled at classification. Tests
-use a controlled clock and handlers to verify both signals, unrelated cancellation
-and that cleanup waits for actual send termination. This is not a public error or
-deadline configuration contract and does not make an uncooperative send stop.
+caller-supplied finite deadline, classifies cancellations only when a known token
+establishes provenance, and gives the owner precedence when both signals are set.
+Unknown token provenance remains a fault, including cancellation wrapped by
+`HttpClient` around its private handler token. Controlled tests cover both signals,
+unrelated cancellation and waiting for actual termination. This is not a public
+error or deadline configuration contract and cannot force a send to stop.
 
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That
