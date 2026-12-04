@@ -48,3 +48,15 @@ isolation limits. No closing keyword.
 
 This is an unadopted proposal only; #77 remains open and no #95 prerequisite
 is claimed to be satisfied by it.
+
+## Scoped slice: review and adopt the shared resource boundaries
+
+Base `95e9a482be412befcfb016edba7fe4d559749925`. The existing proposal's exact Git blob is `83ce62724f7c68137f8b1373203dbef2619c3148`. Independently review its shared pool and scoped ownership, commit uncertainty, filesystem confinement, repeat-safe effects and verification handoff against #77, #239 and the merged DEC-06/DEC-07. Record a narrow decision in `issue-77-decision.md` that takes effect only after review and merge, and link it from the proposal. Driver selection, platform primitive, D# names and public error representation, setup, implementation and actual host binding remain separate. Preserve #77 as an open parent and do not claim the decision is adopted or #95's reviewed-contract prerequisite satisfied before merge.
+
+Map the reviewed boundaries to #77's four criteria and concrete future child evidence. Recheck #16/#17/#239 closure, live #77/#95 scope and existing branches/PRs. Run bootstrap, full verifier in the Git checkout, guarded compiler, runtime and SQLite checks in a fresh short snapshot, documentation validation and `git diff --check`; record actual results and isolation limits. Do not alter source, dependencies, existing tests or verifier guards.
+
+Actual verification:
+- Reviewed the exact proposal blob against #77, #95, the merged #239 actor handoff and DEC-06/DEC-07. The decision maps scope ownership, uncertain commit, operation-time confinement and no-handle escape to later real-provider and failure/cancellation evidence. Driver, public API and host-binding decisions remain separate; #77 stays open.
+- `bash .github/ai/bootstrap.sh` passed. Full checkout `bash .github/ai/verify.sh` passed documentation (173 files / 410 links) and automation (77 tests), then stopped before isolated execution because the pinned MCR image pull returned `Forbidden`.
+- A fresh short snapshot matching the three documentation files passed `scripts/verify-compiler.sh` with exit 0: 18 baseline and 454 feature tests (267/187 identity-checked partitions; 340252/231562-byte reports). Comparing test IDs with the previous 454-test snapshot found no missing or added tests.
+- The same snapshot passed `scripts/verify-runtime.sh` (2 baseline / 393 features; 508866-byte feature report) and `scripts/verify-sqlite.sh` (1 baseline / 56 features). No source, dependency, existing test or verifier guard changed.
