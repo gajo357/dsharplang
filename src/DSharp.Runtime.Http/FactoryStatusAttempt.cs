@@ -1,5 +1,8 @@
 namespace DSharp.Runtime.Http;
 
+internal enum AttemptCancellation { None, Owner, Deadline }
+internal readonly record struct TimedStatusOutcome(int? Status, AttemptCancellation Cancellation);
+
 // Internal ownership seam only: no body, actor resource or public error contract.
 internal sealed class FactoryStatusAttempt
 {
@@ -29,5 +32,24 @@ internal sealed class FactoryStatusAttempt
         using var client = factory.CreateClient(name);
         using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         return (int)response.StatusCode;
+    }
+
+    // Internal observation only; no public error or timeout representation.
+    internal async Task<TimedStatusOutcome> GetStatusWithinAsync(Uri uri, IReadOnlyList<KeyValuePair<string, string>> headers,
+        TimeSpan deadline, TimeProvider timeProvider, CancellationToken owner)
+    {
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(deadline, TimeSpan.Zero);
+        using var timeout = new CancellationTokenSource(deadline, timeProvider);
+        using var combined = CancellationTokenSource.CreateLinkedTokenSource(owner, timeout.Token);
+        try
+        {
+            var status = await GetStatusAsync(uri, headers, combined.Token).ConfigureAwait(false);
+            return new(status, AttemptCancellation.None);
+        }
+        catch (OperationCanceledException) when (owner.IsCancellationRequested || timeout.IsCancellationRequested)
+        {
+            return new(null, owner.IsCancellationRequested ? AttemptCancellation.Owner : AttemptCancellation.Deadline);
+        }
     }
 }

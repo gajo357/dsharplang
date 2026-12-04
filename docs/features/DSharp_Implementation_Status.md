@@ -167,6 +167,12 @@ own cookie, authorization and context, acquire one client each and dispose the
 client, request and unread response. Invalid headers are rejected before client
 acquisition; tests also cover send faults and awaiting cancelled sends. This
 does not add production registration, body handling or a public resource API.
+An internal timed status attempt combines an owning cancellation token with a
+caller-supplied finite deadline, classifies a cancelled send from those signals,
+and gives the owner precedence when both are signalled at classification. Tests
+use a controlled clock and handlers to verify both signals, unrelated cancellation
+and that cleanup waits for actual send termination. This is not a public error or
+deadline configuration contract and does not make an uncooperative send stop.
 
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That
