@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { assertNewFeatureDiscovered, stageHttp } from '../verify-http.mjs';
 
-const repository = resolve('.');
+const repository = fileURLToPath(new URL('../../..', import.meta.url));
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'http-stage-test-'));
   const trusted = join(root, 'trusted'), candidate = join(root, 'candidate'), stage = join(root, 'stage');
