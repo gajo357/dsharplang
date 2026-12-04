@@ -440,7 +440,7 @@ storage, captures, partials, unawaited calls and
 dispatcher operations inside lambdas remain unsupported. A resource-free actor Handle whose sole
 result directly invokes a target can also use an explicit host-supplied
 dispatcher. Its message may use the input, sequential proven pure immutable
-locals (including destructured pure tuples), record fields/construction, declared union cases with pure payloads,
+locals (including destructured pure tuples), record fields/construction and pure copy updates, declared union cases with pure payloads,
 immutable list and tuple literals of data types with recursively pure elements,
 immutable Map/Set empty factories and Set.from with a pure input list,
 scalar interpolation with recursively pure holes,
