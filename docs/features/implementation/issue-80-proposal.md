@@ -1,6 +1,6 @@
 # Proposed outbound HTTP resource contract for #80
 
-**Status: proposal for review, not adopted or implemented.** This document
+**Status: shared boundaries are subject to the separate [scoped decision](issue-80-decision.md); not implemented.** This document
 proposes the contract requested by [#80](https://github.com/gajo357/dsharplang/issues/80).
 It does not change D# syntax, add a public runtime API, enable packages or
 claim transport behavior. The per-issue [plan](issue-80-plan.md) records scope
