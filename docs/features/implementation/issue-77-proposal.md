@@ -1,6 +1,6 @@
 # Proposed database and filesystem resource contract for #77
 
-**Status: proposal for review, not adopted or implemented.** This document
+**Status: shared boundaries are subject to the separate [scoped decision](issue-77-decision.md); not implemented.** This document
 addresses the shared design requested by [#77](https://github.com/gajo357/dsharplang/issues/77).
 The [plan](issue-77-plan.md) records scope and checks. The database child
 [#244](https://github.com/gajo357/dsharplang/issues/244) and filesystem child
