@@ -134,6 +134,12 @@ and business `Result.Error` values through selected volatile claims and the
 observed path, alongside independent thrown Handle and cleanup faults. Its
 host-provided scopes and dependencies are test fixtures, not a production host.
 
+The optional #246 HTTP setup exercises a shared named-client test registration in
+separate started generic and ASP.NET hosts using isolated in-memory substitute
+handlers. Tests check factory resolution, host isolation and suppression of
+synthetic request secrets in captured test logs. This setup does not implement
+a production adapter, public resource spelling, host binding or general redaction.
+
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That
 coordinator alone does not establish physical rollback, persistence or restart.
