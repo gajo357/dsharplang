@@ -145,6 +145,11 @@ request, client and any unread response on success, send fault and cancellation.
 both host kinds and ensure cancellation does not complete before a controlled
 uncooperative send terminates. It reads no body and is not an actor resource,
 production binding, response/error contract, retry policy or deadline implementation.
+A separate internal reader copies a caller-owned stream to immutable bytes under
+a caller-supplied positive limit. Controlled tests cover exact-limit and overflow,
+faults and cancellation, including waiting for a read that ignores cancellation
+to terminate before the single test owner disposes the stream. This does not
+integrate `HttpContent`, resolve its ownership behavior, or expose a D# resource.
 
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That
