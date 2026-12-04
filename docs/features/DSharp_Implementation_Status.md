@@ -150,6 +150,11 @@ a caller-supplied positive limit. Controlled tests cover exact-limit and overflo
 faults and cancellation, including waiting for a read that ignores cancellation
 to terminate before the single test owner disposes the stream. This does not
 integrate `HttpContent`, resolve its ownership behavior, or expose a D# resource.
+An internal handler factory disables automatic cookies. Controlled loopback
+tests use it through the existing generic and ASP.NET factory fixtures, verify
+that server-set cookies are not replayed and that explicit request-local cookie,
+authorization and context headers remain separate. Production host registration
+and cookie-using integrations remain open.
 
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That
