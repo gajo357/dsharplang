@@ -161,6 +161,12 @@ retain distinct cookie, authorization and context values after their input lists
 change; invalid header-pair diagnostics omit the rejected values and inner
 exceptions. This is not a production binding, public request API or general
 logging-redaction guarantee.
+The internal status attempt also accepts those explicit request-local headers.
+Controlled overlapping operations through both test host factories retain their
+own cookie, authorization and context, acquire one client each and dispose the
+client, request and unread response. Invalid headers are rejected before client
+acquisition; tests also cover send faults and awaiting cancelled sends. This
+does not add production registration, body handling or a public resource API.
 
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That
