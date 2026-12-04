@@ -49,3 +49,15 @@ attempt restored but the pinned MCR image pull returned `Forbidden` before
 container execution. Neither establishes an isolated clean/failure pilot; hosted
 checks must provide that evidence. The proposal alone does not adopt a public
 contract or complete #80.
+
+## Scoped slice: review and adopt outbound HTTP boundaries
+
+Base `037e61597d2c5291075b48ff83cd414cbca9ddc2`. The existing proposal's exact Git blob is `f1e35521499b961a6679f79e83a0fb55df6dfad1`. Independently review its finite named clients and factory ownership, scoped request/response lifetimes, cancellation/timeout and uncertain writes, cookie isolation and retry restrictions against #80, #239 and the merged DEC-06/DEC-07. Record a narrow decision in `issue-80-decision.md` that takes effect only after review and merge, and link it from the proposal. Public D# names and error representation, selected headers and byte API, cookie isolation mechanism, numeric settings, setup and implementation remain separate. Keep #80 open through #246/#247; do not claim adoption or a completed setup prerequisite before merge.
+
+Map the reviewed boundaries to #80's criteria and concrete future host/adapter evidence. Recheck #16/#17/#239 closure, live #80/#246/#247 scope and existing branches/PRs. Run bootstrap, the full verifier in the Git checkout, guarded compiler, runtime and SQLite checks in a fresh short snapshot, documentation validation and `git diff --check`; record actual results and isolation limits. Do not alter source, dependencies, existing tests or verifier guards.
+
+Actual verification:
+- Reviewed the exact proposal blob against #80, #246/#247, the merged #239 handoff and DEC-06/DEC-07. The decision maps named factory clients, scope cleanup, outcome/cancellation, cookie isolation and retries to concrete future host and adapter evidence. D# names, cookie mechanism, package version and host binding remain separate; #80 stays open.
+- `bash .github/ai/bootstrap.sh` passed. Full checkout `bash .github/ai/verify.sh` passed documentation (176 files / 422 links) and automation (77 tests), then stopped before isolated execution because the pinned MCR image pull returned `Forbidden`.
+- A fresh short snapshot matching the three documentation files passed `scripts/verify-compiler.sh` with exit 0: 18 baseline and 454 feature tests (267/187 identity-checked partitions; 340252/231562-byte reports). The test ID set exactly matched the prior 454-test snapshot.
+- The same snapshot passed `scripts/verify-runtime.sh` (2 baseline / 393 features; 508866-byte feature report) and `scripts/verify-sqlite.sh` (1 baseline / 56 features). No source, dependency, existing test or verifier guard changed.
