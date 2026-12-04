@@ -499,6 +499,9 @@ feature test compares compiler API diagnostics with CLI `check` and rejected
 Rejected compilation creates no output directory in those cases. This bounded
 parity evidence does not establish stable diagnostic codes, policy diagnostics
 or complete [#96](https://github.com/gajo357/dsharplang/issues/96).
+Separate dispatcher coverage compares API and CLI rejection for an unknown
+Invoke target, mismatched input, targetless Invoke and an unawaited targeted
+Dispatch; a valid Invoke also passes CLI check and compile.
 
 Actor event declarations now expose checked candidate message metadata using
 the same structural data and Handle-input rules. They do not create a
