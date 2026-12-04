@@ -155,6 +155,12 @@ tests use it through the existing generic and ASP.NET factory fixtures, verify
 that server-set cookies are not replayed and that explicit request-local cookie,
 authorization and context headers remain separate. Production host registration
 and cookie-using integrations remain open.
+A separate internal request builder copies explicit headers into an owned
+request without modifying client defaults. Controlled overlapping test requests
+retain distinct cookie, authorization and context values after their input lists
+change; invalid header-pair diagnostics omit the rejected values and inner
+exceptions. This is not a production binding, public request API or general
+logging-redaction guarantee.
 
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That
