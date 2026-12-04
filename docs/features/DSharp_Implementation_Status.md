@@ -502,6 +502,8 @@ or complete [#96](https://github.com/gajo357/dsharplang/issues/96).
 Separate dispatcher coverage compares API and CLI rejection for an unknown
 Invoke target, mismatched input, targetless Invoke and an unawaited targeted
 Dispatch; a valid Invoke also passes CLI check and compile.
+Actor construction, injection and direct cross-actor or self-Handle attempts
+also have API/CLI diagnostic and rejected-output parity coverage.
 
 Actor event declarations now expose checked candidate message metadata using
 the same structural data and Handle-input rules. They do not create a
