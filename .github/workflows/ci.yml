@@ -232,3 +232,71 @@ jobs:
             ${{ runner.temp }}/sqlite-pilot-reports/
           if-no-files-found: error
           retention-days: 14
+
+  http-verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          path: trusted
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: trusted/global.json
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: candidate/global.json
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Prepare HTTP verifier dependencies
+        run: |
+          set -euo pipefail
+          bash trusted/.github/ai/bootstrap.sh
+          bash candidate/.github/ai/bootstrap.sh
+      - name: Verify HTTP candidate with the base harness
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ -f trusted/.github/ai/verify-http.mjs && ! -L trusted/.github/ai/verify-http.mjs ]]; then
+            node trusted/.github/ai/verify-http.mjs "$GITHUB_WORKSPACE/candidate" "$RUNNER_TEMP/http-base-reports"
+          elif [[ "$BASE_SHA" == "d22cd0753bcd071d3a6badfd3a42b83982e5e7ef" ]]; then
+            test "$(git -C trusted rev-parse HEAD)" = "$BASE_SHA"
+            for path in src/DSharp.Runtime.Http tests/DSharp.Runtime.Http.Tests tests/http-features tests/http-hosts scripts/verify-http.sh .github/ai/verify-http.mjs .github/ai/http-pilot.mjs .github/ai/tests/http-staging.test.mjs .github/ai/tests/http-pilot.test.mjs; do
+              test ! -e "trusted/$path" && test ! -L "trusted/$path"
+            done
+            echo '::notice::Exact base predates HTTP setup; proposed verifier and pilot are required below.'
+          else
+            echo '::error::Base HTTP verification setup is incomplete or unsafe.'
+            exit 1
+          fi
+      - name: Verify HTTP with the proposed harness
+        run: |
+          set -euo pipefail
+          test -f candidate/.github/ai/verify-http.mjs && test ! -L candidate/.github/ai/verify-http.mjs
+          node candidate/.github/ai/verify-http.mjs "$GITHUB_WORKSPACE/candidate" "$RUNNER_TEMP/http-candidate-reports"
+      - name: Prove HTTP verifier rejects a failing feature
+        run: |
+          set -euo pipefail
+          test -f candidate/.github/ai/http-pilot.mjs && test ! -L candidate/.github/ai/http-pilot.mjs
+          node candidate/.github/ai/http-pilot.mjs "$RUNNER_TEMP/http-pilot-reports"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: http-verification
+          path: |
+            ${{ runner.temp }}/http-base-reports/
+            ${{ runner.temp }}/http-candidate-reports/
+            ${{ runner.temp }}/http-pilot-reports/
+          if-no-files-found: error
+          retention-days: 14

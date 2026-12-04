@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject><IsPackable>false</IsPackable>
+    <AssemblyName>DSH</AssemblyName><OutputPath>../../artifacts/h/bin/$(Configuration)/</OutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="[17.14.1]" />
+    <PackageReference Include="xunit" Version="[2.9.3]" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="[3.1.5]" PrivateAssets="all" />
+    <ProjectReference Include="../http-hosts/Generic/Generic.csproj" />
+    <ProjectReference Include="../http-hosts/Web/Web.csproj" />
+    <Compile Include="../http-features/**/*.cs" Condition="'$(DSharpTestGroup)' == 'HttpFeatures'" />
+    <Compile Remove="HttpSetupTests.cs" Condition="'$(DSharpTestGroup)' == 'HttpFeatures'" />
+  </ItemGroup>
+</Project>
