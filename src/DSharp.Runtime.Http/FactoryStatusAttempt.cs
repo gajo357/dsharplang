@@ -20,14 +20,13 @@ internal sealed class FactoryStatusAttempt
         this.name = name;
     }
 
-    internal async Task<int> GetStatusAsync(Uri uri, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(uri);
-        if (!uri.IsAbsoluteUri || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-            throw new ArgumentException("Invalid HTTP request URI.", nameof(uri));
+    internal Task<int> GetStatusAsync(Uri uri, CancellationToken cancellationToken) =>
+        GetStatusAsync(uri, Array.Empty<KeyValuePair<string, string>>(), cancellationToken);
 
+    internal async Task<int> GetStatusAsync(Uri uri, IReadOnlyList<KeyValuePair<string, string>> headers, CancellationToken cancellationToken)
+    {
+        using var request = RequestHeaderBuilder.Create(HttpMethod.Get, uri, headers);
         using var client = factory.CreateClient(name);
-        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
         using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         return (int)response.StatusCode;
     }
