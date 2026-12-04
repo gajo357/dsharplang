@@ -1,0 +1,38 @@
+# Issue #246: outbound HTTP setup boundary
+
+## Plan before drafting
+
+Base `0b285ad7d33ae17f6fa77c434c4996c20872fe91`. The reviewed #80 outbound
+HTTP contract landed in [#472](https://github.com/gajo357/dsharplang/pull/472),
+and runtime setup #9 is closed. [#10](https://github.com/gajo357/dsharplang/issues/10)
+requires exact project paths, dependency pins and trusted commands before an
+optional subsystem is dispatched; [#246](https://github.com/gajo357/dsharplang/issues/246)
+currently names the subsystem but does not freeze those details. This is a
+planning-only draft of that missing boundary, not setup implementation or
+completion of #246. The implementation must begin from the reviewed merged
+boundary and independently recheck its exact base. #80 remains open through
+#246/#247; host binding #58, ownership #45 and adapter #247 remain their owners.
+
+Write `issue-246-setup-boundary.md` with proposed exact optional project/test,
+lockfile, script, trusted verifier and CI paths; compatible exact package pins;
+core/background isolation; a strict trusted bootstrap/failure-clean path; and
+acceptance-to-test mapping. Review the existing #9/#10 SQLite precedent and #80
+contract, and use a disposable local probe to check direct package availability,
+locked restore and a common factory registration in generic and ASP.NET host
+construction. Probe evidence is not an isolated test, a completed host lifecycle,
+secret-redaction proof or a production adapter. Do not change projects, packages,
+tests, workflows, runtime or verifier code in this draft.
+
+Run `bash .github/ai/bootstrap.sh`, the full checkout `bash .github/ai/verify.sh`,
+guarded `scripts/verify-compiler.sh`, `scripts/verify-runtime.sh` and
+`scripts/verify-sqlite.sh` in a fresh short snapshot, documentation validation
+and `git diff --check`. Record actual outcomes, probe limits and local isolation
+limitations. No closing keyword; #246 remains open.
+
+## Verification evidence
+
+- Reviewed the live #10 and #246 acceptance, the merged #80 boundary, closed #9 prerequisite, and the existing SQLite setup and trusted-verifier precedent. This document proposes the paths, pins, bootstrap and failure/clean proof for review; implementation remains pending.
+- Disposable .NET 11.0.100 generic and web host prototypes restored the proposed 11.0.0 dependencies with locked mode and resolved an `IHttpClientFactory` using a controlled in-memory handler. They did not start a host, exercise isolation, or establish production redaction. The default package cache was read-only, so the successful probe used a temporary package cache. The default HTTP logger emitted a path and redacted the synthetic query; `RemoveAllLoggers()` suppressed that logging in the probe. This is not a general redaction proof.
+- Bootstrap passed. The full verifier in the actual checkout passed documentation checks (178 files, 424 links) and all 77 automation tests, then could not pull its pinned MCR image (`Forbidden`); isolated execution was not reached.
+- In a fresh short snapshot with both proposal files copied and checked against the checkout, the compiler verifier exited 0: 18 baseline and 454 feature tests, with 267/187 feature partitions (340252/231562 bytes). All 454 previous feature identities were preserved.
+- The same snapshot passed runtime verification (2 baseline, 393 feature; feature report 508866 bytes) and SQLite verification (1 baseline, 56 feature; feature report 77307 bytes). Existing report guards were unchanged.
