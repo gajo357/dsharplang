@@ -444,6 +444,7 @@ locals (including destructured pure tuples), record fields/construction, declare
 immutable list and tuple literals of data types with recursively pure elements,
 immutable Map/Set empty factories and Set.from with a pure input list,
 scalar interpolation with recursively pure holes,
+pattern matches with data bindings and recursively pure guards and arms,
 primitive literals and pure boolean `!`,
 `&&` and `||` expressions, built-in `int` comparisons and nonnullable
 fallbacks from `int?`, `bool?` or `string?` whose operands are proven pure,
