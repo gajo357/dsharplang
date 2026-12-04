@@ -4114,6 +4114,8 @@ public static class Binder
                     PureActorData(binary.Left, allowed) && PureActorData(binary.Right, allowed),
                 BoundBinary { Operator: "==" or "!=" or "<" or "<=" or ">" or ">=", OperandType: "int" } binary =>
                     PureActorData(binary.Left, allowed) && PureActorData(binary.Right, allowed),
+                BoundCoalesce fallback when DeclaredActorRecord(fallback.ContainedType) && DataType(fallback.ContainedType) =>
+                    PureActorData(fallback.Left, allowed) && PureActorData(fallback.Right, allowed),
                 BoundCoalesce { ContainedType: "int", Type: "int" } fallback =>
                     PureActorData(fallback.Left, allowed) && PureActorData(fallback.Right, allowed),
                 BoundCoalesce { ContainedType: "bool", Type: "bool" } fallback =>
