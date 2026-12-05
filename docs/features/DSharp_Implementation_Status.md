@@ -740,8 +740,11 @@ compares addition, subtraction and multiplication across all eight widths with
 BigInteger, checking in-range results and overflow in both directions where
 representable. Numeric values work in
 the tested nullable, generic, collection, match and multi-file contexts. Explicit
-conversion entry-point names remain a later library API decision. Existing value
-identifiers such as `short` remain accepted for compatibility, despite DEC-02
+integer-destination conversion names are recorded in the reviewed #48 decision,
+but the conversion operations are not implemented. The standard immutable
+`ValueError` cases `InvalidFormat`, `OutOfRange` and `NonFinite` can be constructed,
+matched and propagated through `Result`; user declarations retain their tested
+lookup precedence. Existing value identifiers such as `short` remain accepted for compatibility, despite DEC-02
 reserving numeric names globally; that conflict is unresolved. #48 remains open. See the [D# example](../../examples/integer_widths.ds) and
 [implementation plan](implementation/issue-48-plan.md).
 [Issue #215](https://github.com/gajo357/dsharplang/issues/215) implements the
