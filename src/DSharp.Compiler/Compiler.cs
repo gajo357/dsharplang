@@ -6302,8 +6302,8 @@ public static class Binder
                                 Fail("DS2012", call.Name, "Numeric.toFloat32 requires exactly one numeric argument and no type arguments.");
                             var argument = BindExpression(call.Arguments[0]);
                             var sourceType = argument.Type == "<never>" ? KnownType(argument.Expression) : argument.Type;
-                            if (sourceType is not ("float32" or "float"))
-                                Fail("DS2026", call.Arguments[0].Token, "Numeric.toFloat32 currently requires a float32 or float value.");
+                            if (sourceType is not ("float32" or "float") && (sourceType is null || !IntegerType(sourceType)))
+                                Fail("DS2026", call.Arguments[0].Token, "Numeric.toFloat32 currently requires an integer, float32 or float value.");
                             resultUsed = true;
                             valueErrorUsed = true;
                             var result = resultSymbol + "<float32," + valueErrorSymbol + ">";
