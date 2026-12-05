@@ -750,7 +750,9 @@ The standard immutable
 `ValueError` cases `InvalidFormat`, `OutOfRange` and `NonFinite` can be constructed,
 matched and propagated through `Result`; user declarations retain their tested
 lookup precedence. Existing value identifiers such as `short` remain accepted for compatibility, despite DEC-02
-reserving numeric names globally; that conflict is unresolved. #48 remains open. See the [D# example](../../examples/integer_widths.ds) and
+reserving numeric names globally; that conflict is unresolved. #48 is closed in
+the issue tracker; its other integer-destination conversions are not implemented.
+See the [D# example](../../examples/integer_widths.ds) and
 [implementation plan](implementation/issue-48-plan.md).
 [Issue #215](https://github.com/gajo357/dsharplang/issues/215) implements the
 `decimal` type and exact `m`-suffixed literals, including the adopted exponent
@@ -779,8 +781,8 @@ Map and set keys containing `float32` are rejected recursively; float values
 remain supported in safe data positions. As with other numeric type names,
 `float32` remains available as a value or field identifier for compatibility;
 DEC-02's global numeric-name reservation remains unresolved. Binary64 `float` is
-covered by #227; explicit conversions and general floating formatting remain
-separate work, so #49 stays open. See the
+covered by #227; the partial `Numeric.toFloat` slice is described below. Other
+explicit conversions and general floating formatting remain separate work, so #49 stays open. See the
 [D# example](../../examples/float32_arithmetic.ds) and
 [implementation plan](implementation/issue-225-plan.md).
 [Issue #227](https://github.com/gajo357/dsharplang/issues/227) adds the D#
@@ -792,10 +794,20 @@ NaN remains unequal to itself through supported nullable, generic and nested
 immutable values, even when comparing a value with itself. Map and set keys
 containing `float` are rejected recursively; binary64 values remain supported
 in safe data positions. Float32, decimal and integer types remain distinct; no
-implicit mixed numeric conversions are added. Explicit conversions and general
-floating formatting remain separate work, so #49 stays open. See the
+implicit mixed numeric conversions are added. The partial `Numeric.toFloat` slice
+is described below; other conversions and general floating formatting remain
+separate work, so #49 stays open. See the
 [D# example](../../examples/float_arithmetic.ds) and
 [implementation plan](implementation/issue-227-plan.md).
+
+For #49, an explicit `import Numeric` makes `Numeric.toFloat` (or imported
+`toFloat`) available for `float32` and `float` operands. It returns
+`Result<float, ValueError>`: finite binary32 values widen exactly and finite
+binary64 values retain their value; infinities and NaN retain their classification.
+Generated-code tests cover numeric boundaries, argument evaluation, faults,
+async calls and lookup. Other source types and fractional destinations remain
+unimplemented, and no signed-zero or underflow-to-zero representation guarantee
+is claimed. #49 remains open. See the [plan](implementation/issue-49-plan.md).
 [Issue #20](https://github.com/gajo357/dsharplang/issues/20) adds explicit int
 parameters and positional calls in the same module, resolved regardless of
 declaration order. Parameter names cannot be duplicated, reassigned or redeclared
