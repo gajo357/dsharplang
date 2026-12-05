@@ -51,3 +51,11 @@ The pre-implementation disposable probes used PostgreSQL 17.12 and Npgsql 11.0.0
 - The final local isolated PostgreSQL verifier and pilot were both attempted with the pinned images: each stopped at the SDK image `Forbidden` before any isolated test, the verifier wrote only failure evidence, and the pilot wrote no success summary. The real named-failure/clean pilot and the base-trusted isolation run must pass in hosted CI on the exact draft head; the separate direct local PostgreSQL failure/clean experiment above does not replace them.
 
 For a local direct-server run, set `DSHARP_POSTGRES_TEST_CONNECTION` to a synthetic disposable PostgreSQL connection and run `bash scripts/verify-postgres-business.sh`; the trusted verifier creates its own isolated server and synthetic credentials. The [existing HTTP/SQLite CI preparation boundary](https://github.com/gajo357/dsharplang/blob/3518cf38c77fa03b6965954d217def28a761ef3a/.github/workflows/ci.yml) remains outside this change and needs separate defensive repair; this draft does not change the existing jobs' candidate bootstrap, SDK or package inputs.
+
+## Hosted evidence and status correction
+
+On prior head `881f96bab1d66586a2679bea3060478eb5709f76`, hosted CI run `47481420041` used the exact first-setup base `3518cf38c77fa03b6965954d217def28a761ef3a` and the reviewed PostgreSQL bootstrap. Its isolated PostgreSQL job passed baseline 1/1 and features 2/2, then rejected the named intentional failure and passed the clean rerun; artifact `15916920892` was uploaded. The other exact-head jobs and their trusted pilots also passed. This evidence belongs to that prior head, not an updated commit.
+
+Correct the status document's stale statement that the pinned-SDK pilot had never passed. This documentation-only update changes no implementation, tests, pins, verifier or workflow. Require all hosted checks and real pilots again on the updated exact head before merge.
+
+For this documentation-only correction, bootstrap and documentation validation passed (183 files/430 links); the full checkout verifier passed all 101 automation tests and then the known MCR SDK image pull returned `Forbidden` before isolated compiler execution. Compiler, runtime, provider code, tests and their prior local evidence are unchanged. Fresh exact-head hosted checks remain required.
