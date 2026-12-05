@@ -1947,8 +1947,10 @@ public static class Binder
         var taskSymbol = "$" + (userTypeSymbolCount + 7).ToString(CultureInfo.InvariantCulture);
         var invocationReceiptSymbol = "$" + (userTypeSymbolCount + 8).ToString(CultureInfo.InvariantCulture);
         var publicationReceiptSymbol = "$" + (userTypeSymbolCount + 9).ToString(CultureInfo.InvariantCulture);
+        var valueErrorSymbol = "$" + (userTypeSymbolCount + 10).ToString(CultureInfo.InvariantCulture);
         var resultUsed = false;
         var optionUsed = false;
+        var valueErrorUsed = false;
         var listUsed = false;
         var mapUsed = false;
         var setUsed = false;
@@ -1960,6 +1962,7 @@ public static class Binder
             syntax.Services.Any(item => item.Name.Text == name) || syntax.Actors.Any(item => item.Name.Text == name);
         var userResultType = UserType("Result");
         var userOptionType = UserType("Option");
+        var userValueErrorType = UserType("ValueError");
         var userListType = UserType("List");
         var userMapType = UserType("Map");
         var userSetType = UserType("Set");
@@ -1991,6 +1994,7 @@ public static class Binder
                 if (scope.TryGetValue(name, out var symbol)) name = symbol;
                 else if (name == "Result" && !userResultType) { name = resultSymbol; resultUsed = true; }
                 else if (name == "Option" && !userOptionType) { name = optionSymbol; optionUsed = true; }
+                else if (name == "ValueError" && !userValueErrorType) { name = valueErrorSymbol; valueErrorUsed = true; }
                 else if (name == "List" && !userListType) { name = listSymbol; listUsed = true; }
                 else if (name == "Map" && !userMapType) { name = mapSymbol; mapUsed = true; }
                 else if (name == "Set" && !userSetType) { name = setSymbol; setUsed = true; }
@@ -2107,7 +2111,7 @@ public static class Binder
                 ReturnType = ScopedType(method.ReturnType, noTypeScope)
             }).ToArray()
         }).ToArray();
-        nextTypeSymbol += 10; // Reserve the intrinsic nominal identities after source symbols.
+        nextTypeSymbol += 11; // Reserve the intrinsic nominal identities after source symbols.
         var syntheticSpan = new SourceSpan(0, 0, 1, 1);
         var resultTypeTokens = new[] { new Token("T", syntheticSpan), new Token("E", syntheticSpan) };
         var resultScope = TypeScope(resultTypeTokens);
@@ -2123,7 +2127,13 @@ public static class Binder
             new UnionCaseSyntax(new Token("None", syntheticSpan), Array.Empty<Token>()),
             new UnionCaseSyntax(new Token("Some", syntheticSpan), new[] { ScopedType(optionTypeTokens[0], optionScope) })
         }) { TypeParameters = optionTypeTokens.Select(parameter => ScopedParameter(parameter, optionScope)).ToArray() };
-        scopedUnions = scopedUnions.Append(standardResult).Append(standardOption).ToArray();
+        var standardValueError = new UnionDeclarationSyntax(new Token(valueErrorSymbol, syntheticSpan), new[]
+        {
+            new UnionCaseSyntax(new Token("InvalidFormat", syntheticSpan), Array.Empty<Token>()),
+            new UnionCaseSyntax(new Token("OutOfRange", syntheticSpan), Array.Empty<Token>()),
+            new UnionCaseSyntax(new Token("NonFinite", syntheticSpan), Array.Empty<Token>())
+        });
+        scopedUnions = scopedUnions.Append(standardResult).Append(standardOption).Append(standardValueError).ToArray();
         // This one omitted async result is a compiler-owned, non-spellable
         // receipt. Other omitted async results retain the existing rejection.
         CallSyntax? AwaitedResultCall(FunctionSyntax function)
@@ -2193,7 +2203,7 @@ public static class Binder
             if (!GenericTypes.TryParse(type, out var shape)) return type;
             TypeShape Display(TypeShape value) => value with
             {
-                Name = value.Name == resultSymbol ? "Result" : value.Name == optionSymbol ? "Option" : value.Name == listSymbol ? "List" : value.Name == mapSymbol ? "Map" : value.Name == setSymbol ? "Set" : value.Name == mutableListSymbol ? "MutableList" : value.Name == mutableMapSymbol ? "MutableMap" : value.Name == taskSymbol ? "Task" : value.Name == invocationReceiptSymbol ? "invocation receipt" : value.Name == publicationReceiptSymbol ? "publication receipt" : syntax.TypeDisplayNames.TryGetValue(value.Name, out var displayName) ? displayName : typeSymbolNames.TryGetValue(value.Name, out var name)
+                Name = value.Name == resultSymbol ? "Result" : value.Name == optionSymbol ? "Option" : value.Name == valueErrorSymbol ? "ValueError" : value.Name == listSymbol ? "List" : value.Name == mapSymbol ? "Map" : value.Name == setSymbol ? "Set" : value.Name == mutableListSymbol ? "MutableList" : value.Name == mutableMapSymbol ? "MutableMap" : value.Name == taskSymbol ? "Task" : value.Name == invocationReceiptSymbol ? "invocation receipt" : value.Name == publicationReceiptSymbol ? "publication receipt" : syntax.TypeDisplayNames.TryGetValue(value.Name, out var displayName) ? displayName : typeSymbolNames.TryGetValue(value.Name, out var name)
                     ? name + (labelParameters ? " (type parameter)" : "") : value.Name,
                 Arguments = value.Arguments.Select(Display).ToArray()
             };
@@ -2366,7 +2376,7 @@ public static class Binder
                     if (!SupportedType(type.Text, typeParameters) || !DataType(type.Text)) Fail("DS2017", type, "Unsupported union payload type or function value in data.");
                 // Standard cases are a prelude; current-module declarations
                 // take precedence before those names are considered.
-                if (union.Name.Text == resultSymbol || union.Name.Text == optionSymbol) continue;
+                if (union.Name.Text == resultSymbol || union.Name.Text == optionSymbol || union.Name.Text == valueErrorSymbol) continue;
                 if (!cases.TryGetValue(unionCase.Name.Text, out var candidates))
                     cases.Add(unionCase.Name.Text, candidates = new());
                 candidates.Add((union, unionCase));
@@ -2828,6 +2838,9 @@ public static class Binder
         foreach (var unionCase in standardOption.Cases)
             if (!cases.ContainsKey(unionCase.Name.Text) && !signatures.ContainsKey(unionCase.Name.Text) && !records.ContainsKey(unionCase.Name.Text) && !services.ContainsKey(unionCase.Name.Text))
                 cases.Add(unionCase.Name.Text, new() { (standardOption, unionCase) });
+        foreach (var unionCase in standardValueError.Cases)
+            if (!cases.ContainsKey(unionCase.Name.Text) && !signatures.ContainsKey(unionCase.Name.Text) && !records.ContainsKey(unionCase.Name.Text) && !services.ContainsKey(unionCase.Name.Text))
+                cases.Add(unionCase.Name.Text, new() { (standardValueError, unionCase) });
         // Read the shipped D# source and register its declarations as ordinary
         // prelude functions. Source declarations and locals retain precedence;
         // within this compiler-owned source, Result means the intrinsic union.
@@ -3611,7 +3624,8 @@ public static class Binder
                     case MemberCallSyntax member:
                         var qualifier = member.Receiver as ValueSyntax;
                         var unionName = qualifier?.Value.Text == "Result" && !userResultType ? resultSymbol :
-                            qualifier?.Value.Text == "Option" && !userOptionType ? optionSymbol : qualifier?.Value.Text;
+                            qualifier?.Value.Text == "Option" && !userOptionType ? optionSymbol :
+                            qualifier?.Value.Text == "ValueError" && !userValueErrorType ? valueErrorSymbol : qualifier?.Value.Text;
                         if (qualifier is null || names.Contains(qualifier.Value.Text) || unionName is null || !unions.ContainsKey(unionName))
                         {
                             var provenReceiver = StaticType(member.Receiver, names);
@@ -3724,7 +3738,8 @@ public static class Binder
                         else if (pipeTarget is FieldAccessSyntax { Receiver: ValueSyntax pipeQualifier } &&
                             !names.Contains(pipeQualifier.Value.Text) && unions.ContainsKey(
                                 pipeQualifier.Value.Text == "Result" && !userResultType ? resultSymbol :
-                                pipeQualifier.Value.Text == "Option" && !userOptionType ? optionSymbol : pipeQualifier.Value.Text))
+                                pipeQualifier.Value.Text == "Option" && !userOptionType ? optionSymbol :
+                                pipeQualifier.Value.Text == "ValueError" && !userValueErrorType ? valueErrorSymbol : pipeQualifier.Value.Text))
                         { /* Qualified union case construction is statically known. */ }
                         else if (pipeTarget is CallSyntax partialCall && !names.Contains(partialCall.Name.Text) &&
                             signatures.TryGetValue(DependencyName(partialCall.Name.Text, names), out var partialTarget) && partialCall.Arguments.Count < partialTarget.Parameters.Count)
@@ -3901,7 +3916,8 @@ public static class Binder
                         // actual record fields and qualified union cases.
                         var fieldQualifier = access.Receiver as ValueSyntax;
                         var fieldUnion = fieldQualifier?.Value.Text == "Result" && !userResultType ? resultSymbol :
-                            fieldQualifier?.Value.Text == "Option" && !userOptionType ? optionSymbol : fieldQualifier?.Value.Text;
+                            fieldQualifier?.Value.Text == "Option" && !userOptionType ? optionSymbol :
+                            fieldQualifier?.Value.Text == "ValueError" && !userValueErrorType ? valueErrorSymbol : fieldQualifier?.Value.Text;
                         var qualifiedCase = fieldQualifier is not null && !names.Contains(fieldQualifier.Value.Text) &&
                             fieldUnion is not null && unions.ContainsKey(fieldUnion);
                         if (!qualifiedCase && expectedType is not null && GenericTypes.TryParse(expectedType, out var fieldExpected) &&
@@ -4340,7 +4356,8 @@ public static class Binder
             }
             string Nominal(string type) => GenericTypes.TryParse(type, out var shape) ? shape.Name : type;
             string UnionQualifier(string name) => name == "Result" && (!userResultType || resultHelpers.ContainsKey(function.Name.Text)) ? resultSymbol :
-                name == "Option" && !userOptionType ? optionSymbol : name;
+                name == "Option" && !userOptionType ? optionSymbol :
+                name == "ValueError" && !userValueErrorType ? valueErrorSymbol : name;
             string GenericPattern(string name, IReadOnlyList<Token> parameters) => parameters.Count == 0 ? name :
                 name + "<" + string.Join(",", parameters.Select(parameter => parameter.Text)) + ">";
             string Substitute(string type, IReadOnlyDictionary<string, string> substitutions, Token location)
@@ -4852,6 +4869,7 @@ public static class Binder
             {
                 if (union.Name.Text == resultSymbol) resultUsed = true;
                 if (union.Name.Text == optionSymbol) optionUsed = true;
+                if (union.Name.Text == valueErrorSymbol) valueErrorUsed = true;
                 if (ownedCase && union.Name.Text == resultSymbol && expectedResult is not null && OwnedResult(expectedResult))
                 {
                     if (arguments.Count != 1) Fail("DS2018", name, "An owned Result case requires one payload.");
@@ -4925,7 +4943,7 @@ public static class Binder
                             Fail("DS2006", name.Name, "A pattern binding cannot shadow a visible local or parameter.");
                         if (unions.ContainsKey(Nominal(expected)) && cases.TryGetValue(name.Name.Text, out var patternCases) &&
                             patternCases.Any(candidate => candidate.Union.Name.Text == Nominal(expected) ||
-                                (candidate.Union.Name.Text != resultSymbol && candidate.Union.Name.Text != optionSymbol)))
+                                (candidate.Union.Name.Text != resultSymbol && candidate.Union.Name.Text != optionSymbol && candidate.Union.Name.Text != valueErrorSymbol)))
                         {
                             var selected = BareCase(name.Name);
                             return BindCasePattern(selected.Union, selected.Case, name.Name, Array.Empty<PatternSyntax>(), expected, introduced);
@@ -4965,6 +4983,7 @@ public static class Binder
             {
                 if (union.Name.Text == resultSymbol) resultUsed = true;
                 if (union.Name.Text == optionSymbol) optionUsed = true;
+                if (union.Name.Text == valueErrorSymbol) valueErrorUsed = true;
                 var substitutions = SubstitutionsFor(expected, union.Name.Text, union.TypeParameters);
                 if (substitutions is null)
                 {
@@ -4974,8 +4993,10 @@ public static class Binder
                     {
                         if (union.Name.Text == resultSymbol) unionName = "standard Result";
                         else if (union.Name.Text == optionSymbol) unionName = "standard Option";
+                        else if (union.Name.Text == valueErrorSymbol) unionName = "standard ValueError";
                         else if (Nominal(expected) == resultSymbol) expectedName = "standard Result";
                         else if (Nominal(expected) == optionSymbol) expectedName = "standard Option";
+                        else if (Nominal(expected) == valueErrorSymbol) expectedName = "standard ValueError";
                         else expectedName = DisplayType(expected, true);
                     }
                     Fail("DS2019", name, $"Case belongs to {unionName}, not {expectedName}.");
@@ -5015,7 +5036,7 @@ public static class Binder
                 var savedAwaitedCalls = awaitedOwnedCalls.ToArray();
                 var savedOwnedCases = ownedResultCases.ToArray();
                 var savedOwnedPropagations = ownedPropagations.ToArray();
-                var savedFlags = (resultUsed, optionUsed, listUsed, mapUsed, setUsed, mutableListUsed, mutableMapUsed, taskUsed);
+                var savedFlags = (resultUsed, optionUsed, valueErrorUsed, listUsed, mapUsed, setUsed, mutableListUsed, mutableMapUsed, taskUsed);
                 void Restore<T>(HashSet<T> target, T[] original)
                 {
                     target.Clear();
@@ -5052,7 +5073,7 @@ public static class Binder
                         Restore(awaitedOwnedCalls, savedAwaitedCalls);
                         Restore(ownedResultCases, savedOwnedCases);
                         Restore(ownedPropagations, savedOwnedPropagations);
-                        (resultUsed, optionUsed, listUsed, mapUsed, setUsed, mutableListUsed, mutableMapUsed, taskUsed) = savedFlags;
+                        (resultUsed, optionUsed, valueErrorUsed, listUsed, mapUsed, setUsed, mutableListUsed, mutableMapUsed, taskUsed) = savedFlags;
                     }
                 }
                 resolvingResultOverloads.Add(syntaxNode);
@@ -8511,7 +8532,7 @@ public static class Binder
                 record.Fields.Select(field => new BoundRecordField(field.Name.Text, field.Type.Text)).ToArray())
                 { TypeParameters = record.TypeParameters.Select(parameter => parameter.Text).ToArray() }).ToArray(),
             Unions = syntax.Unions.Where(union => (union.Name.Text != resultSymbol || resultUsed) &&
-                (union.Name.Text != optionSymbol || optionUsed)).Select(union => new BoundUnionDeclaration(union.Name.Text,
+                (union.Name.Text != optionSymbol || optionUsed) && (union.Name.Text != valueErrorSymbol || valueErrorUsed)).Select(union => new BoundUnionDeclaration(union.Name.Text,
                 union.Cases.Select(unionCase => new BoundUnionCase(unionCase.Name.Text,
                     unionCase.PayloadTypes.Select(type => type.Text).ToArray())).ToArray())
                 { TypeParameters = union.TypeParameters.Select(parameter => parameter.Text).ToArray() }).ToArray()
