@@ -209,6 +209,11 @@ an active-command cancellation has terminated and its transaction is rolled
 back. These cases do not establish safety after an unknown commit or broken
 connection, nor implement actor resource binding or quarantine.
 
+A controlled real-driver test also terminates its own database backend before
+any commit, observes the failed borrow and verifies a new usable backend sees no
+uncommitted row. This is a bounded broken-connection observation, not evidence
+for unknown-commit reconciliation, general quarantine or actor resource binding.
+
 The optional #484 PostgreSQL business setup has a separate, locked Npgsql test
 project. Controlled local tests use a disposable PostgreSQL server and an
 unprivileged role to check rollback, commit, pooled reopen, unique-constraint
