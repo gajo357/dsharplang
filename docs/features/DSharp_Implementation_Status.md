@@ -191,6 +191,12 @@ two independently borrowed connections with synchronized transaction state.
 This is driver evidence, not a database adapter, actor integration, host
 binding, cancellation/quarantine guarantee or cross-store durability.
 
+Additional real-driver tests roll back a transaction after a constraint fault
+and cancel a database command after observing its active server wait, await its
+termination, then roll back and query on the same connection. These controlled
+observations do not establish a general cancellation, quarantine or unknown-commit
+contract and do not implement an actor resource.
+
 The optional #484 PostgreSQL business setup has a separate, locked Npgsql test
 project. Controlled local tests use a disposable PostgreSQL server and an
 unprivileged role to check rollback, commit, pooled reopen, unique-constraint
