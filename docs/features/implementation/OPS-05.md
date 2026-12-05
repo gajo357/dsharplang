@@ -6,8 +6,10 @@ using the reviewed shared resource boundaries in [#77](issue-77-decision.md),
 [DEC-04](DEC-04.md), [DEC-06](DEC-06.md), [DEC-07](DEC-07.md) and the
 [actor handoff](../DSharp_Actor_Runtime_Instructions.md). The
 [issue plan](issue-95-plan.md) records the base, prerequisites and checks.
-The concrete database driver, public D# API, relay implementation, encoding and
-retention values are separate decisions. No example below is working D# syntax.
+The first business-database driver was selected separately in the
+[#244 decision](issue-244-provider-decision.md); public D# API, relay
+implementation, encoding and retention values remain separate. No example below
+is working D# syntax.
 
 ## Scoped decision
 
@@ -19,9 +21,9 @@ and reconcile unknown commit or acceptance outcomes. Respect the runtime's
 frozen publication deliveries and its explicitly bounded deduplication guarantee;
 when a safe retry cannot be established, retain the intent for reconciliation.
 These requirements do not assert that the current runtime provides any of those
-operations. Driver selection, concrete schema and relay ownership, public APIs,
-encoding, retention values and production implementation remain separate work.
-#95 stays open until its selected-driver and relay handoff is made.
+operations. The provider implementation, concrete schema, relay implementation,
+public APIs, encoding and retention values remain separate work. #95 stays open
+until this selected-driver and relay handoff is reviewed and merged.
 
 ## Boundary and responsibilities
 
@@ -135,11 +137,15 @@ separate stores through recovery, not a cross-store atomic commit.
 
 ## Evidence and implementation handoff
 
-Before adopting an implementation, select the business database and outbox/relay
-owners in separately scoped issues after this design is adopted. They must supply
-schema migrations, a unique operation/submission identity and conflict checks,
-claim/fencing and restart behavior, safe retention and an operator reconciliation
-path. Do not select a driver or dependency in this design.
+The first selected business provider is PostgreSQL/Npgsql under
+[#244](https://github.com/gajo357/dsharplang/issues/244), with isolated setup
+in [#484](https://github.com/gajo357/dsharplang/issues/484). The independently
+scoped relay handoff is [#494](https://github.com/gajo357/dsharplang/issues/494).
+Both implementations remain open.
+They must supply schema migrations, a unique operation/submission identity and
+conflict checks, claim/fencing and restart behavior, safe retention and an
+operator reconciliation path. Driver and dependency choices belong to their
+separate reviewed decisions, not this design.
 
 Use a real selected business provider and a trusted RuntimeStore test harness with
 controlled barriers and fault injection. Demonstrate: atomic business update plus
