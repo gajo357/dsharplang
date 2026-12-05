@@ -159,6 +159,26 @@ public sealed class NumericToByteTests
     }
 
     [Fact]
+    public async Task UserUnionNamedNumericRemainsAvailableInUnrelatedFiles()
+    {
+        const string user = "module App\ntype Numeric { | Mine(int)\n | Empty }\nfn run(): int { match Numeric.Mine(42) { Numeric.Mine(value) => value\n Numeric.Empty => 0 } }\nfn empty(): bool { Numeric.Empty == Numeric.Empty }";
+        foreach (var other in new[]
+        {
+            "module Other\nfn answer(): int { 1 }",
+            "module Other\nimport Numeric\nfn answer(): Result<byte, ValueError> { Numeric.toByte(1) }"
+        })
+        {
+            var compilation = DSharpCompiler.Compile(new[] { new SourceFile("user.ds", user), new SourceFile("other.ds", other) });
+            Assert.True(compilation.CSharp is not null && compilation.Diagnostics.Count == 0, string.Join("; ", compilation.Diagnostics));
+            await WithGenerated(compilation.CSharp!, type =>
+            {
+                Assert.Equal(42, type.GetMethod("run", BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)!.Invoke(null, null));
+                Assert.Equal(true, type.GetMethod("empty", BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)!.Invoke(null, null));
+            }, "App");
+        }
+    }
+
+    [Fact]
     public void InvalidCallsAndUnimportedNamesAreRejected()
     {
         string[] programs = [
@@ -191,7 +211,18 @@ public sealed class NumericToByteTests
             new SourceFile("app.ds", "module App\nimport Other\nfn run(): Result<byte, ValueError> { Numeric.toByte(1) }")
         });
         Assert.Null(missingImport.CSharp);
-        Assert.Contains(missingImport.Diagnostics, d => d.Code == "DS2032" && d.Path == "app.ds");
+        Assert.Contains(missingImport.Diagnostics, d => d.Code == "DS2007" && d.Path == "app.ds");
+        foreach (var call in new[] { "Numeric.toByte(1)", "toByte(1)" })
+        {
+            var fileScoped = DSharpCompiler.Compile(new[]
+            {
+                new SourceFile("other.ds", "module Other\nimport Numeric\nfn x(): Result<byte, ValueError> { Numeric.toByte(1) }"),
+                new SourceFile("app.ds", "module App\nimport Other\nfn run(): Result<byte, ValueError> { " + call + " }")
+            });
+            Assert.Null(fileScoped.CSharp);
+            Assert.Contains(fileScoped.Diagnostics, d => d.Path == "app.ds" &&
+                d.Code == (call.StartsWith("Numeric.", StringComparison.Ordinal) ? "DS2032" : "DS2009"));
+        }
         foreach (var body in new[]
         {
             "fn run(): int { let Numeric = 1\n Numeric.toByte(1) }",
