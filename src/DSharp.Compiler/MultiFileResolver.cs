@@ -88,6 +88,19 @@ internal static class MultiFileResolver
                 var declared = symbols.Single(s => s.Module == file.Name.Text && s.Kind == "union" && s.Name == union.Name.Text);
                 foreach (var item in union.Cases) Add(file.Name.Text, item.Name.Text, "case", item.Name, declared.Internal);
             }
+        // Standard Numeric is a real explicit import, not a global implicit
+        // qualifier. A source module of that name keeps ordinary precedence.
+        string? numericByteSymbol = null;
+        if (!modules.Contains("Numeric"))
+        {
+            modules.Add("Numeric");
+            if (files.Any(file => file.Imports.Any(import => import.Text == "Numeric")))
+            {
+                var numericLocation = new Token("toByte", new SourceSpan(0, 0, 1, 1)) { OriginPath = "<standard:Numeric>" };
+                Add("Numeric", "toByte", "function", numericLocation);
+                numericByteSymbol = symbols.Single(symbol => symbol.Module == "Numeric" && symbol.Name == "toByte").Internal;
+            }
+        }
         // Extension methods are not ordinary module symbols and do not
         // participate in unqualified function lookup. Give each declaration a
         // stable private identity so same-name extensions can coexist and be
@@ -97,7 +110,7 @@ internal static class MultiFileResolver
             foreach (var extension in file.Extensions)
                 foreach (var method in extension.Methods)
                     extensionSymbols.Add((file.Name.Text, method, Fresh()));
-        var exports = symbols.Where(s => s.Kind == "function").Select(s => new ModuleExport(s.Module, s.Name, s.Internal)).ToArray();
+        var exports = symbols.Where(s => s.Kind == "function" && s.Internal != numericByteSymbol).Select(s => new ModuleExport(s.Module, s.Name, s.Internal)).ToArray();
         var functions = new List<FunctionSyntax>();
         var records = new List<RecordDeclarationSyntax>();
         var unions = new List<UnionDeclarationSyntax>();
@@ -301,7 +314,13 @@ internal static class MultiFileResolver
                             // Module qualification selects a module function or
                             // service constructor. A case uses its declaring
                             // union as an additional qualifier.
-                            var qualified = ResolvePath(path, scope, s => s.Kind is "function" or "service" or "resource");
+                            if (numericByteSymbol is not null && prefix.Count == 1 && prefix[0].Text == "Numeric" &&
+                                !scope.Contains("Numeric") && typeParameters.Contains("Numeric"))
+                                return member with { Arguments = memberArgs, TypeArguments = memberTypes };
+                            var numericShadow = numericByteSymbol is not null && prefix.Count == 1 && prefix[0].Text == "Numeric" &&
+                                !scope.Contains("Numeric") && (ValueName(prefix[0]) is not null ||
+                                 Lookup(prefix[0], "Numeric", s => s.Kind is "union" or "interface" or "actor") is not null);
+                            var qualified = numericShadow ? null : ResolvePath(path, scope, s => s.Kind is "function" or "service" or "resource");
                             if (qualified?.Kind is "function" or "service" or "resource") return new CallSyntax(Rename(member.Member, qualified.Internal), member.OpenParen, memberArgs) { TypeArguments = memberTypes };
                             if (prefix.Count >= 2 && !scope.Contains(prefix[0].Text))
                             {
@@ -617,6 +636,6 @@ internal static class MultiFileResolver
         var actorTypeDisplayNames = symbols.Where(symbol => symbol.Kind is "record" or "union" or "interface" or "service" or "resource" or "actor")
             .ToDictionary(symbol => symbol.Internal, symbol => symbol.Module + "." + symbol.Name, StringComparer.Ordinal);
         return new ModuleResolution(new ModuleSyntax(files[0].Name, functions)
-            { Records = records, Unions = unions, Interfaces = interfaces, Services = services, Resources = resources, Actors = actors, Extensions = extensions, TypeDisplayNames = typeDisplayNames, ActorTypeDisplayNames = actorTypeDisplayNames }, exports);
+            { Records = records, Unions = unions, Interfaces = interfaces, Services = services, Resources = resources, Actors = actors, Extensions = extensions, TypeDisplayNames = typeDisplayNames, ActorTypeDisplayNames = actorTypeDisplayNames, NumericByteSymbol = numericByteSymbol }, exports);
     }
 }

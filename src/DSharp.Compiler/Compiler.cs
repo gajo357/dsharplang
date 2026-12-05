@@ -203,6 +203,7 @@ public sealed record BoundCollectionMethodPartial(BoundExpression Receiver, stri
     public IReadOnlyList<string> TypeArguments { get; init; } = Array.Empty<string>();
 }
 public sealed record BoundListFoldPartial(BoundExpression Receiver, string ReceiverType, BoundExpression Initial, string AccumulatorType, string ElementType, string Type) : BoundExpression;
+public sealed record BoundNumericToByte(BoundExpression Argument, string SourceType, string ErrorType, string Type) : BoundExpression;
 public sealed record BoundMapSetFactory(string Type, string Operation, IReadOnlyList<BoundExpression> Arguments) : BoundExpression;
 public sealed record BoundMapSetOperation(BoundExpression Receiver, string ReceiverType, string Operation, IReadOnlyList<BoundExpression> Arguments, string Type) : BoundExpression;
 public sealed record BoundMapSetPartial(BoundExpression Receiver, string ReceiverType, BoundExpression Key, string KeyType, string ValueType, string Type) : BoundExpression;
@@ -342,6 +343,7 @@ public sealed record ModuleSyntax(Token Name, IReadOnlyList<FunctionSyntax> Func
     private static readonly IReadOnlyDictionary<string, string> EmptyTypeDisplayNames = new Dictionary<string, string>(StringComparer.Ordinal);
     internal IReadOnlyDictionary<string, string> TypeDisplayNames { get; init; } = EmptyTypeDisplayNames;
     internal IReadOnlyDictionary<string, string> ActorTypeDisplayNames { get; init; } = EmptyTypeDisplayNames;
+    internal string? NumericByteSymbol { get; init; }
 }
 public sealed record BoundLocal(string Name, int Value, string? InitializerLocal)
 {
@@ -3136,6 +3138,9 @@ public static class Binder
             string? StaticType(ExpressionSyntax expression, HashSet<string> names)
             {
                 while (expression is GroupSyntax group) expression = group.Inner;
+                if (expression is CallSyntax numericCall && numericCall.Name.Text == syntax.NumericByteSymbol &&
+                    !names.Contains(numericCall.Name.Text) && numericCall.TypeArguments.Count == 0 && numericCall.Arguments.Count == 1)
+                    return resultSymbol + "<byte," + valueErrorSymbol + ">";
                 if (expression is ConditionalMemberCallSyntax conditional &&
                     StaticConditionalCall(conditional, names) is { } conditionalCall && conditionalCall.Result is { } callResult &&
                     SupportedType(callResult, Parameters(source.TypeParameters)))
@@ -3585,6 +3590,7 @@ public static class Binder
                         }
                         if (!callCompletesArguments) break;
                         if (names.Contains(call.Name.Text)) indirect = true;
+                        else if (call.Name.Text == syntax.NumericByteSymbol) { /* Checked standard conversion has no user body dependency. */ }
                         else if (cases.ContainsKey(DependencyName(call.Name.Text, names))) { /* A union case is not a function dependency. */ }
                         else if (signatures.ContainsKey(DependencyName(call.Name.Text, names))) AddCall(DependencyName(call.Name.Text, names));
                         else if (services.ContainsKey(call.Name.Text) && !functionTypeScopes[source.Name.Text].ContainsKey(call.Name.Text))
@@ -4794,6 +4800,7 @@ public static class Binder
                 BoundUsing owned => owned.Type,
                 BoundListOperation list => list.Type,
                 BoundCollectionMethodPartial collection => collection.Type,
+                BoundNumericToByte conversion => conversion.Type,
                 BoundMapSetFactory collection => collection.Type,
                 BoundMapSetOperation collection => collection.Type,
                 BoundMapSetPartial collection => collection.Type,
@@ -6277,6 +6284,20 @@ public static class Binder
                             Fail("DS2026", token, "A mutable builder can only be used as a local alias or as the receiver of a builder operation.");
                         return (new BoundReference(token.Text), local.Type);
                     case CallSyntax call:
+                        if (call.Name.Text == syntax.NumericByteSymbol && !locals.ContainsKey(call.Name.Text))
+                        {
+                            if (call.TypeArguments.Count != 0 || call.Arguments.Count != 1)
+                                Fail("DS2012", call.Name, "Numeric.toByte requires exactly one numeric argument and no type arguments.");
+                            var numericArgument = BindExpression(call.Arguments[0]);
+                            var numericType = numericArgument.Type == "<never>" ? KnownType(numericArgument.Expression) : numericArgument.Type;
+                            if (numericType is null || !(IntegerType(numericType) || numericType is "decimal" or "float32" or "float"))
+                                Fail("DS2026", call.Arguments[0].Token, "Numeric.toByte requires a non-nullable numeric value.");
+                            resultUsed = true;
+                            valueErrorUsed = true;
+                            var numericResult = resultSymbol + "<byte," + valueErrorSymbol + ">";
+                            return (new BoundNumericToByte(numericArgument.Expression, numericType!, valueErrorSymbol, numericResult),
+                                numericArgument.Type == "<never>" ? "<never>" : numericResult);
+                        }
                         if (!locals.ContainsKey(call.Name.Text) && actorMethodsByBody.TryGetValue(function.Name.Text, out var actorCallContext) &&
                             actorCallContext.Methods.TryGetValue(call.Name.Text, out var actorMethod))
                         {
@@ -9604,6 +9625,38 @@ public static class CSharpEmitter
                         output.Append("            return ").Append(operationReceiver).Append(".__dsharp_").Append(listOperation.Operation)
                             .Append(operationTypeArguments).Append("(").Append(string.Join(", ", operationArgumentNames)).Append(");\n            }\n");
                         return HelperCall(operationHelper, listOperation);
+                    case BoundNumericToByte conversion:
+                    {
+                        var conversionId = (listCount++).ToString(CultureInfo.InvariantCulture);
+                        var numericHelper = "__dsharp_numeric_byte_" + conversionId;
+                        var input = "__dsharp_numeric_input_" + conversionId;
+                        var truncated = "__dsharp_numeric_truncated_" + conversionId;
+                        var resultType = CType(conversion.Type);
+                        var errorType = CType(conversion.ErrorType);
+                        var resultShape = GenericTypes.TryParse(conversion.Type, out var numericResultShape) ? numericResultShape : throw new InvalidOperationException("Invalid numeric result type.");
+                        var resultCases = module.Unions.Single(union => union.Name == resultShape.Name).Cases;
+                        var errorCases = module.Unions.Single(union => union.Name == conversion.ErrorType).Cases;
+                        var successCase = resultCases.ToList().FindIndex(item => item.Name == "Success");
+                        var failureCase = resultCases.ToList().FindIndex(item => item.Name == "Error");
+                        var rangeCase = errorCases.ToList().FindIndex(item => item.Name == "OutOfRange");
+                        var finiteCase = errorCases.ToList().FindIndex(item => item.Name == "NonFinite");
+                        if (successCase < 0 || failureCase < 0 || rangeCase < 0 || finiteCase < 0) throw new InvalidOperationException("Missing numeric result cases.");
+                        string Failure(int index) => resultType + ".__dsharp_case_" + failureCase.ToString(CultureInfo.InvariantCulture) + "(" + errorType + ".__dsharp_case_" + index.ToString(CultureInfo.InvariantCulture) + "())";
+                        output.Append("            ").Append(HelperResult(conversion.Type, conversion)).Append(" ").Append(numericHelper).Append(HelperBody(conversion));
+                        var argument = EmitExpression(conversion.Argument);
+                        output.Append("            ").Append(CType(conversion.SourceType)).Append(" ").Append(input).Append(" = ").Append(argument).Append(";\n");
+                        if (conversion.SourceType is "float32" or "float")
+                        {
+                            var numeric = conversion.SourceType == "float32" ? "Single" : "Double";
+                            var math = conversion.SourceType == "float32" ? "MathF" : "Math";
+                            output.Append("            if (!global::System.").Append(numeric).Append(".IsFinite(").Append(input).Append(")) return ").Append(Failure(finiteCase)).Append(";\n")
+                                .Append("            var ").Append(truncated).Append(" = global::System.").Append(math).Append(".Truncate(").Append(input).Append(");\n");
+                        }
+                        else output.Append("            var ").Append(truncated).Append(" = global::System.Decimal.Truncate((decimal)").Append(input).Append(");\n");
+                        output.Append("            if (").Append(truncated).Append(" < 0 || ").Append(truncated).Append(" > 255) return ").Append(Failure(rangeCase)).Append(";\n")
+                            .Append("            return ").Append(resultType).Append(".__dsharp_case_").Append(successCase.ToString(CultureInfo.InvariantCulture)).Append("((byte)").Append(truncated).Append(");\n            }\n");
+                        return HelperCall(numericHelper, conversion);
+                    }
                     case BoundMapSetFactory factory:
                         if (factory.Operation is "map.empty" or "set.empty")
                         {

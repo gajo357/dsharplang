@@ -740,8 +740,13 @@ compares addition, subtraction and multiplication across all eight widths with
 BigInteger, checking in-range results and overflow in both directions where
 representable. Numeric values work in
 the tested nullable, generic, collection, match and multi-file contexts. Explicit
-integer-destination conversion names are recorded in the reviewed #48 decision,
-but the conversion operations are not implemented. The standard immutable
+integer-destination conversion names are recorded in the reviewed #48 decision.
+With an explicit `import Numeric`, direct `Numeric.toByte` and imported `toByte`
+accept the eleven specified numeric source types and return `Result<byte, ValueError>`;
+finite fractional inputs truncate before range checks, and nonfinite inputs return
+`NonFinite`. The tested operation evaluates its argument once and retains ordinary
+lookup, shadowing and diagnostic rules. Other conversion operations remain open.
+The standard immutable
 `ValueError` cases `InvalidFormat`, `OutOfRange` and `NonFinite` can be constructed,
 matched and propagated through `Result`; user declarations retain their tested
 lookup precedence. Existing value identifiers such as `short` remain accepted for compatibility, despite DEC-02
