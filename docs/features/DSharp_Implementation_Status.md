@@ -536,7 +536,7 @@ immutable Map/Set empty factories and Set.from with a pure input list,
 scalar interpolation with recursively pure holes,
 pattern matches with data bindings and recursively pure guards and arms,
 primitive literals and pure boolean `!`,
-`&&` and `||` expressions, immutable-data equality, nullable-record fallback, built-in `int` ordered comparisons and nonnullable
+`&&` and `||` expressions, immutable-data equality, nullable-record and nullable-union fallback with recursively pure operands, built-in `int` ordered comparisons and nonnullable
 fallbacks from `int?`, `bool?` or `string?` whose operands are proven pure,
 explicit typed nulls and pure non-null lifts for those nullable types, plus
 conditionals with pure conditions and

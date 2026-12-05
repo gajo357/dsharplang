@@ -827,3 +827,17 @@ Actual verification:
 - `bash .github/ai/bootstrap.sh` passed. Full checkout `bash .github/ai/verify.sh` passed documentation (172 files / 404 links) and automation (77 tests), then stopped before isolated execution because the pinned MCR image pull returned `Forbidden`.
 - A fresh short snapshot matching the new test bytes passed `scripts/verify-compiler.sh` with exit 0: 18 baseline and 454 feature tests (267/187 identity-checked partitions; 340252/231562-byte reports). Comparing test IDs with the prior 453-test snapshot found zero missing and one added.
 - The same snapshot passed `scripts/verify-runtime.sh` (2 baseline / 393 features; 508866-byte feature report) and `scripts/verify-sqlite.sh` (1 baseline / 56 features). Compiler behavior, existing tests and guards remain unchanged.
+
+## Nullable union fallback slice
+
+Base `ad94f542d5f2eaa4d229134d54d68431857c2475`. Extend the existing pure actor-message fallback seam to the already-supported nullable declared immutable union values; do not expand effects, capability capture, syntax, dispatch contracts or runtime behavior. The reviewed #9/#13/#14/#26/#29/#51 prerequisites remain merged. Keep #241 open and all existing tests and trusted verification unchanged.
+
+Change `src/DSharp.Compiler/Compiler.cs` to recognize a nullable union coalesce only when its contained union is immutable data and both recursively checked operands are pure. Add `tests/features/ActorPureUnionFallbackTests.cs` with actual generated-host present/null/nested cases across independent dispatcher hosts, preserving the selected union and original nullable value. Reject effectful receiver, effectful fallback, nested effect, and arithmetic inside a union case. Update `docs/features/DSharp_Implementation_Status.md` only with the precisely tested seam.
+
+Run the focused generated-host test, bootstrap, full checkout verifier, and guarded compiler check on a fresh short candidate snapshot; record results, test identities and any isolated image limitation. Hosted exact-head required checks and real failure/clean proofs remain required before merge. No public contracts, dependencies, verifier, existing test or durability claims change.
+
+### Nullable union fallback evidence
+
+- The focused `ActorPureUnionFallbackTests` generated and executed two independent dispatcher hosts with present, null and nested fallbacks; it preserved the original nullable union and rejected effectful receivers, fallback calls, nested effects and arithmetic payloads. The managed-network retry was needed because the test runner's local listener was denied in the default sandbox.
+- Bootstrap passed. Full checkout verification passed documentation 184/431 and automation 121/121 before the previously known pinned MCR image pull returned `Forbidden`, preventing local isolated compiler execution. Exact-head hosted checks and trusted failure/clean pilots remain required.
+- `bash scripts/verify-compiler.sh` exited 0 in fresh short candidate snapshot `/tmp/u241.cXV`: baseline 18/18 and 455/455 features in guarded 268/187 partitions, no skips. All 454 prior feature result identities were preserved and one new result was added; the feature reports measured 342017 and 231936 bytes. No existing test, dependency, trusted verifier or runtime protocol changed.
