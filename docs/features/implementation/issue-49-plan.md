@@ -190,3 +190,46 @@ failure/clean pilots remain required.
   all other existing assertions, dependencies, report guards and trusted
   verifiers are unchanged. Exact-head hosted checks and trusted failure/clean
   pilots remain required.
+
+## Scoped slice: binary64 narrowing and binary32 identity
+
+Base `ad72a4468c58a098d8b5d642bb66275bf24b6679` contains the reviewed
+fractional-conversion decision and the preceding `Numeric.toFloat` slices.
+Implement `Numeric.toFloat32` for `float` and `float32` source values only.
+DEC-01 requires finite binary64 input to be checked against exact binary32
+finite range before rounding; in-range values round to nearest binary32, ties
+to even. Binary nonfinite values remain nonfinite and finite identity retains
+its numeric value. Explicit import, checked source selection, once-only argument
+evaluation, faults and ordinary name precedence follow the reviewed decision.
+Integer and decimal sources for this destination, `toDecimal`, signed-zero and
+underflow-to-zero representation guarantees, and #49 completion remain open.
+
+Add the narrowly scoped Numeric resolver, binder and generated helper, retaining
+existing tests and verifier safeguards. Generated-code tests use an independent
+BigInteger rational/bit oracle for binary64 narrowing (normal/subnormal ties,
+zero, in-range values adjacent to maximum, both out-of-range signs, infinities
+and NaN), plus binary32 identity, once-only/await/faults and invalid input and
+lookup coverage. Update implementation status only for tested behavior. Run
+focused tests, bootstrap, full checkout verifier and guarded compiler verifier
+in a fresh short snapshot; record actual results, prior test identities and the
+local isolation limit. Hosted exact-head checks and trusted pilots remain
+required.
+
+### Verification
+
+- Three focused tests passed, including generated-code checks against an
+  independent exact BigInteger binary-rational rounding oracle for 21 boundary
+  and special binary64 values plus 2,048 deterministic bit-pattern samples.
+  The tests cover exact maximum and adjacent out-of-range inputs on both signs,
+  normal and subnormal ties, nonfinite classification and binary32 identity,
+  plus once-only evaluation, early return, await, faults, invalid calls and
+  user-name precedence. All 11 existing Numeric feature tests passed unchanged.
+- Bootstrap passed. The full checkout verifier passed documentation (186 files,
+  441 local links) and all 121 automation tests. The pinned MCR image pull
+  returned `Forbidden` before its isolated compiler stage could start.
+- The guarded compiler verifier exited 0 in a fresh short snapshot: 18 baseline
+  and 475 feature tests passed in 268/207 partitions (341,481/255,674-byte
+  reports). All 472 prior feature test identities were retained, with three
+  added. Existing tests, dependencies, report guards and trusted verifiers are
+  unchanged. Exact-head hosted checks and trusted failure/clean pilots remain
+  required.
