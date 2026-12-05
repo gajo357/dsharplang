@@ -1,6 +1,6 @@
 # Proposed PostgreSQL business-resource setup boundary for #484
 
-**Status: planning proposal for review; no subsystem enabled.** [#10](https://github.com/gajo357/dsharplang/issues/10) requires exact paths, pins and trusted verification before an optional subsystem is dispatched. [#484](https://github.com/gajo357/dsharplang/issues/484) is its PostgreSQL business-resource setup child. The [#244 decision](issue-244-provider-decision.md) selects PostgreSQL/Npgsql; #244 retains actual actor-resource integration. The [plan](issue-484-plan.md) records evidence and limits. This proposal does not change a package, test, workflow or trusted harness.
+**Status: planning proposal for review; no subsystem enabled.** [#10](https://github.com/gajo357/dsharplang/issues/10) requires exact paths, pins and trusted verification before an optional subsystem is dispatched. [#484](https://github.com/gajo357/dsharplang/issues/484) is its PostgreSQL business-resource setup child. The [#244 decision](issue-244-provider-decision.md) selects PostgreSQL/Npgsql; #244 retains actual actor-resource integration. The [plan](issue-484-plan.md) records evidence and limits. The PostgreSQL proposal itself does not change a package, test, workflow or trusted harness; the plan records the separately necessary same-PR CI timeout repair.
 
 ## Proposed exact setup surface
 
