@@ -179,6 +179,15 @@ client-internal cancellation followed by owner cancellation before classificatio
 the private-token cancellation remains an unclassified fault. This does not
 establish provenance for private handler tokens or production host binding.
 
+The optional #484 PostgreSQL business setup has a separate, locked Npgsql test
+project. Controlled local tests use a disposable PostgreSQL server and an
+unprivileged role to check rollback, commit, pooled reopen, unique-constraint
+failure and invalid-password rejection. This is setup evidence; it does not
+implement actor resource binding, a business outbox, a PostgreSQL RuntimeStore,
+crash durability or a production database configuration. The network-disabled
+verifier and real failure/clean pilot require exact-head hosted verification
+with the pinned SDK image; local image-pull limitations are recorded in the plan.
+
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That
 coordinator alone does not establish physical rollback, persistence or restart.

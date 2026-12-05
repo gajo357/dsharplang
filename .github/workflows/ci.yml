@@ -300,3 +300,109 @@ jobs:
             ${{ runner.temp }}/http-pilot-reports/
           if-no-files-found: error
           retention-days: 14
+
+  postgres-business-verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          path: trusted
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: trusted/global.json
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Prepare PostgreSQL business verifier dependencies
+        run: |
+          set -euo pipefail
+          for parent in trusted trusted/.github trusted/.github/ai candidate candidate/.github candidate/.github/ai; do
+            if [[ ! -d "$parent" || -L "$parent" ]]; then
+              echo '::error::Unsafe PostgreSQL preparation ancestor.'
+              exit 1
+            fi
+          done
+          if [[ ! -f trusted/.github/ai/bootstrap.sh || -L trusted/.github/ai/bootstrap.sh ]]; then
+            echo '::error::Trusted bootstrap is missing or unsafe.'
+            exit 1
+          fi
+          for path in global.json package.json package-lock.json; do
+            if [[ ! -f "trusted/$path" || -L "trusted/$path" || ! -f "candidate/$path" || -L "candidate/$path" ]] || ! cmp -s "trusted/$path" "candidate/$path"; then
+              echo '::error::Candidate package or SDK input differs from trusted base.'
+              exit 1
+            fi
+          done
+          if [[ -e candidate/.npmrc || -L candidate/.npmrc || -e candidate/npm-shrinkwrap.json || -L candidate/npm-shrinkwrap.json || -e candidate/node_modules || -L candidate/node_modules ]]; then
+            echo '::error::Candidate npm configuration, shrinkwrap or preexisting modules are forbidden.'
+            exit 1
+          fi
+          bash trusted/.github/ai/bootstrap.sh
+          npm ci --prefix candidate --ignore-scripts --no-audit --no-fund
+      - name: Verify PostgreSQL business candidate with the base harness
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          for parent in trusted trusted/src trusted/tests trusted/scripts trusted/.github trusted/.github/ai trusted/.github/ai/tests candidate candidate/scripts candidate/.github candidate/.github/ai; do
+            if [[ ! -d "$parent" || -L "$parent" ]]; then
+              echo '::error::Unsafe PostgreSQL setup ancestor.'
+              exit 1
+            fi
+          done
+          if [[ -f trusted/.github/ai/verify-postgres-business.mjs && ! -L trusted/.github/ai/verify-postgres-business.mjs ]]; then
+            for path in scripts/validation.mjs .github/ai/compiler-image.txt .github/ai/postgres-business-image.txt; do
+              if [[ ! -f "trusted/$path" || -L "trusted/$path" ]]; then
+                echo '::error::Trusted PostgreSQL verification input is missing or unsafe.'
+                exit 1
+              fi
+            done
+            node trusted/.github/ai/verify-postgres-business.mjs "$GITHUB_WORKSPACE/candidate" "$RUNNER_TEMP/postgres-business-base-reports"
+          elif [[ "$BASE_SHA" == "3518cf38c77fa03b6965954d217def28a761ef3a" ]]; then
+            test "$(git -C trusted rev-parse HEAD)" = "$BASE_SHA"
+            for path in global.json Directory.Build.props NuGet.Config package.json package-lock.json scripts/validation.mjs .github/ai/compiler-image.txt; do
+              if [[ ! -f "trusted/$path" || -L "trusted/$path" || ! -f "candidate/$path" || -L "candidate/$path" ]] || ! cmp -s "trusted/$path" "candidate/$path"; then
+                echo '::error::Shared trusted PostgreSQL verification input differs or is unsafe.'
+                exit 1
+              fi
+            done
+            for path in src/DSharp.Business.Postgres tests/DSharp.Business.Postgres.Tests tests/postgres-business-features scripts/verify-postgres-business.sh .github/ai/postgres-business-image.txt .github/ai/verify-postgres-business.mjs .github/ai/postgres-business-pilot.mjs .github/ai/tests/postgres-business-staging.test.mjs .github/ai/tests/postgres-business-pilot.test.mjs; do
+              if [[ -e "trusted/$path" || -L "trusted/$path" ]]; then
+                echo '::error::PostgreSQL setup path is not absent on the exact bootstrap base.'
+                exit 1
+              fi
+            done
+            echo '::notice::Exact base predates PostgreSQL business setup; proposed verifier and pilot are required below.'
+          else
+            echo '::error::Base PostgreSQL business verification setup is incomplete or unsafe.'
+            exit 1
+          fi
+      - name: Verify PostgreSQL business with the proposed harness
+        run: |
+          set -euo pipefail
+          test -f candidate/.github/ai/verify-postgres-business.mjs && test ! -L candidate/.github/ai/verify-postgres-business.mjs
+          node candidate/.github/ai/verify-postgres-business.mjs "$GITHUB_WORKSPACE/candidate" "$RUNNER_TEMP/postgres-business-candidate-reports"
+      - name: Prove PostgreSQL business verifier rejects a failing feature
+        run: |
+          set -euo pipefail
+          test -f candidate/.github/ai/postgres-business-pilot.mjs && test ! -L candidate/.github/ai/postgres-business-pilot.mjs
+          node candidate/.github/ai/postgres-business-pilot.mjs "$RUNNER_TEMP/postgres-business-pilot-reports"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: postgres-business-verification
+          path: |
+            ${{ runner.temp }}/postgres-business-base-reports/
+            ${{ runner.temp }}/postgres-business-candidate-reports/
+            ${{ runner.temp }}/postgres-business-pilot-reports/
+          if-no-files-found: error
+          retention-days: 14
