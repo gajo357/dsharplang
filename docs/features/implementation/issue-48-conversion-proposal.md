@@ -1,6 +1,6 @@
 # Proposed explicit numeric conversion surface for #48
 
-**Status: proposal for review, not adopted or implemented.** [#48](https://github.com/gajo357/dsharplang/issues/48) requires approved explicit numeric conversions; [DEC-01](DEC-01.md#floating-point-decimal-and-numeric-conversion) adopts their value/error semantics but leaves entry-point names beyond its examples to a later library API slice. This document proposes a reviewable surface, not D# syntax or evidence of executable conversions. The [plan](issue-48-plan.md) records the slice. #48 and [#49](https://github.com/gajo357/dsharplang/issues/49) remain open.
+**Status: proposal; see the [scoped decision](issue-48-conversion-decision.md) for the review and adoption boundary. No implementation is claimed.** [#48](https://github.com/gajo357/dsharplang/issues/48) requires approved explicit numeric conversions; [DEC-01](DEC-01.md#floating-point-decimal-and-numeric-conversion) adopts their value/error semantics but leaves entry-point names beyond its examples to a later library API slice. This document proposes a reviewable surface, not D# syntax or evidence of executable conversions. The [plan](issue-48-plan.md) records the slice. #48 and [#49](https://github.com/gajo357/dsharplang/issues/49) remain open.
 
 ## Boundaries already specified
 
