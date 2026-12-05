@@ -98,3 +98,45 @@ Run bootstrap, full checkout verifier and guarded compiler check from a fresh sh
   examples and the exact pre-round binary32 and decimal boundary examples.
   Existing source, tests, dependencies, trusted verifiers and guards are
   unchanged. Hosted exact-head checks and trusted pilots remain required.
+
+## Scoped slice: binary32 widening and binary64 identity
+
+Base `4ee2a5e0ff39df08cca942bd9e819ae06c5867ee` includes the reviewed
+fractional-destination entry-point decision. Implement a first bounded
+`Numeric.toFloat` slice for checked `float32` and `float` operands only:
+finite binary32 widens exactly, finite binary64 retains its value, and both
+binary source types preserve infinity and NaN classification. Explicit import,
+source-typed selection, once-only argument evaluation, fault propagation and
+ordinary user-name precedence follow the adopted decision. Preserve all prior
+tests and compilation behavior. Other nine numeric sources, the other two
+fractional destinations, signed-zero/underflow representation guarantees and
+#49 completion remain outside this slice and are not claimed as implemented.
+
+Add a dedicated feature test executing generated code on zeros, normal and
+subnormal finite boundaries, extrema, infinities and NaNs; check typing,
+import/lookup and rejection of unsupported inputs and call shapes. Exercise
+once-only evaluation, propagation and ordinary user-module precedence. Update
+implementation status only for the tested slice. Modify the compiler's Numeric
+resolution/binding and C# generation narrowly; preserve SDK, dependencies,
+trusted verifiers, tests and guards. Run the focused tests, bootstrap, full
+checkout verifier, and guarded compiler verifier in a fresh short snapshot. Record
+actual results, exact prior test identities and any local isolation limit; hosted
+exact-head checks and trusted failure/clean pilots remain required.
+
+### Verification
+
+- The three focused feature tests passed with an independent IEEE-field oracle
+  for binary32 widening and exact edge cases for binary64 identity; they cover
+  nonfinite values, once-only evaluation, early return, awaited arguments, fault
+  propagation, explicit import, invalid calls and user-name precedence. All six
+  pre-existing `Numeric.toByte` feature tests also passed unchanged.
+- Bootstrap passed. The full checkout verifier passed documentation (186 files,
+  441 local links) and all 121 automation tests. Its isolated compiler stage
+  could not start because the pinned MCR image pull returned `Forbidden`.
+- The guarded compiler verifier exited 0 in a fresh short snapshot with the
+  strengthened test: 18 baseline and 470 feature tests passed in 268/202
+  partitions, with 341,481/249,532-byte reports. All 467 prior feature test
+  identities were preserved and exactly three were added. An earlier local
+  snapshot run was interrupted before completion and is not counted as a pass.
+  Existing tests, dependencies, report guards and trusted verifiers are unchanged;
+  exact-head hosted verification and trusted failure/clean pilots remain required.

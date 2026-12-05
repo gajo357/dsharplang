@@ -91,12 +91,15 @@ internal static class MultiFileResolver
         // Standard Numeric is a real explicit import, not a global implicit
         // qualifier. A source module of that name keeps ordinary precedence.
         string? numericByteSymbol = null;
+        string? numericFloatSymbol = null;
         if (!modules.Contains("Numeric") && files.Any(file => file.Imports.Any(import => import.Text == "Numeric")))
         {
             modules.Add("Numeric");
             var numericLocation = new Token("toByte", new SourceSpan(0, 0, 1, 1)) { OriginPath = "<standard:Numeric>" };
             Add("Numeric", "toByte", "function", numericLocation);
             numericByteSymbol = symbols.Single(symbol => symbol.Module == "Numeric" && symbol.Name == "toByte").Internal;
+            Add("Numeric", "toFloat", "function", numericLocation with { Text = "toFloat" });
+            numericFloatSymbol = symbols.Single(symbol => symbol.Module == "Numeric" && symbol.Name == "toFloat").Internal;
         }
         // Extension methods are not ordinary module symbols and do not
         // participate in unqualified function lookup. Give each declaration a
@@ -107,7 +110,7 @@ internal static class MultiFileResolver
             foreach (var extension in file.Extensions)
                 foreach (var method in extension.Methods)
                     extensionSymbols.Add((file.Name.Text, method, Fresh()));
-        var exports = symbols.Where(s => s.Kind == "function" && s.Internal != numericByteSymbol).Select(s => new ModuleExport(s.Module, s.Name, s.Internal)).ToArray();
+        var exports = symbols.Where(s => s.Kind == "function" && s.Internal != numericByteSymbol && s.Internal != numericFloatSymbol).Select(s => new ModuleExport(s.Module, s.Name, s.Internal)).ToArray();
         var functions = new List<FunctionSyntax>();
         var records = new List<RecordDeclarationSyntax>();
         var unions = new List<UnionDeclarationSyntax>();
@@ -639,6 +642,6 @@ internal static class MultiFileResolver
         var actorTypeDisplayNames = symbols.Where(symbol => symbol.Kind is "record" or "union" or "interface" or "service" or "resource" or "actor")
             .ToDictionary(symbol => symbol.Internal, symbol => symbol.Module + "." + symbol.Name, StringComparer.Ordinal);
         return new ModuleResolution(new ModuleSyntax(files[0].Name, functions)
-            { Records = records, Unions = unions, Interfaces = interfaces, Services = services, Resources = resources, Actors = actors, Extensions = extensions, TypeDisplayNames = typeDisplayNames, ActorTypeDisplayNames = actorTypeDisplayNames, NumericByteSymbol = numericByteSymbol }, exports);
+            { Records = records, Unions = unions, Interfaces = interfaces, Services = services, Resources = resources, Actors = actors, Extensions = extensions, TypeDisplayNames = typeDisplayNames, ActorTypeDisplayNames = actorTypeDisplayNames, NumericByteSymbol = numericByteSymbol, NumericFloatSymbol = numericFloatSymbol }, exports);
     }
 }
