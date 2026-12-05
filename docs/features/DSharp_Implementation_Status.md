@@ -185,6 +185,12 @@ installation. Local configuration tests cover successful preparation and
 fail-closed input checks; exact-head hosted verification and pilots remain
 required before adoption. Existing verifier and pilot steps are retained.
 
+Additional #244 real-driver tests use one shared data source to run several
+awaited commands in each transaction, verify commit and rollback, and overlap
+two independently borrowed connections with synchronized transaction state.
+This is driver evidence, not a database adapter, actor integration, host
+binding, cancellation/quarantine guarantee or cross-store durability.
+
 The optional #484 PostgreSQL business setup has a separate, locked Npgsql test
 project. Controlled local tests use a disposable PostgreSQL server and an
 unprivileged role to check rollback, commit, pooled reopen, unique-constraint
