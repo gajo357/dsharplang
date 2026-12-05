@@ -197,6 +197,12 @@ termination, then roll back and query on the same connection. These controlled
 observations do not establish a general cancellation, quarantine or unknown-commit
 contract and do not implement an actor resource.
 
+A real-driver test also uses a unique operation identity and a transaction to
+apply one illustrative business update under concurrent matching attempts; it
+detects reuse with a different integer input without applying another update.
+This is evidence for one application-level pattern, not actor retry, a provider
+adapter, unknown-commit reconciliation, an outbox or an exactly-once guarantee.
+
 The optional #484 PostgreSQL business setup has a separate, locked Npgsql test
 project. Controlled local tests use a disposable PostgreSQL server and an
 unprivileged role to check rollback, commit, pooled reopen, unique-constraint
