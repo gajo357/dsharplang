@@ -75,3 +75,26 @@ Add a separate generated-code feature test and precise status evidence. Keep the
   one added test. Runtime passed 2 baseline and 393 feature tests (508,080-byte
   feature report); SQLite passed 1 baseline and 56 feature tests. Existing tests,
   report limits and trusted verification remain unchanged.
+
+## Fractional-destination conversion decision
+
+Base `fb9c04f5d2d8f2010e4d145779ff45722d954cb8`. #11/DEC-01 and the #215/#225/#227 representation slices are closed; #48 was marked completed after #499, but its other integer-destination operations are not assumed implemented. #437 left the fractional-destination names proposed, while #497 reviewed the related integer-destination family. Review a coherent, independently scoped decision for `Numeric.toFloat32`, `Numeric.toFloat` and `Numeric.toDecimal`, including typed source selection and identity, without claiming any conversion implementation.
+
+Write `issue-49-fractional-conversion-decision.md`, link it from the prior proposal and record this plan. Preserve DEC-01's exact pre-round range checks, nearest-even, typed errors, finite widening and nonfinite rules. Use the same qualified standard module and explicit import/lookup boundary as the reviewed #48 decision; do not add general overloading, implicit promotion, source-specific casts, parsing or lifting. Identify separately the still-unresolved signed-zero/underflow representation details and exact implementation evidence; no decimal/binary representation decision, integer conversion implementation or DEC-02 compatibility change follows. #49 remains open until its actual acceptance is met.
+
+Run bootstrap, full checkout verifier and guarded compiler check from a fresh short snapshot; record actual results, prior test identities, report sizes and the isolation limit. Preserve source, existing tests, dependencies and trusted verification. Hosted exact-head checks and real failure/clean pilots are required before review.
+
+### Verification
+
+- `bash .github/ai/bootstrap.sh` passed. The full checkout verifier passed
+  documentation (186 files and 440 local links) and all 121 automation tests.
+  The pinned MCR image pull returned `Forbidden` before the isolated compiler
+  container started, so this was not an isolated verification pass.
+- The guarded compiler verifier exited successfully in a fresh short snapshot:
+  18 baseline and 467 feature tests passed, with 268/199 feature partitions
+  (341,481/245,824-byte reports). All 467 test identities from the preceding
+  verified run were retained, with no additions or removals.
+- Independent numeric checks confirmed the two integer-to-binary midpoint
+  examples and the exact pre-round binary32 and decimal boundary examples.
+  Existing source, tests, dependencies, trusted verifiers and guards are
+  unchanged. Hosted exact-head checks and trusted pilots remain required.
