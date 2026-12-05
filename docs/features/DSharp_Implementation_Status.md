@@ -203,6 +203,12 @@ detects reuse with a different integer input without applying another update.
 This is evidence for one application-level pattern, not actor retry, a provider
 adapter, unknown-commit reconciliation, an outbox or an exactly-once guarantee.
 
+Controlled real-driver tests also observe a one-slot pool waiting while a
+connection is owned, then returning the same backend after a constraint fault or
+an active-command cancellation has terminated and its transaction is rolled
+back. These cases do not establish safety after an unknown commit or broken
+connection, nor implement actor resource binding or quarantine.
+
 The optional #484 PostgreSQL business setup has a separate, locked Npgsql test
 project. Controlled local tests use a disposable PostgreSQL server and an
 unprivileged role to check rollback, commit, pooled reopen, unique-constraint
