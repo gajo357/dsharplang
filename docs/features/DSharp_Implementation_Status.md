@@ -179,6 +179,12 @@ client-internal cancellation followed by owner cancellation before classificatio
 the private-token cancellation remains an unclassified fault. This does not
 establish provenance for private handler tokens or production host binding.
 
+The #487 HTTP and SQLite verification preparation uses the trusted SDK and
+bootstrap with matching candidate lock inputs and script-disabled dependency
+installation. Local configuration tests cover successful preparation and
+fail-closed input checks; exact-head hosted verification and pilots remain
+required before adoption. Existing verifier and pilot steps are retained.
+
 The optional #484 PostgreSQL business setup has a separate, locked Npgsql test
 project. Controlled local tests use a disposable PostgreSQL server and an
 unprivileged role to check rollback, commit, pooled reopen, unique-constraint

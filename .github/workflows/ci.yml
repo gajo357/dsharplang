@@ -188,17 +188,34 @@ jobs:
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: trusted/global.json
-      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
-        with:
-          global-json-file: candidate/global.json
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
       - name: Prepare SQLite verifier dependencies
         run: |
           set -euo pipefail
+          for parent in trusted trusted/.github trusted/.github/ai candidate candidate/.github candidate/.github/ai; do
+            if [[ ! -d "$parent" || -L "$parent" ]]; then
+              echo '::error::Unsafe SQLite preparation ancestor.'
+              exit 1
+            fi
+          done
+          if [[ ! -f trusted/.github/ai/bootstrap.sh || -L trusted/.github/ai/bootstrap.sh ]]; then
+            echo '::error::Trusted bootstrap is missing or unsafe.'
+            exit 1
+          fi
+          for path in global.json package.json package-lock.json; do
+            if [[ ! -f "trusted/$path" || -L "trusted/$path" || ! -f "candidate/$path" || -L "candidate/$path" ]] || ! cmp -s "trusted/$path" "candidate/$path"; then
+              echo '::error::Candidate package or SDK input differs from trusted base.'
+              exit 1
+            fi
+          done
+          if [[ -e candidate/.npmrc || -L candidate/.npmrc || -e candidate/npm-shrinkwrap.json || -L candidate/npm-shrinkwrap.json || -e candidate/node_modules || -L candidate/node_modules ]]; then
+            echo '::error::Candidate npm configuration, shrinkwrap or preexisting modules are forbidden.'
+            exit 1
+          fi
           bash trusted/.github/ai/bootstrap.sh
-          bash candidate/.github/ai/bootstrap.sh
+          npm ci --prefix candidate --ignore-scripts --no-audit --no-fund
       - name: Verify SQLite candidate with the base harness
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
@@ -252,17 +269,34 @@ jobs:
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: trusted/global.json
-      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
-        with:
-          global-json-file: candidate/global.json
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
       - name: Prepare HTTP verifier dependencies
         run: |
           set -euo pipefail
+          for parent in trusted trusted/.github trusted/.github/ai candidate candidate/.github candidate/.github/ai; do
+            if [[ ! -d "$parent" || -L "$parent" ]]; then
+              echo '::error::Unsafe HTTP preparation ancestor.'
+              exit 1
+            fi
+          done
+          if [[ ! -f trusted/.github/ai/bootstrap.sh || -L trusted/.github/ai/bootstrap.sh ]]; then
+            echo '::error::Trusted bootstrap is missing or unsafe.'
+            exit 1
+          fi
+          for path in global.json package.json package-lock.json; do
+            if [[ ! -f "trusted/$path" || -L "trusted/$path" || ! -f "candidate/$path" || -L "candidate/$path" ]] || ! cmp -s "trusted/$path" "candidate/$path"; then
+              echo '::error::Candidate package or SDK input differs from trusted base.'
+              exit 1
+            fi
+          done
+          if [[ -e candidate/.npmrc || -L candidate/.npmrc || -e candidate/npm-shrinkwrap.json || -L candidate/npm-shrinkwrap.json || -e candidate/node_modules || -L candidate/node_modules ]]; then
+            echo '::error::Candidate npm configuration, shrinkwrap or preexisting modules are forbidden.'
+            exit 1
+          fi
           bash trusted/.github/ai/bootstrap.sh
-          bash candidate/.github/ai/bootstrap.sh
+          npm ci --prefix candidate --ignore-scripts --no-audit --no-fund
       - name: Verify HTTP candidate with the base harness
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
