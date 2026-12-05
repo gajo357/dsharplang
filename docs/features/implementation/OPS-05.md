@@ -1,13 +1,27 @@
 # OPS-05: business changes and actor submission
 
-**Status: design proposal for review; not an implemented API or an adopted
-provider.** This design addresses [#95](https://github.com/gajo357/dsharplang/issues/95)
+**Status: scoped design decision for review; effective when reviewed and merged.**
+This design addresses [#95](https://github.com/gajo357/dsharplang/issues/95)
 using the reviewed shared resource boundaries in [#77](issue-77-decision.md),
 [DEC-04](DEC-04.md), [DEC-06](DEC-06.md), [DEC-07](DEC-07.md) and the
 [actor handoff](../DSharp_Actor_Runtime_Instructions.md). The
 [issue plan](issue-95-plan.md) records the base, prerequisites and checks.
 The concrete database driver, public D# API, relay implementation, encoding and
 retention values are separate decisions. No example below is working D# syntax.
+
+## Scoped decision
+
+Subject to review and merge, use the boundaries below for separately scoped
+business-store outbox and relay work: atomically record the business change and
+intent in the business store, finish and release that transaction before
+dispatch, preserve the original semantic submission identity across retries,
+and reconcile unknown commit or acceptance outcomes. Respect the runtime's
+frozen publication deliveries and its explicitly bounded deduplication guarantee;
+when a safe retry cannot be established, retain the intent for reconciliation.
+These requirements do not assert that the current runtime provides any of those
+operations. Driver selection, concrete schema and relay ownership, public APIs,
+encoding, retention values and production implementation remain separate work.
+#95 stays open until its selected-driver and relay handoff is made.
 
 ## Boundary and responsibilities
 
