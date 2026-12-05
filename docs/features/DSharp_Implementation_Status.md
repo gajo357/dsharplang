@@ -801,13 +801,15 @@ separate work, so #49 stays open. See the
 [implementation plan](implementation/issue-227-plan.md).
 
 For #49, an explicit `import Numeric` makes `Numeric.toFloat` (or imported
-`toFloat`) available for `float32` and `float` operands. It returns
-`Result<float, ValueError>`: finite binary32 values widen exactly and finite
-binary64 values retain their value; infinities and NaN retain their classification.
-Generated-code tests cover numeric boundaries, argument evaluation, faults,
-async calls and lookup. Other source types and fractional destinations remain
-unimplemented, and no signed-zero or underflow-to-zero representation guarantee
-is claimed. #49 remains open. See the [plan](implementation/issue-49-plan.md).
+`toFloat`) available for all eight integer types, `float32` and `float` operands.
+It returns `Result<float, ValueError>`: integers round to nearest binary64 with
+ties to even, finite binary32 values widen exactly and finite binary64 values
+retain their value; infinities and NaN retain their classification. Generated-code
+tests cover integer rounding against an independent exact integer oracle, binary
+boundaries, argument evaluation, faults, async calls and lookup. Decimal sources
+and the other fractional destinations remain unimplemented, and no signed-zero
+or underflow-to-zero representation guarantee is claimed. #49 remains open. See
+the [plan](implementation/issue-49-plan.md).
 [Issue #20](https://github.com/gajo357/dsharplang/issues/20) adds explicit int
 parameters and positional calls in the same module, resolved regardless of
 declaration order. Parameter names cannot be duplicated, reassigned or redeclared
