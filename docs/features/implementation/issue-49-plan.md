@@ -140,3 +140,53 @@ exact-head checks and trusted failure/clean pilots remain required.
   snapshot run was interrupted before completion and is not counted as a pass.
   Existing tests, dependencies, report guards and trusted verifiers are unchanged;
   exact-head hosted verification and trusted failure/clean pilots remain required.
+
+## Scoped slice: integer to binary64
+
+Base `c214b003bd2b43586231e8ca65c1dbdfaba5e989` includes the reviewed
+fractional conversion decision and binary-source `Numeric.toFloat` slice.
+Extend this operation to the eight already checked integer source types.
+Use nearest-representable binary64 with ties to even, as required by DEC-01;
+all these finite integers are in range. Preserve explicit import, checked source
+selection, once-only argument evaluation, normal fault propagation, ordinary
+name precedence and typed `Result<float, ValueError>`. Decimal-to-binary64,
+other destinations and signed-zero/underflow representation guarantees remain
+outside this slice. No implicit conversion or #49 completion is claimed.
+
+Modify the Numeric binder/emitter narrowly and add generated-code tests for all
+eight source types and independent BigInteger/bit-based expected binary64
+rounding, with boundary neighbors and both halfway directions around 2^53 and
+larger magnitudes including signed and unsigned endpoints. Exercise invalid
+calls, lookup, once/await/fault where relevant. The prior #501 test deliberately
+rejects integer input while it is not implemented: first verify the resulting
+failure, then replace only that obsolete assertion with an unsupported decimal
+case, retaining every unrelated rejection and old assertion. Update precise
+implementation status. Keep dependencies, guards, trusted verification and all
+other existing tests unchanged. Run focused tests, bootstrap, full checkout
+verifier and guarded compiler verifier in a fresh short snapshot; record actual
+results and exact previous test identities. Hosted exact-head checks and trusted
+failure/clean pilots remain required.
+
+### Verification
+
+- Before updating the temporary unsupported-input expectation, the existing
+  `ImportsUnsupportedSourcesAndUserPrecedenceAreChecked` test failed at
+  `Assert.Null` when `Numeric.toFloat(1)` correctly compiled. Only that obsolete
+  rejection input was changed to `1m`; decimal and all other unrelated rejection
+  cases remain. The two new integer tests and the three prior widening tests
+  passed together; all six pre-existing `Numeric.toByte` tests also passed.
+- The integer-to-binary64 oracle builds IEEE result bits from exact BigInteger
+  quotient, remainder and tie parity. Generated code was checked for 45 boundary
+  inputs across eight types plus 1,024 deterministic signed/unsigned 64-bit
+  inputs, including both midpoint directions, adjacent values and endpoints.
+  Integer argument once-only evaluation, await and faults were executed.
+- Bootstrap passed. The full checkout verifier passed documentation (186 files,
+  441 local links) and all 121 automation tests. The pinned MCR image pull
+  returned `Forbidden` before the isolated compiler stage could start.
+- The guarded compiler verifier exited 0 in a fresh short snapshot: 18 baseline
+  and 472 feature tests passed in 268/204 partitions (341,481/252,008-byte
+  reports). All 470 prior test identities were retained and two added. One prior
+  identity has the single intentional assertion-input update described above;
+  all other existing assertions, dependencies, report guards and trusted
+  verifiers are unchanged. Exact-head hosted checks and trusted failure/clean
+  pilots remain required.

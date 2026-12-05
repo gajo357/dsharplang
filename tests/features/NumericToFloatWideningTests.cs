@@ -81,7 +81,7 @@ public sealed class NumericToFloatWideningTests
             "module Demo\nfn run(): Result<float, ValueError> { Numeric.toFloat(1.0) }",
             "module Demo\nimport Numeric\nfn run(): Result<float, ValueError> { Numeric.toFloat() }",
             "module Demo\nimport Numeric\nfn run(): Result<float, ValueError> { Numeric.toFloat(1.0, 2.0) }",
-            "module Demo\nimport Numeric\nfn run(): Result<float, ValueError> { Numeric.toFloat(1) }",
+            "module Demo\nimport Numeric\nfn run(): Result<float, ValueError> { Numeric.toFloat(1m) }",
             "module Demo\nimport Numeric\nfn run(): Result<float, ValueError> { Numeric.toFloat(true) }",
             "module Demo\nimport Numeric\nfn run(value: float?): Result<float, ValueError> { Numeric.toFloat(value) }",
             "module Demo\nimport Numeric\nfn run(): Result<float, ValueError> { Numeric.toFloat<float>(1.0) }"
