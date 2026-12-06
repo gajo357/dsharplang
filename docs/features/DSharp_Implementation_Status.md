@@ -121,6 +121,15 @@ host-provided scope and actor factories. Tests cover two overlapping volatile
 claims and their distinct parent/selection identities; this does not expose an
 ownership token or establish live lease ownership or production hosting.
 
+An internal caller-supplied recipe catalog now snapshots each selected identity
+with its decoder, scope setup, actor factory and Handle callback. Its opt-in
+execution path looks up only the claim's recorded identity and has no fallback;
+an unknown identity fails before decoding or consuming the claim. Runtime and
+generated-actor tests cover distinct selections, one-start and cleanup. The
+catalog does not validate the supplied mapping or ensure factory freshness, and
+does not freeze callback captures or implement #58 registration, live fencing
+or durable execution.
+
 An executed generated-actor host test connects two selected volatile claims to
 distinct context-bound dispatcher substitutes. It verifies independent
 suspended calls, exact messages and identities, results/faults and awaited

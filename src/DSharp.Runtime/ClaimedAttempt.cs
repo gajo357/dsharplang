@@ -8,6 +8,9 @@ internal sealed class ClaimedAttempt
     private readonly AttemptInvocationContext context;
     private int started;
 
+    // This is a snapshot identity, not evidence of current lease ownership.
+    internal string SelectedImplementation => invocation.SelectedImplementation;
+
     internal ClaimedAttempt(AttemptTransitionResult claim)
     {
         ArgumentNullException.ThrowIfNull(claim);

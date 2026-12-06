@@ -1,5 +1,55 @@
 # Issue 56: selected-attempt acceptance audit
 
+## Bind recorded selection to one internal execution recipe, before implementation
+
+Base `246cf6c1aef3babc95bf618020cc161a1cfb5424`. #56 requires an executor
+to consume the recorded selection and never run another candidate. The existing
+`ClaimedAttempt` checks a caller-supplied string, but accepts its factory and
+handler separately; the [acceptance audit](issue-56-acceptance-audit.md) records
+that this does not bind the selected identity to those callbacks. #9 and #51
+are closed. Add an opt-in internal immutable recipe lookup that selects from the
+claim's recorded identity, with no fallback and without exposing ownership tokens.
+
+1. In `src/DSharp.Runtime/`, bind each identity to its typed decode, scoped
+   configuration, fresh-actor factory and Handle callbacks as one immutable
+   recipe; snapshot the caller-supplied recipe set and reject duplicate IDs.
+   Lookup uses only the claim's recorded selection. Unknown identities fail
+   before decoding, scope acquisition or consuming the claim. Preserve existing
+   direct seams and their tests.
+2. Add runtime feature tests for exact case-sensitive lookup, duplicate and
+   unknown identities, mutation after snapshot, concurrent distinct selections,
+   one start per claim, cleanup and independent success/fault outcomes. Add a
+   generated D# actor host test under `tests/features/` that exercises the
+   selected recipe path and checks that the unselected actor does not execute.
+3. This is an internal caller-supplied lookup, not #58 application registration,
+   validation of the factory-to-identity mapping, proof of factory freshness,
+   durable execution, lease fencing or a new public API. Those remain separately
+   owned; #56 remains open. Run focused tests, runtime and compiler verification,
+   bootstrap and the full repository verifier. Record actual evidence and
+   exact-head hosted requirements; preserve existing checks and coverage.
+
+Verification on this slice:
+
+- The focused runtime test passed for case-sensitive selection, duplicate and
+  unknown identities, snapshot isolation, independent attempts, decoder/setup/
+  cleanup faults, no fallback and awaited release. The focused generated-host
+  test executed only the recorded one of two distinct generated actors.
+- `bash .github/ai/bootstrap.sh` passed. The repository verifier passed
+  documentation (190 files, 470 links) and all 121 automation checks, then the
+  pinned MCR image pull returned `Forbidden`; its local isolated stages did not
+  run. A separate exact-base runtime verifier staged the candidate but hit the
+  same image failure before producing baseline evidence. Exact-head hosted
+  trusted verification and failure/clean pilots remain required.
+- The full runtime run in the checkout executed 2 baseline and 394 feature
+  tests successfully, but its unchanged 512,000-byte report guard rejected the
+  517,202-byte feature report. A fresh shorter source snapshot with matching
+  candidate runtime and test files passed the unchanged runtime verifier at 2
+  baseline and 394 feature tests (506,170 bytes), retaining all 393 prior
+  runtime feature identities and adding one. No report guard was changed.
+- `bash scripts/verify-compiler.sh` passed 18 compiler and 493 feature tests
+  (271/222 partitions; 350,002/278,046 bytes), preserving all 492 prior
+  feature test identities and adding one.
+
 ## Plan before implementation
 
 Base `6f2cb09acdfb942b6c1202c7671b3ef1d0db6fc8`. #56 asks for a
