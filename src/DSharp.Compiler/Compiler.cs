@@ -6322,8 +6322,8 @@ public static class Binder
                                 Fail("DS2012", call.Name, "Numeric.toFloat32 requires exactly one numeric argument and no type arguments.");
                             var argument = BindExpression(call.Arguments[0]);
                             var sourceType = argument.Type == "<never>" ? KnownType(argument.Expression) : argument.Type;
-                            if (sourceType is not ("float32" or "float") && (sourceType is null || !IntegerType(sourceType)))
-                                Fail("DS2026", call.Arguments[0].Token, "Numeric.toFloat32 currently requires an integer, float32 or float value.");
+                            if (sourceType is not ("float32" or "float" or "decimal") && (sourceType is null || !IntegerType(sourceType)))
+                                Fail("DS2026", call.Arguments[0].Token, "Numeric.toFloat32 requires a numeric value.");
                             resultUsed = true;
                             valueErrorUsed = true;
                             var result = resultSymbol + "<float32," + valueErrorSymbol + ">";
@@ -9717,10 +9717,36 @@ public static class CSharpEmitter
                         output.Append("            ").Append(HelperResult(narrowing.Type, narrowing)).Append(" ").Append(narrowHelper).Append(HelperBody(narrowing));
                         var argument = EmitExpression(narrowing.Argument);
                         output.Append("            ").Append(CType(narrowing.SourceType)).Append(" ").Append(input).Append(" = ").Append(argument).Append(";\n");
-                        if (narrowing.SourceType == "float")
-                            output.Append("            if (global::System.Double.IsFinite(").Append(input).Append(") && (").Append(input).Append(" > global::System.Single.MaxValue || ").Append(input).Append(" < -global::System.Single.MaxValue)) return ")
-                                .Append(resultType).Append(".__dsharp_case_").Append(failure.ToString(CultureInfo.InvariantCulture)).Append("(").Append(errorType).Append(".__dsharp_case_").Append(range.ToString(CultureInfo.InvariantCulture)).Append("());\n");
-                        output.Append("            return ").Append(resultType).Append(".__dsharp_case_").Append(success.ToString(CultureInfo.InvariantCulture)).Append("((float)").Append(input).Append(");\n            }\n");
+                        var narrowSuccess = resultType + ".__dsharp_case_" + success.ToString(CultureInfo.InvariantCulture);
+                        if (narrowing.SourceType == "decimal")
+                        {
+                            // Nonzero decimal values fit binary32's normal range.
+                            // Round the exact rational directly, without binary64.
+                            var p = "__dsharp_decimal32_" + id;
+                            output.Append("            var ").Append(p).Append("_bits = global::System.Decimal.GetBits(").Append(input).Append(");\n")
+                                .Append("            var ").Append(p).Append("_n = new global::System.Numerics.BigInteger(unchecked((uint)").Append(p).Append("_bits[0])) + (new global::System.Numerics.BigInteger(unchecked((uint)").Append(p).Append("_bits[1])) << 32) + (new global::System.Numerics.BigInteger(unchecked((uint)").Append(p).Append("_bits[2])) << 64);\n")
+                                .Append("            if (").Append(p).Append("_n.IsZero) return ").Append(narrowSuccess).Append("(0f);\n")
+                                .Append("            var ").Append(p).Append("_d = global::System.Numerics.BigInteger.Pow(10, (").Append(p).Append("_bits[3] >> 16) & 255);\n")
+                                .Append("            int ").Append(p).Append("_e = checked((int)").Append(p).Append("_n.GetBitLength() - (int)").Append(p).Append("_d.GetBitLength());\n")
+                                .Append("            if (").Append(p).Append("_e >= 0 ? ").Append(p).Append("_n < (").Append(p).Append("_d << ").Append(p).Append("_e) : (").Append(p).Append("_n << -").Append(p).Append("_e) < ").Append(p).Append("_d) ").Append(p).Append("_e--;\n")
+                                .Append("            int ").Append(p).Append("_shift = 23 - ").Append(p).Append("_e;\n")
+                                .Append("            var ").Append(p).Append("_numerator = ").Append(p).Append("_shift >= 0 ? ").Append(p).Append("_n << ").Append(p).Append("_shift : ").Append(p).Append("_n;\n")
+                                .Append("            var ").Append(p).Append("_divisor = ").Append(p).Append("_shift >= 0 ? ").Append(p).Append("_d : ").Append(p).Append("_d << -").Append(p).Append("_shift;\n")
+                                .Append("            var ").Append(p).Append("_q = global::System.Numerics.BigInteger.DivRem(").Append(p).Append("_numerator, ").Append(p).Append("_divisor, out var ").Append(p).Append("_rem);\n")
+                                .Append("            var ").Append(p).Append("_twice = ").Append(p).Append("_rem << 1;\n")
+                                .Append("            if (").Append(p).Append("_twice > ").Append(p).Append("_divisor || (").Append(p).Append("_twice == ").Append(p).Append("_divisor && !").Append(p).Append("_q.IsEven)) ").Append(p).Append("_q++;\n")
+                                .Append("            if (").Append(p).Append("_q == (global::System.Numerics.BigInteger.One << 24)) { ").Append(p).Append("_q >>= 1; ").Append(p).Append("_e++; }\n")
+                                .Append("            uint ").Append(p).Append("_out = ((uint)(").Append(p).Append("_e + 127) << 23) | (uint)(").Append(p).Append("_q - (global::System.Numerics.BigInteger.One << 23));\n")
+                                .Append("            if ((").Append(p).Append("_bits[3] & global::System.Int32.MinValue) != 0) ").Append(p).Append("_out |= 1U << 31;\n")
+                                .Append("            return ").Append(narrowSuccess).Append("(global::System.BitConverter.Int32BitsToSingle(unchecked((int)").Append(p).Append("_out)));\n            }\n");
+                        }
+                        else
+                        {
+                            if (narrowing.SourceType == "float")
+                                output.Append("            if (global::System.Double.IsFinite(").Append(input).Append(") && (").Append(input).Append(" > global::System.Single.MaxValue || ").Append(input).Append(" < -global::System.Single.MaxValue)) return ")
+                                    .Append(resultType).Append(".__dsharp_case_").Append(failure.ToString(CultureInfo.InvariantCulture)).Append("(").Append(errorType).Append(".__dsharp_case_").Append(range.ToString(CultureInfo.InvariantCulture)).Append("());\n");
+                            output.Append("            return ").Append(narrowSuccess).Append("((float)").Append(input).Append(");\n            }\n");
+                        }
                         return HelperCall(narrowHelper, narrowing);
                     }
                     case BoundNumericToFloat widening:
