@@ -136,6 +136,20 @@ jobs:
             echo '0e67aba0092c8427d202f83b4f6356163aa2ba111af56c94a8921b565bac5f62  candidate/.github/ai/migrate-runtime-output.mjs' | sha256sum --check --status
             node candidate/.github/ai/migrate-runtime-output.mjs trusted candidate "$BASE_SHA"
           fi
+      # One-time exact-base migration of the reviewed Duration resource staging.
+      - name: Reconcile the reviewed Duration prelude setup
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$BASE_SHA" == "7ed5b4cbdc69de5ae8cbd984025060ca330806ae" ]]; then
+            test "$(git -C trusted rev-parse HEAD)" = "$BASE_SHA"
+            for path in candidate candidate/.github candidate/.github/ai candidate/.github/ai/migrate-duration-prelude.mjs; do
+              test ! -L "$path"
+            done
+            echo '4d78e8734abf7730607198a975710a46554f73fad5d32b15a66a655b7081e08b  candidate/.github/ai/migrate-duration-prelude.mjs' | sha256sum --check --status
+            node candidate/.github/ai/migrate-duration-prelude.mjs trusted candidate "$BASE_SHA"
+          fi
       - name: Verify candidate with the base harness when available
         run: |
           if [[ -f trusted/.github/ai/bootstrap.sh && -f trusted/.github/ai/verify.sh ]]; then

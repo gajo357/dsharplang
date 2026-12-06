@@ -1,12 +1,37 @@
 # Issue 522: Duration prelude setup proposal
 
+## Implementation plan on the reviewed proposal
+
+Base `7ed5b4cbdc69de5ae8cbd984025060ca330806ae` contains the reviewed
+setup boundary. First add one inert, executable marker and embed its exact
+resource name without binding it into user programs. Add an exact-path staging
+helper and negative staging tests, then add packaging and executable-marker
+evidence. Anchor the temporary trusted-harness migration to this exact base and
+the reviewed project, verifier and helper bytes; preflight every path and hash
+before any migration write. Exercise the migration's fail-closed cases without
+changing prior checks. Run the documented bootstrap, automation, focused and
+compiler checks with reports outside the checkout; use a source-matched archive
+for builds so the existing untracked `r/` is not touched. Require the hosted
+exact-head trusted checks and real failure/clean pilots before review.
+
+The first full automation run exposed that the existing compiler partition
+migration test reconstructs a historical verifier from the current verifier.
+The two new Duration staging lines changed that historical fixture's hash. The
+implementation therefore changes only that test's fixture reconstruction to
+remove those two lines, retains all its assertions, and includes the exact
+reviewed test bytes in the same pinned, preflighted trusted migration. Both the
+candidate test and a migrated exact-base copy must pass.
+
+This is setup only. It does not implement or bind Duration semantics, change
+wire behavior, modify dependencies or close #79.
+
 **Issue:** [#522](https://github.com/gajo357/dsharplang/issues/522), the
 separately scoped Duration packaging child of [#10](https://github.com/gajo357/dsharplang/issues/10).
 **Base:** `27867bc879f3b6344f24a99138bab78549775ca6`.
 
 ## Purpose and current boundary
 
-This document is a **proposal for review**, not setup implementation, a public
+The original document below was a **proposal for review**, not a public
 Duration binding or a closure request. #10 requires one exact-path setup issue
 per optional subsystem. #79 explicitly waits for relevant setup and asks for
 approved source and test paths before implementation. No Duration setup owner or
@@ -115,6 +140,39 @@ exact-head hosted trusted checks before a later review. Open one draft PR.
 - The existing untracked checkout `r/` was not modified or removed: a read-only
   hash over its regular-file paths and contents matched before and after the
   checks. The checkout has no tracked modifications other than this plan.
-- No proposed staging helper, manifest, migration or failure/clean pilot exists
-  yet. Exact-head hosted trusted checks remain required for this planning draft;
-  a future implementation must establish the separate setup acceptance evidence.
+- At planning time no proposed staging helper, manifest, migration or
+  failure/clean pilot existed. Exact-head hosted trusted checks remain required
+  for this implementation; the separate setup acceptance evidence is recorded
+  below as it becomes available.
+
+### Implementation evidence
+
+- From a source-matched external snapshot, `bash scripts/verify-compiler.sh`
+  passed 18 baseline and 498 feature tests (275/223 partitions; 348,976 and
+  274,450 bytes). All 497 earlier test-name occurrences were retained and the
+  single added packaging test passed. Separate compiler-only and runtime-only
+  Release builds passed. The packaging test extracts both built compiler
+  artifacts in a temporary working directory, compares the exact resource bytes,
+  then checks, compiles and executes the extracted marker with the CLI.
+- A disposable snapshot containing the deliberate failing assertion in
+  `DurationPreludePackagingTests.EmbeddedSetupMarkerIsExtractedAndExecutedOutsideCheckout`
+  was rejected by the actual test runner; after removing it, the full compiler
+  verification above passed. This was not an isolated trusted-verifier pilot.
+- The focused staging, migration and historical-fixture tests passed 10/10,
+  including missing, changed and symlinked inputs and no-write-on-rejection.
+  The migration also passed against an exact-base archive and its migrated
+  historical test passed all four existing cases. The original full automation
+  failure was repaired by the narrow historical-fixture reconstruction noted
+  above, with all existing assertions retained.
+- `bash .github/ai/bootstrap.sh` passed. `bash .github/ai/verify.sh`, with
+  reports outside the checkout, passed documentation (191 files, 470 links)
+  and all 127 automation tests and restored the locked packages. Its isolated
+  compiler stage could not start because the pinned MCR image pull returned
+  `Forbidden`; local evidence therefore does not establish an isolated pass or
+  the trusted failure/clean pilot. The exact-head hosted checks, including those
+  pilots, remain required before review. After that automation run, unused
+  imports were removed and two new staging test labels were made distinct; the
+  final focused staging and migration tests were rerun successfully.
+- The pre-existing untracked checkout `r/` was not removed or overwritten;
+  its read-only path/content digest matched the value recorded before this work.
+  No public Duration binding, semantic operation or codec is introduced.

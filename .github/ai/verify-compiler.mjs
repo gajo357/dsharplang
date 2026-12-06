@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { compilerResults, files } from '../../scripts/validation.mjs';
 import { stagePreludeResource } from './prelude-resource.mjs';
+import { stageDurationPreludeResource } from './duration-prelude-resource.mjs';
 
 const trusted = fileURLToPath(new URL('../..', import.meta.url));
 const candidate = resolve(process.argv[2]);
@@ -39,6 +40,7 @@ try {
   for (const source of files(join(stage, 'src')).filter(p => p.endsWith('.cs'))) unlinkSync(source);
   for (const folder of ['src', 'tests/features']) for (const source of files(join(candidate, folder)).filter(p => p.endsWith('.cs'))) copy(source, join(stage, relative(candidate, source)));
   stagePreludeResource(candidate, stage);
+  stageDurationPreludeResource(candidate, stage);
   // Keep the same five-level test path used by the hosted Compiler workflow.
   // This trusted file changes only the test output location, not its contents.
   writeFileSync(join(stage, 'test-output.targets'), `<Project>

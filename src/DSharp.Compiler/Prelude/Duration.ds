@@ -1,0 +1,4 @@
+module DurationSetup
+
+// Packaging marker only. This is not a public Duration binding or API.
+fn marker(): int { 17 }
