@@ -69,3 +69,63 @@ The full verifier and an exact-base isolated compiler attempt restored, then the
 pinned MCR image pull returned `Forbidden` before container execution. Neither
 is an isolated clean or failure-pilot proof; hosted checks must provide that
 evidence. The remaining #129 integrations and acceptance criteria stay open.
+
+## Unique uncontextualized empty extension partial, before implementation
+
+Base: `9121c1bf3032e579070ef71229b4532fe8465f13`. #129 requires an empty
+positional prefix to capture a callable without invoking it, and annotations
+when the choice remains ambiguous. Ordinary partials #135, immutable extension
+partials #179, contextual empty extension partials #197, static extensions #47,
+and their #30/#33/#34/#35 prerequisites are closed. Today a uniquely visible
+immutable `int` extension such as `let p = 40.add()` reports DS2018 despite a
+known callable shape; its typed equivalent is already supported.
+
+Permit an empty positional prefix without expected callable, pipe or grouped
+context only for one visible, exact immutable-data receiver extension with
+remaining parameters, when an applicable full or real member has not already
+won. Reuse the existing checked partial representation, capture the receiver
+once and defer the body until saturation. Preserve full zero-argument calls,
+callable-returning full calls, intrinsic/real-member precedence, import
+visibility and existing capability/resource/builder restrictions. Overloaded,
+unknown or ambiguous targets remain rejected without contextual selection;
+provider/service/interface receiver lifetime #45 remains out of scope. No new
+runtime API or issue closure is implied.
+
+Change the extension-partial binder in `src/DSharp.Compiler/Compiler.cs` and add
+an executed generated-code test under `tests/features/` for unique local and
+imported receivers, deferred/repeated calls, capture order and async timing;
+exercise full-call precedence, ambiguous/hidden targets and unsafe receiver
+rejection. If an existing test explicitly requires the superseded unique
+uncontextualized case to fail, first demonstrate that actual failure, then
+change only that conflicting input to an unresolved ambiguous case, retaining
+all other assertions and rejection coverage. Update implementation status and
+this plan. Run focused and prior tests, bootstrap, full verifier and compiler
+suite; preserve existing verification, report guards and unrelated behavior.
+Record actual results and open one draft without closing #129.
+
+### Verification for unique empty extension partials
+
+- The original CLI probe of `let p = 40.add()` failed with DS2018 before the
+  binder change and passed `dsharp check` afterwards. Focused generated-code
+  execution passed for local and imported receivers, receiver capture, repeated
+  calls, null receivers, full-call precedence and deferred asynchronous work;
+  ambiguous, hidden and unsafe receiver cases remained rejected.
+- Two historical rejection inputs expected unique uncontextualized extension
+  partials to fail. The first focused legacy test and the full compiler run
+  actually failed on those now-supported inputs. Only those two inputs were
+  changed to unresolved overloads, retaining their rejection assertions and all
+  other checks. The repaired focused run passed 3 tests including the full
+  scoped-resource aggregate.
+- Bootstrap passed. The final-source verifier passed documentation (190 files,
+  470 links) and 121 automation tests, then its pinned MCR image pull returned
+  `Forbidden` before isolated compiler execution. Exact-base trusted compiler
+  staging and locked restore also succeeded before the same image failure.
+- `bash scripts/verify-compiler.sh` passed 18 baseline and 497 feature tests
+  (274/223 partitions; 353,752/279,356 bytes). Reports retained all 496 prior
+  feature identities and added one.
+- The checkout runtime run executed 2 baseline and 397 feature tests but its
+  unchanged 512,000-byte report guard rejected the 521,111-byte feature report.
+  The unchanged runtime verifier passed 2+397 in a shorter source snapshot
+  with the changed compiler and test inputs matched, at 509,995 bytes; all 397
+  prior runtime identities were retained. Exact-head hosted trusted checks and
+  real failure/clean pilots remain required.

@@ -1358,9 +1358,10 @@ when its remaining arguments are supplied. Applicable real members and previousl
 valid full zero-argument extension calls retain their precedence, including full
 calls returning callable values. Direct-import visibility, ambiguity diagnostics,
 and capability, resource and builder restrictions continue to apply. Untyped
-empty extension partials remain unsupported; contextual bare extension values
-are described in #199. Enclosing omitted-return functions may still require an
-annotation. See the
+empty extension partials with a single visible exact immutable receiver target
+are supported by the later #129 slice; unresolved overloads remain rejected.
+Contextual bare extension values are described in #199. Enclosing omitted-return
+functions may still require an annotation. See the
 [D# example](../../examples/extension_empty_partial.ds) and
 [implementation plan](implementation/issue-197-plan.md).
 [Issue #199](https://github.com/gajo357/dsharplang/issues/199) supports bare
