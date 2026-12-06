@@ -1,5 +1,38 @@
 # Issue 45: Scoped resource lifetime
 
+## Async cleanup on typed outcomes, before implementation
+
+Base: `9fc5c92f94a439f3bbd2142aa53c9d460c669b79`. #45 requires awaited
+resource cleanup on success, early return and propagated typed failure, with a
+cleanup fault replacing the in-flight outcome. Existing tests cover these
+outcomes with synchronous cleanup and asynchronous cleanup on faults and
+cancellation. Add a separate generated-code feature test with controlled body
+and release tasks for async resource cleanup after `Result` propagation and
+early return. Check that failure skips following effects, the typed result is
+preserved until release completes, success continues once, and a release fault
+supersedes the typed outcome. Retain every existing test and compiler behavior.
+
+Change only the new feature test, this plan and implementation status.
+Prerequisites #17, #41, #43 and #44 are closed. This evidence does not complete
+the #240 fixture migration or claim host/provider integration. No new public
+contract is proposed. Run the focused generated-code test, bootstrap, the full
+repository verifier, and the compiler verifier; record actual results and require
+exact-head hosted trusted checks before readiness.
+
+Verification on this slice:
+
+- The focused generated-code test passed for an asynchronously produced Error,
+  successful continuation, an early Error return and release failures replacing
+  each typed error. Controlled release tasks demonstrate the suspended outcomes.
+- `bash .github/ai/bootstrap.sh` passed with the pinned SDK. The repository
+  verifier passed documentation (187 files, 445 links) and all 121 automation
+  checks, but the pinned MCR image pull returned `Forbidden`; the local isolated
+  compiler/runtime stages did not run. Hosted exact-head trusted checks remain
+  required.
+- `bash scripts/verify-compiler.sh` passed 18 compiler and 492 feature tests
+  (271/221 partitions), retaining all 491 prior feature test identities and
+  adding one.
+
 ## Nested asynchronous cleanup evidence, before implementation
 
 Base: `45c350cbd3fb8745ee923c401e9f94522f4af44a`. #45 requires every
