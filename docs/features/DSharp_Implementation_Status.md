@@ -813,11 +813,13 @@ exact decimal values round directly to binary32 nearest-even; finite binary64
 values outside binary32's range return `Error(OutOfRange)` before rounding, and
 in-range values round nearest-even. Binary infinities and NaN retain their
 classification. `Numeric.toDecimal`
-accepts the eight integer types exactly and decimal identity by numeric value,
-returning `Result<decimal, ValueError>`; generated-code tests cover decimal
-extrema and scales and integer boundaries. Binary-float sources to decimal
-remain unimplemented, and no signed-zero or underflow-to-zero representation
-guarantee is claimed. #49 remains open. See the [plan](implementation/issue-49-plan.md).
+accepts the eight integer types exactly and decimal identity by numeric value.
+Binary inputs are interpreted as exact values and rounded to the nearest decimal
+with ties to even; nonfinite inputs return `NonFinite` and finite values beyond
+the decimal range return `OutOfRange` before rounding. Generated-code tests
+cover rational nearest-value comparisons, midpoint ties, finite boundaries,
+nonfinite values, decimal extrema and integer boundaries. No signed-zero or
+underflow-to-zero representation guarantee is claimed. #49 remains open. See the [plan](implementation/issue-49-plan.md).
 [Issue #20](https://github.com/gajo357/dsharplang/issues/20) adds explicit int
 parameters and positional calls in the same module, resolved regardless of
 declaration order. Parameter names cannot be duplicated, reassigned or redeclared

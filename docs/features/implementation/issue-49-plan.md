@@ -432,3 +432,50 @@ exact-head checks and trusted failure/clean pilots remain required.
   existing assertions, dependencies, report guards and trusted verifiers remain
   unchanged. Exact-head hosted checks and trusted failure/clean pilots remain
   required.
+
+### Binary floating point to decimal — planned slice
+
+On main `47ee2e3d29e5b2695bacee8e1186a4c7efcde387`, extend the adopted
+`Numeric.toDecimal` operation to `float32` and `float`. Interpret each finite
+binary input as its exact rational value, check the exact decimal finite range
+before rounding, then select the nearest representable decimal with ties to
+even. Return `NonFinite` for NaN and infinities and `OutOfRange` for finite
+values outside the range. Preserve once-only argument evaluation, import and
+lookup precedence, and typed errors. Do not promise a decimal signed-zero
+representation or close #49 on this slice.
+
+Use generated-code behavioral tests with independently checked exact rational
+neighbors and midpoint, finite-boundary, subnormal, special-value, async,
+early-return and fault cases. Retain prior identities and change only any
+actually conflicting temporary rejection assertions required by the newly
+accepted source types. Run bootstrap, documentation/automation verification,
+and the full compiler checks, retaining their reported evidence.
+
+The selected inputs and typed errors follow the merged #500 decision and DEC-01;
+#11 and the existing representation slices are merged. The compiler emitter
+uses a bounded 29-scale exact-rational search so a coefficient-limit transition
+cannot silently skip a closer decimal. AC2 is covered by rejecting unsupported
+implicit mixed expressions and accepting only the explicit operation; AC3 maps
+to exact-distance comparisons against candidate neighbors at every decimal
+scale, both midpoint parity directions, positive/negative finite range,
+subnormals, NaN and infinities. The existing generated execution harness checks
+argument evaluation, lookup, early return, await and faults. Files are the
+compiler emitter/binder, the new feature tests, the minimum conflicting former
+source rejections, this plan and the implementation status. No backend or
+representation contract is changed.
+
+Verification on the branch: `bash .github/ai/bootstrap.sh` passed. The
+`bash .github/ai/verify.sh` documentation and automation stages passed
+(186 files, 441 links; 121 automation tests); its isolated compiler stage
+could not start because the pinned image download returned `Forbidden`, so no
+local isolated compiler or runtime result is claimed. `bash
+scripts/verify-compiler.sh` passed the pinned locked restore and build, 18
+compiler acceptance tests and 486 feature tests across guarded partitions of
+268 and 218 (raw reports 346305 and 273099 bytes). The new generated-code
+checks include 768 deterministic binary64 and 384 binary32 inputs, 84
+coefficient-boundary neighbors, exact midpoint ties, nonfinite and finite
+range cases, collision-safe generated names and evaluation behavior. The two
+old temporary binary-source rejection inputs were observed to conflict with
+the intended acceptance and were replaced with still-invalid string and list
+inputs; all unrelated assertions remain. Hosted checks must still establish
+the exact-head isolated evidence.

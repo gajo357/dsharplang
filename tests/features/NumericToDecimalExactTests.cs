@@ -99,8 +99,8 @@ public sealed class NumericToDecimalExactTests
             "module Demo\nfn run(): Result<decimal, ValueError> { Numeric.toDecimal(1) }",
             "module Demo\nimport Numeric\nfn run(): Result<decimal, ValueError> { Numeric.toDecimal() }",
             "module Demo\nimport Numeric\nfn run(): Result<decimal, ValueError> { Numeric.toDecimal(1, 2) }",
-            "module Demo\nimport Numeric\nfn run(): Result<decimal, ValueError> { Numeric.toDecimal(1.0f) }",
-            "module Demo\nimport Numeric\nfn run(): Result<decimal, ValueError> { Numeric.toDecimal(1.0) }",
+            "module Demo\nimport Numeric\nfn run(): Result<decimal, ValueError> { Numeric.toDecimal(\"bad\") }",
+            "module Demo\nimport Numeric\nfn run(): Result<decimal, ValueError> { Numeric.toDecimal([1]) }",
             "module Demo\nimport Numeric\nfn run(): Result<decimal, ValueError> { Numeric.toDecimal(true) }",
             "module Demo\nimport Numeric\nfn run(value: decimal?): Result<decimal, ValueError> { Numeric.toDecimal(value) }",
             "module Demo\nimport Numeric\nfn run(): Result<decimal, ValueError> { Numeric.toDecimal<int>(1) }"
