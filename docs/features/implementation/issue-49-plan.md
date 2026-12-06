@@ -284,3 +284,45 @@ exact-head checks and trusted failure/clean pilots remain required.
   Other existing assertions, dependencies, report guards and trusted verifiers
   remain unchanged. Exact-head hosted checks and trusted failure/clean pilots
   remain required.
+
+## Scoped slice: integer to decimal and decimal identity
+
+Base `113badf22b8438d7dd5f07f2cf4cf60adfb7aea4` includes the reviewed
+fractional-conversion decision and prior binary destination slices. Implement
+`Numeric.toDecimal` for all eight checked integer source types and `decimal`
+identity only. All supported integer values fit exactly in decimal's 96-bit
+coefficient; identity retains numeric value without a scale or representation
+promise. Preserve explicit import, checked source selection, once-only argument
+evaluation, normal fault propagation, ordinary name precedence and typed
+`Result<decimal, ValueError>`. Binary-float-to-decimal, decimal-to-binary,
+signed-zero/underflow representation guarantees and #49 completion remain
+outside this slice; no implicit conversions or currency semantics are added.
+
+Add the narrow Numeric resolver, binder and generated helper, retaining existing
+tests and trusted verification. Generated-code tests cover all eight integer
+widths and decimal identity with 96-bit extrema, nonzero scale and zero,
+independent integer/decimal value checks, evaluation, await, faults, invalid
+inputs and ordinary lookup. Update implementation status only for tested
+behavior. Run focused tests, bootstrap, full checkout verifier and guarded
+compiler verifier in a fresh short snapshot; record actual results, prior test
+identities and local isolation limit. Exact-head hosted checks and trusted
+failure/clean pilots remain required.
+
+### Verification
+
+- Three focused generated-code tests passed for integer-to-decimal and decimal
+  identity. An independent coefficient/scale BigInteger comparison checked 36
+  integer boundary inputs across eight widths plus 1,024 deterministic signed
+  and unsigned 64-bit inputs, and eight decimal identity values including 96-bit
+  extrema, high scales and signed zero. The tests cover once-only evaluation,
+  early return, await, faults, invalid calls and ordinary name precedence.
+  All 16 prior Numeric feature tests passed unchanged.
+- Bootstrap passed. The full checkout verifier passed documentation (186 files,
+  441 local links) and all 121 automation tests. The pinned MCR image pull
+  returned `Forbidden` before its isolated compiler stage could start.
+- The guarded compiler verifier exited 0 in a fresh short snapshot: 18 baseline
+  and 480 feature tests passed in 268/212 partitions (341,481/261,804-byte
+  reports). All 477 prior feature test identities were retained and three added.
+  Existing tests, dependencies, report guards and trusted verifiers remain
+  unchanged. Exact-head hosted checks and trusted failure/clean pilots remain
+  required.
