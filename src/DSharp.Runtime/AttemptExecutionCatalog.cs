@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace DSharp.Runtime;
 
 // An immutable, caller-supplied association for the internal attempt seam.
@@ -5,10 +7,10 @@ namespace DSharp.Runtime;
 // establish factory freshness, or prove current claim ownership.
 internal sealed class AttemptExecutionRecipe<TResult>
 {
-    private readonly Func<ClaimedAttempt, CancellationToken, Task<AttemptObservation<TResult>>> execute;
+    private readonly Func<ClaimedAttempt, Action<object>, CancellationToken, Task<AttemptObservation<TResult>>> execute;
 
     private AttemptExecutionRecipe(string implementation,
-        Func<ClaimedAttempt, CancellationToken, Task<AttemptObservation<TResult>>> execute)
+        Func<ClaimedAttempt, Action<object>, CancellationToken, Task<AttemptObservation<TResult>>> execute)
     {
         Implementation = implementation;
         this.execute = execute;
@@ -30,15 +32,29 @@ internal sealed class AttemptExecutionRecipe<TResult>
         ArgumentNullException.ThrowIfNull(createActor);
         ArgumentNullException.ThrowIfNull(handle);
         return new AttemptExecutionRecipe<TResult>(implementation,
-            (claim, token) => claim.ObserveOwnedWithContext(implementation, decode, configure, createActor, handle, token));
+            (claim, reserve, token) => claim.ObserveOwnedWithContext(implementation, decode, configure,
+                (context, scope) =>
+                {
+                    var actor = createActor(context, scope);
+                    if (actor is not null) reserve(actor);
+                    return actor!;
+                }, handle, token));
     }
 
-    internal Task<AttemptObservation<TResult>> Execute(ClaimedAttempt claim, CancellationToken token) => execute(claim, token);
+    internal Task<AttemptObservation<TResult>> Execute(ClaimedAttempt claim, Action<object> reserve, CancellationToken token) => execute(claim, reserve, token);
 }
 
 internal sealed class AttemptExecutionCatalog<TResult>
 {
     private readonly Dictionary<string, AttemptExecutionRecipe<TResult>> recipes = new(StringComparer.Ordinal);
+    private readonly ConditionalWeakTable<object, object> startedActors = new();
+    private static readonly object Marker = new();
+
+    private void ReserveActor(object actor)
+    {
+        if (!startedActors.TryAdd(actor, Marker))
+            throw new InvalidOperationException("The actor instance has already been used by this catalog.");
+    }
 
     internal AttemptExecutionCatalog(IEnumerable<AttemptExecutionRecipe<TResult>> recipes)
     {
@@ -56,6 +72,6 @@ internal sealed class AttemptExecutionCatalog<TResult>
         ArgumentNullException.ThrowIfNull(claim);
         if (!recipes.TryGetValue(claim.SelectedImplementation, out var recipe))
             throw new InvalidOperationException("The recorded implementation has no execution recipe.");
-        return recipe.Execute(claim, cancellationToken);
+        return recipe.Execute(claim, ReserveActor, cancellationToken);
     }
 }
