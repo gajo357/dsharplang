@@ -36,11 +36,9 @@ export function migrateDurationPrelude(trusted, candidate, baseSha) {
     [['src', 'DSharp.Compiler', 'DSharp.Compiler.csproj'], '93ef596b47a53fb79edc34daef1cd6d744da7df2d6d07e3aa1b05c65b9199062', '12d85dbba86bd4edd240a83d7a790a93add80db21eefc211e5584233fbf13522'],
     [['.github', 'ai', 'verify-compiler.mjs'], 'eb17423950328e8de6b40ac38ffda07370444e2bb711353dd092c189ecf966d8', '4636c1b0890d8b703ba1a76511707bdbd6cfede2c894e70c796434450bc5844f'],
     [['.github', 'ai', 'duration-prelude-resource.mjs'], null, '7afbfe07e9d8ba2376707d2436d77c334495f83a9c0c842e8692ba5bbe518282'],
-    [['.github', 'ai', 'tests', 'compiler-partition-migration.test.mjs'], '076d14d22516ab749a1609a367f59067f42d0770c4d529ee2b8b5502f633c210', 'b5e9788f0aff7331e74084bb92ee4ae443b38918ec1b44de71262db475491e1c']
+    [['.github', 'ai', 'tests', 'compiler-partition-migration.test.mjs'], '076d14d22516ab749a1609a367f59067f42d0770c4d529ee2b8b5502f633c210', 'b5e9788f0aff7331e74084bb92ee4ae443b38918ec1b44de71262db475491e1c'],
+    [['src', 'DSharp.Compiler', 'Prelude', 'Duration.ds'], null, 'd7aa8511cc3980962f282d683c6775e7bacfa0410c829c248554fa09ba2e3f08']
   ];
-  const source = ['src', 'DSharp.Compiler', 'Prelude', 'Duration.ds'];
-  checked(trusted, source, true);
-  checked(candidate, source);
   const changes = specs.map(([parts, oldHash, newHash]) => {
     const target = checked(trusted, parts, oldHash === null);
     const source = checked(candidate, parts);

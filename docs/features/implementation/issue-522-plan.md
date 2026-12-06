@@ -22,6 +22,14 @@ remove those two lines, retains all its assertions, and includes the exact
 reviewed test bytes in the same pinned, preflighted trusted migration. Both the
 candidate test and a migrated exact-base copy must pass.
 
+Hosted verification of the first draft exposed a second migration gap: the
+trusted project gained the resource declaration before trusted automation built
+the compiler, but its marker file was absent. Repair the same migration by
+preflighting the exact reviewed marker bytes and installing them only into the
+temporary trusted checkout. Test the installed bytes and reject missing,
+altered, symlinked or already-present marker inputs before any writes. Preserve
+the normal staging helper's ability to copy later candidate marker bytes.
+
 This is setup only. It does not implement or bind Duration semantics, change
 wire behavior, modify dependencies or close #79.
 
@@ -176,3 +184,24 @@ exact-head hosted trusted checks before a later review. Open one draft PR.
 - The pre-existing untracked checkout `r/` was not removed or overwritten;
   its read-only path/content digest matched the value recorded before this work.
   No public Duration binding, semantic operation or codec is introduced.
+
+### Hosted failure repair evidence
+
+- The original exact-head hosted CI failed two trusted automation tests because
+  its migrated project referenced a marker missing from the trusted checkout.
+  The repair pins and copies the reviewed marker only after validating every
+  migration input and destination. Focused historical/staging/migration tests
+  passed 10/10, including missing, changed, symlinked and pre-existing marker
+  cases; rejected inputs left all existing trusted files unchanged.
+- An archive of the exact reviewed base was initialized as a temporary test
+  repository, migrated, and exercised with its original trusted `verify.sh`
+  against the candidate. All 121 trusted automation tests passed, including the
+  two checks that failed in CI. Locked restore then succeeded; the familiar MCR
+  `Forbidden` prevented the isolated stage. This local simulation does not
+  replace hosted exact-head trusted verification or its failure/clean pilots.
+- Candidate bootstrap and `verify.sh` passed documentation (191/470) and all
+  127 automation tests; locked restore succeeded and the same MCR restriction
+  prevented local isolation. The compiler, prelude, verifier and feature-test
+  sources match the snapshot used for the earlier 18+498 compiler run. No
+  compiler source or prior test was changed by this repair. The untracked
+  checkout `r/` path/content digest remained unchanged.

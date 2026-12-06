@@ -147,7 +147,7 @@ jobs:
             for path in candidate candidate/.github candidate/.github/ai candidate/.github/ai/migrate-duration-prelude.mjs; do
               test ! -L "$path"
             done
-            echo '4d78e8734abf7730607198a975710a46554f73fad5d32b15a66a655b7081e08b  candidate/.github/ai/migrate-duration-prelude.mjs' | sha256sum --check --status
+            echo '843a2848adfad9766b2f2bca15973582ba58096c8eec1d81f90337be6e4cd2e8  candidate/.github/ai/migrate-duration-prelude.mjs' | sha256sum --check --status
             node candidate/.github/ai/migrate-duration-prelude.mjs trusted candidate "$BASE_SHA"
           fi
       - name: Verify candidate with the base harness when available

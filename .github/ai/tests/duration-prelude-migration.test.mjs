@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { migrateDurationPrelude } from '../migrate-duration-prelude.mjs';
@@ -13,6 +13,7 @@ const helper = Buffer.from('Ly8gU3RhZ2Ugb25seSB0aGUgcmV2aWV3ZWQgY29tcGlsZXItb3du
 const partition = Buffer.from('aW1wb3J0IGFzc2VydCBmcm9tICdub2RlOmFzc2VydC9zdHJpY3QnOwppbXBvcnQgeyBjcmVhdGVIYXNoIH0gZnJvbSAnbm9kZTpjcnlwdG8nOwppbXBvcnQgeyBta2R0ZW1wU3luYywgbWtkaXJTeW5jLCByZWFkRmlsZVN5bmMsIHJlbmFtZVN5bmMsIHJtU3luYywgc3ltbGlua1N5bmMsIHdyaXRlRmlsZVN5bmMgfSBmcm9tICdub2RlOmZzJzsKaW1wb3J0IHsgdG1wZGlyIH0gZnJvbSAnbm9kZTpvcyc7CmltcG9ydCB7IGpvaW4gfSBmcm9tICdub2RlOnBhdGgnOwppbXBvcnQgdGVzdCBmcm9tICdub2RlOnRlc3QnOwppbXBvcnQgeyBtaWdyYXRlQ29tcGlsZXJQYXJ0aXRpb25zIH0gZnJvbSAnLi4vbWlncmF0ZS1jb21waWxlci1wYXJ0aXRpb25zLm1qcyc7Cgpjb25zdCBiYXNlPSdmMWIyNmYzZGRiMmNhNjdiMjE3MzU3NDA1ZmE1YjU0MDY3NmNjZTNiJzsKY29uc3Qgcm9vdD1uZXcgVVJMKCcuLi8uLi8uLicsaW1wb3J0Lm1ldGEudXJsKS5wYXRobmFtZTsKY29uc3QgcGF0aHM9WycuZ2l0aHViL2FpL3ZlcmlmeS1jb21waWxlci5tanMnLCcuZ2l0aHViL2FpL3Rlc3RzL2NvbXBpbGVyLW1vdW50LW1pZ3JhdGlvbi50ZXN0Lm1qcycsJy5naXRodWIvYWkvdGVzdHMvY29tcGlsZXItb3V0cHV0LW1pZ3JhdGlvbi50ZXN0Lm1qcycsJy5naXRodWIvYWkvdGVzdHMvY29tcGlsZXItYXNzZW1ibHktbWlncmF0aW9uLnRlc3QubWpzJ107CmNvbnN0IHNuYXBzaG90cz1bJy5naXRodWIvYWkvdGVzdHMvZml4dHVyZXMvcHJlcGFydGl0aW9uLXZlcmlmaWVyLnR4dCcsJy5naXRodWIvYWkvdGVzdHMvZml4dHVyZXMvcHJlcGFydGl0aW9uLW1vdW50LXRlc3QudHh0JywnLmdpdGh1Yi9haS90ZXN0cy9maXh0dXJlcy9wcmVwYXJ0aXRpb24tb3V0cHV0LXRlc3QudHh0J107CmNvbnN0IHByb3Bvc2VkPXBhdGhzLm1hcChwPT5yZWFkRmlsZVN5bmMoam9pbihyb290LHApLCd1dGY4JykpOwpjb25zdCBvcmlnaW5hbHM9c25hcHNob3RzLm1hcChwPT5yZWFkRmlsZVN5bmMoam9pbihyb290LHApLCd1dGY4JykpOwpvcmlnaW5hbHMucHVzaChwcm9wb3NlZFszXS5yZXBsYWNlKCJyZWFkRmlsZVN5bmMobmV3IFVSTCgnLi9maXh0dXJlcy9wcmVwYXJ0aXRpb24tdmVyaWZpZXIudHh0JywgaW1wb3J0Lm1ldGEudXJsKSwgJ3V0ZjgnKSIsICJyZWFkRmlsZVN5bmMobmV3IFVSTCgnLi4vdmVyaWZ5LWNvbXBpbGVyLm1qcycsIGltcG9ydC5tZXRhLnVybCksICd1dGY4JykiKS5yZXBsYWNlKCJyZWFkRmlsZVN5bmMobmV3IFVSTCgnLi9maXh0dXJlcy9wcmVwYXJ0aXRpb24tb3V0cHV0LXRlc3QudHh0JywgaW1wb3J0Lm1ldGEudXJsKSwgJ3V0ZjgnKSIsICJyZWFkRmlsZVN5bmMobmV3IFVSTCgnLi9jb21waWxlci1vdXRwdXQtbWlncmF0aW9uLnRlc3QubWpzJywgaW1wb3J0Lm1ldGEudXJsKSwgJ3V0ZjgnKSIpKTsKZnVuY3Rpb24gZml4dHVyZSgpewogY29uc3QgZGlyPW1rZHRlbXBTeW5jKGpvaW4odG1wZGlyKCksJ2NvbXBpbGVyLXBhcnRpdGlvbi1taWdyYXRpb24tJykpLHRydXN0ZWQ9am9pbihkaXIsJ3RydXN0ZWQnKSxjYW5kaWRhdGU9am9pbihkaXIsJ2NhbmRpZGF0ZScpOwogZm9yKGNvbnN0IGQgb2YgW3RydXN0ZWQsY2FuZGlkYXRlXSlta2RpclN5bmMoam9pbihkLCcuZ2l0aHViL2FpL3Rlc3RzJykse3JlY3Vyc2l2ZTp0cnVlfSk7CiBta2RpclN5bmMoam9pbihjYW5kaWRhdGUsJy5naXRodWIvYWkvdGVzdHMvZml4dHVyZXMnKSk7CiBmb3IobGV0IGk9MDtpPHBhdGhzLmxlbmd0aDtpKyspe3dyaXRlRmlsZVN5bmMoam9pbih0cnVzdGVkLHBhdGhzW2ldKSxvcmlnaW5hbHNbaV0pO3dyaXRlRmlsZVN5bmMoam9pbihjYW5kaWRhdGUscGF0aHNbaV0pLHByb3Bvc2VkW2ldKTt9CiBmb3IoY29uc3QgcCBvZiBzbmFwc2hvdHMpd3JpdGVGaWxlU3luYyhqb2luKGNhbmRpZGF0ZSxwKSxyZWFkRmlsZVN5bmMoam9pbihyb290LHApKSk7CiByZXR1cm4ge2Rpcix0cnVzdGVkLGNhbmRpZGF0ZX07Cn0KdGVzdCgnZXhhY3QgYmFzZSBtaWdyYXRlcyBwaW5uZWQgdmVyaWZpZXIgYW5kIGhpc3RvcmljYWwgZml4dHVyZXMnLCgpPT57CiBjb25zdCBmPWZpeHR1cmUoKTt0cnl7CiAgYXNzZXJ0LmVxdWFsKG1pZ3JhdGVDb21waWxlclBhcnRpdGlvbnMoZi50cnVzdGVkLGYuY2FuZGlkYXRlLCcwJy5yZXBlYXQoNDApKSxmYWxzZSk7CiAgYXNzZXJ0LmRlZXBFcXVhbChwYXRocy5tYXAocD0+cmVhZEZpbGVTeW5jKGpvaW4oZi50cnVzdGVkLHApLCd1dGY4JykpLG9yaWdpbmFscyk7CiAgYXNzZXJ0LmVxdWFsKG1pZ3JhdGVDb21waWxlclBhcnRpdGlvbnMoZi50cnVzdGVkLGYuY2FuZGlkYXRlLGJhc2UpLHRydWUpOwogIGFzc2VydC5kZWVwRXF1YWwocGF0aHMubWFwKHA9PnJlYWRGaWxlU3luYyhqb2luKGYudHJ1c3RlZCxwKSwndXRmOCcpKSxwcm9wb3NlZCk7CiAgZm9yKGxldCBpPTA7aTxzbmFwc2hvdHMubGVuZ3RoO2krKylhc3NlcnQuZXF1YWwocmVhZEZpbGVTeW5jKGpvaW4oZi50cnVzdGVkLHNuYXBzaG90c1tpXSksJ3V0ZjgnKSxvcmlnaW5hbHNbaV0pOwogIGFzc2VydC50aHJvd3MoKCk9Pm1pZ3JhdGVDb21waWxlclBhcnRpdGlvbnMoZi50cnVzdGVkLGYuY2FuZGlkYXRlLGJhc2UpLC9VbmV4cGVjdGVkIHRydXN0ZWQvKTsKIH1maW5hbGx5e3JtU3luYyhmLmRpcix7cmVjdXJzaXZlOnRydWUsZm9yY2U6dHJ1ZX0pO30KfSk7CnRlc3QoJ3VuZXhwZWN0ZWQgdHJ1c3RlZCwgY2FuZGlkYXRlIG9yIHNuYXBzaG90IGJ5dGVzIGZhaWwgYmVmb3JlIHdyaXRpbmcnLCgpPT57CiBmb3IoY29uc3QgW3NpZGUscF0gb2YgWy4uLnBhdGhzLm1hcChwPT5bJ3RydXN0ZWQnLHBdKSwuLi5wYXRocy5tYXAocD0+WydjYW5kaWRhdGUnLHBdKSwuLi5zbmFwc2hvdHMubWFwKHA9PlsnY2FuZGlkYXRlJyxwXSldKXsKICBjb25zdCBmPWZpeHR1cmUoKTt0cnl7CiAgIGNvbnN0IHRhcmdldD1qb2luKGZbc2lkZV0scCk7d3JpdGVGaWxlU3luYyh0YXJnZXQscmVhZEZpbGVTeW5jKHRhcmdldCwndXRmOCcpKydcbi8vIGNoYW5nZWRcbicpOwogICBjb25zdCBiZWZvcmU9cGF0aHMubWFwKHg9PnJlYWRGaWxlU3luYyhqb2luKGYudHJ1c3RlZCx4KSwndXRmOCcpKTsKICAgYXNzZXJ0LnRocm93cygoKT0+bWlncmF0ZUNvbXBpbGVyUGFydGl0aW9ucyhmLnRydXN0ZWQsZi5jYW5kaWRhdGUsYmFzZSksL1VuZXhwZWN0ZWQvKTsKICAgYXNzZXJ0LmRlZXBFcXVhbChwYXRocy5tYXAoeD0+cmVhZEZpbGVTeW5jKGpvaW4oZi50cnVzdGVkLHgpLCd1dGY4JykpLGJlZm9yZSk7CiAgIGFzc2VydC50aHJvd3MoKCk9PnJlYWRGaWxlU3luYyhqb2luKGYudHJ1c3RlZCxzbmFwc2hvdHNbMF0pKSwvRU5PRU5ULyk7CiAgfWZpbmFsbHl7cm1TeW5jKGYuZGlyLHtyZWN1cnNpdmU6dHJ1ZSxmb3JjZTp0cnVlfSk7fQogfQp9KTsKdGVzdCgnc3ltbGlua2VkIGZpbGVzLCBkaXJlY3RvcmllcyBhbmQgZXhpc3RpbmcgZGVzdGluYXRpb24gYXJlIHJlamVjdGVkJywoKT0+ewogZm9yKGNvbnN0IFtzaWRlLHBdIG9mIFtbJ3RydXN0ZWQnLHBhdGhzWzBdXSxbJ2NhbmRpZGF0ZScscGF0aHNbMF1dLFsnY2FuZGlkYXRlJyxzbmFwc2hvdHNbMF1dLFsndHJ1c3RlZCcsJy5naXRodWIvYWkvdGVzdHMnXSxbJ2NhbmRpZGF0ZScsJy5naXRodWIvYWkvdGVzdHMvZml4dHVyZXMnXV0pewogIGNvbnN0IGY9Zml4dHVyZSgpO3RyeXsKICAgY29uc3QgdGFyZ2V0PWpvaW4oZltzaWRlXSxwKSxzYXZlZD10YXJnZXQrJy5zYXZlZCc7cmVuYW1lU3luYyh0YXJnZXQsc2F2ZWQpO3N5bWxpbmtTeW5jKHNhdmVkLHRhcmdldCxwLmVuZHNXaXRoKCcubWpzJyl8fHAuZW5kc1dpdGgoJy50eHQnKT8nZmlsZSc6J2RpcicpOwogICBhc3NlcnQudGhyb3dzKCgpPT5taWdyYXRlQ29tcGlsZXJQYXJ0aXRpb25zKGYudHJ1c3RlZCxmLmNhbmRpZGF0ZSxiYXNlKSwvVW5zYWZlIHZlcmlmaWVyLyk7CiAgfWZpbmFsbHl7cm1TeW5jKGYuZGlyLHtyZWN1cnNpdmU6dHJ1ZSxmb3JjZTp0cnVlfSk7fQogfQogY29uc3QgZj1maXh0dXJlKCk7dHJ5e21rZGlyU3luYyhqb2luKGYudHJ1c3RlZCwnLmdpdGh1Yi9haS90ZXN0cy9maXh0dXJlcycpKTthc3NlcnQudGhyb3dzKCgpPT5taWdyYXRlQ29tcGlsZXJQYXJ0aXRpb25zKGYudHJ1c3RlZCxmLmNhbmRpZGF0ZSxiYXNlKSwvVW5leHBlY3RlZCB0cnVzdGVkIGZpeHR1cmUvKTt9ZmluYWxseXtybVN5bmMoZi5kaXIse3JlY3Vyc2l2ZTp0cnVlLGZvcmNlOnRydWV9KTt9Cn0pOwp0ZXN0KCdDSSBwaW5zIG1pZ3JhdGlvbiBhbmQgdHJ1c3RlZCBleGFjdCBiYXNlJywoKT0+ewogY29uc3Qgc291cmNlPXJlYWRGaWxlU3luYyhuZXcgVVJMKCcuLi9taWdyYXRlLWNvbXBpbGVyLXBhcnRpdGlvbnMubWpzJyxpbXBvcnQubWV0YS51cmwpKTsKIGNvbnN0IHdvcmtmbG93PXJlYWRGaWxlU3luYyhuZXcgVVJMKCcuLi8uLi93b3JrZmxvd3MvY2kueW1sJyxpbXBvcnQubWV0YS51cmwpLCd1dGY4Jyk7CiBhc3NlcnQod29ya2Zsb3cuaW5jbHVkZXMoY3JlYXRlSGFzaCgnc2hhMjU2JykudXBkYXRlKHNvdXJjZSkuZGlnZXN0KCdoZXgnKSsnICBjYW5kaWRhdGUvLmdpdGh1Yi9haS9taWdyYXRlLWNvbXBpbGVyLXBhcnRpdGlvbnMubWpzJykpOwogYXNzZXJ0KHdvcmtmbG93LmluY2x1ZGVzKCciJytiYXNlKyciJykpO2Fzc2VydCh3b3JrZmxvdy5pbmNsdWRlcygnZ2l0IC1DIHRydXN0ZWQgcmV2LXBhcnNlIEhFQUQnKSk7Cn0pOwo=', 'base64').toString();
 const paths = ['src/DSharp.Compiler/DSharp.Compiler.csproj', '.github/ai/verify-compiler.mjs', '.github/ai/duration-prelude-resource.mjs', '.github/ai/tests/compiler-partition-migration.test.mjs'];
 const source = 'src/DSharp.Compiler/Prelude/Duration.ds';
+const marker = 'module DurationSetup\n\n// Packaging marker only. This is not a public Duration binding or API.\nfn marker(): int { 17 }\n';
 const projectAddition = '    <EmbeddedResource Include="Prelude/Duration.ds" LogicalName="DSharp.Compiler.Prelude.Duration.ds" />\n';
 const importAddition = "import { stageDurationPreludeResource } from './duration-prelude-resource.mjs';\n";
 const callAddition = '  stageDurationPreludeResource(candidate, stage);\n';
@@ -32,7 +33,7 @@ function setup() {
   put(candidate, paths[0], proposedProject); put(candidate, paths[1], proposedVerifier); put(candidate, paths[2], helper);
   put(trusted, paths[3], partition); put(candidate, paths[3], proposedPartition);
   mkdirSync(join(trusted, 'src/DSharp.Compiler/Prelude'));
-  put(candidate, source, 'module DurationSetup\nfn marker(): int { 17 }\n');
+  put(candidate, source, marker);
   return { root, trusted, candidate };
 }
 function snapshot(root) { return [paths[0], paths[1], paths[3]].map(p => readFileSync(join(root, p), 'utf8')); }
@@ -45,11 +46,12 @@ test('exact reviewed migration changes only the intended trusted inputs', () => 
     assert.equal(migrateDurationPrelude(trusted, candidate, base), true);
     assert.deepEqual(snapshot(trusted), [proposedProject, proposedVerifier, proposedPartition]);
     assert.equal(readFileSync(join(trusted, paths[2]), 'utf8'), helper);
+    assert.equal(readFileSync(join(trusted, source), 'utf8'), marker);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
 test('changed or unsafe inputs and existing helper fail before any writes', () => {
-  for (const scenario of ['trusted-project', 'trusted-verifier', 'candidate-project', 'candidate-verifier', 'candidate-helper', 'trusted-partition', 'candidate-partition', 'missing-source', 'source-symlink', 'existing-source', 'existing-helper', 'helper-symlink', 'parent-symlink']) {
+  for (const scenario of ['trusted-project', 'trusted-verifier', 'candidate-project', 'candidate-verifier', 'candidate-helper', 'trusted-partition', 'candidate-partition', 'missing-source', 'changed-source', 'source-symlink', 'existing-source', 'existing-helper', 'helper-symlink', 'parent-symlink']) {
     const { root, trusted, candidate } = setup();
     try {
       if (scenario === 'trusted-project') put(trusted, paths[0], project + 'x');
@@ -60,6 +62,7 @@ test('changed or unsafe inputs and existing helper fail before any writes', () =
       if (scenario === 'trusted-partition') put(trusted, paths[3], partition + 'x');
       if (scenario === 'candidate-partition') put(candidate, paths[3], proposedPartition + 'x');
       if (scenario === 'missing-source') rmSync(join(candidate, source));
+      if (scenario === 'changed-source') put(candidate, source, marker + '// changed\n');
       if (scenario === 'source-symlink') { rmSync(join(candidate, source)); symlinkSync(join(trusted, paths[0]), join(candidate, source)); }
       if (scenario === 'existing-source') put(trusted, source, 'unrelated');
       if (scenario === 'existing-helper') put(trusted, paths[2], 'unrelated');
@@ -72,6 +75,8 @@ test('changed or unsafe inputs and existing helper fail before any writes', () =
       const before = snapshot(trusted);
       assert.throws(() => migrateDurationPrelude(trusted, candidate, base), scenario);
       assert.deepEqual(snapshot(trusted), before, scenario);
+      assert.equal(existsSync(join(trusted, source)), scenario === 'existing-source', scenario);
+      assert.equal(existsSync(join(trusted, paths[2])), scenario === 'existing-helper', scenario);
     } finally { rmSync(root, { recursive: true, force: true }); }
   }
 });
