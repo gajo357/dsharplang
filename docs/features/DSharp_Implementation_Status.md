@@ -1072,7 +1072,11 @@ in-flight outcome. Generated-code coverage also checks nested asynchronous
 cleanup after cancellation and competing body/cleanup faults: the inner release
 finishes before outer release starts, each is awaited, and the outermost fault
 wins. When inner acquisition fails, only the already acquired outer resource is
-released. Handles cannot escape; async operations are immediately awaited.
+released. A separate generated-code test confirms that asynchronous release is
+awaited before an early typed error or a propagated `Result` is observed; a
+propagated error skips later effects, successful propagation continues once,
+and a release fault replaces either typed error. Handles cannot escape; async
+operations are immediately awaited.
 Resource dependencies follow service dependency restrictions, and existing
 conservative return-inference rules apply. Provider-returned resources require
 the factory rules described below; owned results have the restricted transfer
