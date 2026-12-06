@@ -777,3 +777,48 @@ passed all 66 original automation tests in a disposable committed snapshot.
 Full isolated verification restored
 but the local pinned MCR pull again returned `Forbidden` before container start;
 the exact-head hosted checks remain required.
+
+## Next slice: reject actor instance reuse in a catalog, before implementation
+
+Base: `739fa84c681ad077631c1005636304fc49847c38`. #56 requires a fresh actor
+per attempt; the new catalog still accepts the same caller-supplied instance
+for multiple claims. Give each catalog a weak, reference-identity set of actors
+it has started. Atomically reject a repeated instance before Handle and report
+it as setup failure while still awaiting acquired-resource cleanup. The set must
+not extend actor lifetime, and one catalog must reject reuse across recipes,
+including concurrent starts and after a prior attempt completes. Preserve all
+existing entry points and tests.
+
+This is a bounded misuse guard: it cannot prove that an object was newly
+constructed before its first use, prevent use outside this catalog, coordinate
+other catalogs, validate the identity-to-factory mapping, freeze callbacks or
+fence a claim. Production registry, binding and durable ownership remain with
+#58 and #64. No public API or policy is adopted.
+
+Affected files: `src/DSharp.Runtime/AttemptExecutionCatalog.cs`, a new
+`tests/runtime-features/AttemptCatalogFreshnessTests.cs`,
+`tests/features/AttemptCatalogFreshnessActorTests.cs`, this plan and the
+implementation status. Verify separate and concurrent repeated identities,
+independent actors, cross-recipe behavior, cleanup and exception attribution;
+keep checks, verifier, existing coverage and the report-size guard unchanged.
+Run focused and full runtime tests, bootstrap, `.github/ai/verify.sh`,
+`scripts/verify-compiler.sh` and the trusted exact-base runtime verifier;
+record command results and any isolation limits before opening one draft.
+
+### Verification for the catalog reuse guard
+
+- Focused runtime tests passed (2) and the generated-actor integration passed (1).
+  They exercise cross-recipe reuse while an attempt is suspended, reuse after
+  completion, distinct actors, setup-failure attribution and awaited cleanup.
+- Bootstrap passed; documentation checks passed (190 files, 470 links) and all
+  121 automation checks passed. The full local isolated verifier and an
+  exact-base runtime verification attempt staged and restored successfully but
+  the pinned MCR image pull returned `Forbidden` before container startup.
+- The compiler verifier passed 18 baseline and 494 feature tests (272/222);
+  all 493 prior feature identities were retained plus one new test.
+- In the checkout all 2 baseline and 395 runtime feature tests passed, but the
+  unchanged 512,000-byte guard rejected the 518,512-byte feature report. The
+  unchanged verifier passed 2+395 from a shorter source snapshot with matching
+  changed runtime/test inputs; its feature report was 507,452 bytes and retained
+  all 394 prior feature identities plus one. This does not replace the exact-head
+  hosted trusted base and real failure/clean verification.

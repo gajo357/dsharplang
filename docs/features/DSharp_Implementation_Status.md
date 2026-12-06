@@ -129,6 +129,10 @@ generated-actor tests cover distinct selections, one-start and cleanup. The
 catalog does not validate the supplied mapping or ensure factory freshness, and
 does not freeze callback captures or implement #58 registration, live fencing
 or durable execution.
+The catalog also rejects a previously observed actor object before invoking
+Handle again, even across its recipes, and awaits cleanup on rejection. Its weak
+reference-identity set does not retain actors. This detects reuse only within one
+catalog; it cannot prove first-use freshness or cover other catalogs or external use.
 
 An executed generated-actor host test connects two selected volatile claims to
 distinct context-bound dispatcher substitutes. It verifies independent
