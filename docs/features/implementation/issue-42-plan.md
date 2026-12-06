@@ -141,3 +141,53 @@ The local commands used the pinned 11.0.100 SDK on `PATH`,
 `DOTNET_CLI_HOME=/tmp/dsharp-dotnet11-home`,
 `NUGET_PACKAGES=/tmp/dsharp-dotnet11-packages`, and
 `npm_config_cache=/tmp/dsharp-npm-cache` for sandbox-writable caches.
+
+## Concurrent async-lambda local control evidence — plan
+
+Base `fed3ed46c9da792efac21794c303747a6720c36a`. #42 AC2 requires
+`return` and `?` to remain local to an async lambda; #41 and #34 are closed.
+Existing delayed tests check final values, but do not independently observe
+whether each concurrent suspended invocation suppresses only its own later
+side effects while its caller resumes. This bounded evidence slice changes no
+language rule or compiler behavior. The old `codex/issue-42-async-lambdas`
+remote branch belongs to merged #164 and has no unmerged commits or open PR;
+it is preserved.
+
+1. Add `tests/features/AsyncLambdaLocalControlTests.cs` to execute generated
+   async closures under separately controlled incomplete tasks and event
+   callbacks. Prove business `Error` from lambda-local `?` suppresses the
+   lambda's remaining effects yet returns to the caller; prove an explicit
+   lambda-local `return` similarly suppresses later effects without returning
+   from the caller. A normal success, a fault and cancellation are controls.
+2. Complete three simultaneous invocations out of order and prove each retains
+   its own events, immutable capture, callback argument and task outcome. Assert checked error
+   type mismatch and unsafe captures remain rejected, alongside all old tests.
+   AC1 is covered by the typed contextual closure, AC2 by control/effect and
+   diagnostics checks, and AC3 only by awaited closure execution: task-valued
+   immutable collections and their separate decision remain unchanged.
+3. Update this plan and implementation status only with observed results,
+   including #50's confirmed owner closure without claiming its unimplemented
+   nullable or composite forms now work. Run
+   the focused tests, bootstrap, full verification and guarded compiler checks;
+   record the exact results and any isolation limitation. Leave #42 open.
+
+Verification on this slice:
+
+- Both focused tests passed. The generated host completes three suspended
+  invocations out of order with distinct immutable captures and callback
+  arguments. Lambda-local propagation and early return suppress the correct
+  effects while the caller resumes; fault and cancellation stop later effects.
+  Invalid error-type propagation and builder capture produced DS2025 and
+  DS2026. An initial test attempted to capture a callback and correctly hit
+  DS2026; passing it as an argument preserved that existing restriction.
+- `bash .github/ai/bootstrap.sh` passed. `bash .github/ai/verify.sh` passed
+  documentation and all 121 automation tests, then could not start its local
+  isolated compiler stage because the pinned image download returned
+  `Forbidden`. No local isolated compiler or runtime pass is claimed.
+- `bash scripts/verify-compiler.sh` passed locked restore/build, 18 compiler
+  acceptance tests and 490 feature tests in guarded 270/220 partitions. The
+  348799- and 275575-byte reports retained all 488 prior feature test IDs and
+  added two. The superseded run was stopped after strengthening the exact
+  diagnostics; these are the results from the final test source. Existing
+  compiler and test files were unchanged. Hosted exact-head checks and trusted
+  verifier pilots remain required before merge.
