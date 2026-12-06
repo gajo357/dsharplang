@@ -1,5 +1,39 @@
 # Issue 45: Scoped resource lifetime
 
+## Nested asynchronous cleanup evidence, before implementation
+
+Base: `45c350cbd3fb8745ee923c401e9f94522f4af44a`. #45 requires every
+successful acquisition to be released once, asynchronous release to be awaited,
+and the last cleanup failure to supersede an in-flight outcome, following C#
+nesting. Existing evidence covers nested synchronous cleanup and individual
+asynchronous cleanup. Add generated-code tests with independently controlled
+inner and outer release tasks to check reverse ordering, suspension, body
+cancellation and faults, competing cleanup faults, and failed inner acquisition.
+Add `tests/features/NestedAsyncResourceCleanupTests.cs` and update this plan and
+implementation status. Prerequisites #17, #41, #43 and #44 are closed. Keep all
+existing assertions and compiler behavior. Do not claim host/provider integration
+or complete the separate #240 fixture migration. No public decision is needed for
+this evidence slice.
+
+Run the focused generated-code test, bootstrap, the repository verifier, and the
+compiler verifier. Record actual results, including any isolated environment
+limitation; require exact-head hosted trusted checks before readiness.
+
+Verification on this slice:
+
+- The focused new test and the existing scoped-resource test passed together.
+  An initial full run exposed a generated-assembly identity collision with the
+  existing test; the new harness received its own assembly name, preserving all
+  existing assertions, before rerunning both and the complete compiler check.
+- `bash .github/ai/bootstrap.sh` passed with the pinned SDK. The repository
+  verifier passed documentation (187 files, 445 links) and all 121 automation
+  checks before the harness identity repair, then could not pull its pinned MCR
+  image (`Forbidden`); it did not establish local isolated compiler or runtime
+  evidence. Hosted exact-head trusted checks remain required.
+- On the repaired source, `bash scripts/verify-compiler.sh` exited successfully:
+  18 compiler and 491 feature tests passed (270/221 partitions). All 490 prior
+  feature test identities were retained and one new identity was added.
+
 ## Inline provider factories before actor Invoke, before implementation
 
 Base: `39cd42f68ff0c49ae0c91fb18752b39419c9ed13`. #45 requires immediate

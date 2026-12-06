@@ -1068,7 +1068,11 @@ The first slice of [#45](https://github.com/gajo357/dsharplang/issues/45) adds
 fresh, directly constructed D# resources with `using` declarations and braced
 scopes. Cleanup runs once on tested exits, including async suspension, typed
 errors, faults and cancellation. Following C#, a cleanup exception replaces any
-in-flight outcome. Handles cannot escape; async operations are immediately awaited.
+in-flight outcome. Generated-code coverage also checks nested asynchronous
+cleanup after cancellation and competing body/cleanup faults: the inner release
+finishes before outer release starts, each is awaited, and the outermost fault
+wins. When inner acquisition fails, only the already acquired outer resource is
+released. Handles cannot escape; async operations are immediately awaited.
 Resource dependencies follow service dependency restrictions, and existing
 conservative return-inference rules apply. Provider-returned resources require
 the factory rules described below; owned results have the restricted transfer
