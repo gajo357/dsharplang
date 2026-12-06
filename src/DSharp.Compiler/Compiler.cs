@@ -206,7 +206,7 @@ public sealed record BoundListFoldPartial(BoundExpression Receiver, string Recei
 public sealed record BoundNumericToByte(BoundExpression Argument, string SourceType, string ErrorType, string Type) : BoundExpression;
 public sealed record BoundNumericToFloat(BoundExpression Argument, string SourceType, string Type) : BoundExpression;
 public sealed record BoundNumericToFloat32(BoundExpression Argument, string SourceType, string ErrorType, string Type) : BoundExpression;
-public sealed record BoundNumericToDecimal(BoundExpression Argument, string SourceType, string Type) : BoundExpression;
+public sealed record BoundNumericToDecimal(BoundExpression Argument, string SourceType, string ErrorType, string Type) : BoundExpression;
 public sealed record BoundMapSetFactory(string Type, string Operation, IReadOnlyList<BoundExpression> Arguments) : BoundExpression;
 public sealed record BoundMapSetOperation(BoundExpression Receiver, string ReceiverType, string Operation, IReadOnlyList<BoundExpression> Arguments, string Type) : BoundExpression;
 public sealed record BoundMapSetPartial(BoundExpression Receiver, string ReceiverType, BoundExpression Key, string KeyType, string ValueType, string Type) : BoundExpression;
@@ -6308,12 +6308,12 @@ public static class Binder
                                 Fail("DS2012", call.Name, "Numeric.toDecimal requires exactly one numeric argument and no type arguments.");
                             var argument = BindExpression(call.Arguments[0]);
                             var sourceType = argument.Type == "<never>" ? KnownType(argument.Expression) : argument.Type;
-                            if (sourceType != "decimal" && (sourceType is null || !IntegerType(sourceType)))
-                                Fail("DS2026", call.Arguments[0].Token, "Numeric.toDecimal currently requires an integer or decimal value.");
+                            if (sourceType is not ("decimal" or "float32" or "float") && (sourceType is null || !IntegerType(sourceType)))
+                                Fail("DS2026", call.Arguments[0].Token, "Numeric.toDecimal requires a numeric value.");
                             resultUsed = true;
                             valueErrorUsed = true;
                             var result = resultSymbol + "<decimal," + valueErrorSymbol + ">";
-                            return (new BoundNumericToDecimal(argument.Expression, sourceType!, result),
+                            return (new BoundNumericToDecimal(argument.Expression, sourceType!, valueErrorSymbol, result),
                                 argument.Type == "<never>" ? "<never>" : result);
                         }
                         if (call.Name.Text == syntax.NumericFloat32Symbol && !locals.ContainsKey(call.Name.Text))
@@ -9696,8 +9696,72 @@ public static class CSharpEmitter
                         if (success < 0) throw new InvalidOperationException("Missing numeric success case.");
                         output.Append("            ").Append(HelperResult(decimalConversion.Type, decimalConversion)).Append(" ").Append(decimalHelper).Append(HelperBody(decimalConversion));
                         var argument = EmitExpression(decimalConversion.Argument);
-                        output.Append("            ").Append(CType(decimalConversion.SourceType)).Append(" ").Append(input).Append(" = ").Append(argument).Append(";\n")
-                            .Append("            return ").Append(CType(decimalConversion.Type)).Append(".__dsharp_case_").Append(success.ToString(CultureInfo.InvariantCulture)).Append("((decimal)").Append(input).Append(");\n            }\n");
+                        output.Append("            ").Append(CType(decimalConversion.SourceType)).Append(" ").Append(input).Append(" = ").Append(argument).Append(";\n");
+                        var decimalResult = CType(decimalConversion.Type);
+                        var decimalSuccess = decimalResult + ".__dsharp_case_" + success.ToString(CultureInfo.InvariantCulture);
+                        if (decimalConversion.SourceType is "float32" or "float")
+                        {
+                            var errors = module.Unions.Single(union => union.Name == decimalConversion.ErrorType).Cases;
+                            var failure = cases.ToList().FindIndex(item => item.Name == "Error");
+                            var nonFinite = errors.ToList().FindIndex(item => item.Name == "NonFinite");
+                            var range = errors.ToList().FindIndex(item => item.Name == "OutOfRange");
+                            if (failure < 0 || nonFinite < 0 || range < 0) throw new InvalidOperationException("Missing numeric error cases.");
+                            var fail = decimalResult + ".__dsharp_case_" + failure.ToString(CultureInfo.InvariantCulture);
+                            var error = CType(decimalConversion.ErrorType);
+                            var nonFiniteCase = error + ".__dsharp_case_" + nonFinite.ToString(CultureInfo.InvariantCulture) + "()";
+                            var rangeCase = error + ".__dsharp_case_" + range.ToString(CultureInfo.InvariantCulture) + "()";
+                            var p = "__dsharp_binary_decimal_" + id;
+                            // Enumerate the 29 bounded decimal scales against the exact binary rational.
+                            // Comparing exact distances also handles changes in coefficient precision.
+                            output.Append($$"""
+            double {{p}}_value = (double){{input}};
+            if (!global::System.Double.IsFinite({{p}}_value)) return {{fail}}({{nonFiniteCase}});
+            ulong {{p}}_bits = unchecked((ulong)global::System.BitConverter.DoubleToInt64Bits({{p}}_value));
+            int {{p}}_exp = (int)(({{p}}_bits >> 52) & 2047UL);
+            var {{p}}_n = new global::System.Numerics.BigInteger({{p}}_bits & ((1UL << 52) - 1));
+            if ({{p}}_exp != 0) {{p}}_n += global::System.Numerics.BigInteger.One << 52;
+            int {{p}}_shift = {{p}}_exp == 0 ? -1074 : {{p}}_exp - 1075;
+            var {{p}}_d = global::System.Numerics.BigInteger.One;
+            if ({{p}}_shift >= 0) {{p}}_n <<= {{p}}_shift; else {{p}}_d <<= -{{p}}_shift;
+            var {{p}}_max = (global::System.Numerics.BigInteger.One << 96) - 1;
+            if ({{p}}_n > {{p}}_max * {{p}}_d) return {{fail}}({{rangeCase}});
+            var {{p}}_best = global::System.Numerics.BigInteger.Zero;
+            var {{p}}_distance = global::System.Numerics.BigInteger.Zero;
+            int {{p}}_scale = 0;
+            bool {{p}}_has = false;
+            void {{p}}_consider(global::System.Numerics.BigInteger {{p}}_coefficient, int {{p}}_candidateScale, global::System.Numerics.BigInteger {{p}}_scaledNumerator, global::System.Numerics.BigInteger {{p}}_candidatePower)
+            {
+                if ({{p}}_coefficient > {{p}}_max) {{p}}_coefficient = {{p}}_max;
+                var {{p}}_candidateDistance = global::System.Numerics.BigInteger.Abs({{p}}_coefficient * {{p}}_d - {{p}}_scaledNumerator);
+                int {{p}}_comparison = {{p}}_has ? ({{p}}_candidateDistance * global::System.Numerics.BigInteger.Pow(10, {{p}}_scale)).CompareTo({{p}}_distance * {{p}}_candidatePower) : -1;
+                bool {{p}}_choose = {{p}}_comparison < 0;
+                if ({{p}}_comparison == 0)
+                {
+                    int {{p}}_commonScale = global::System.Math.Max({{p}}_candidateScale, {{p}}_scale);
+                    var {{p}}_current = {{p}}_coefficient * global::System.Numerics.BigInteger.Pow(10, {{p}}_commonScale - {{p}}_candidateScale);
+                    var {{p}}_prior = {{p}}_best * global::System.Numerics.BigInteger.Pow(10, {{p}}_commonScale - {{p}}_scale);
+                    {{p}}_choose = {{p}}_current != {{p}}_prior && {{p}}_current.IsEven && !{{p}}_prior.IsEven;
+                }
+                if ({{p}}_choose) { {{p}}_has = true; {{p}}_best = {{p}}_coefficient; {{p}}_distance = {{p}}_candidateDistance; {{p}}_scale = {{p}}_candidateScale; }
+            }
+            var {{p}}_power = global::System.Numerics.BigInteger.One;
+            for (int {{p}}_i = 0; {{p}}_i <= 28; {{p}}_i++)
+            {
+                var {{p}}_scaled = {{p}}_n * {{p}}_power;
+                var {{p}}_floor = {{p}}_scaled / {{p}}_d;
+                {{p}}_consider({{p}}_floor, {{p}}_i, {{p}}_scaled, {{p}}_power);
+                {{p}}_consider({{p}}_floor + 1, {{p}}_i, {{p}}_scaled, {{p}}_power);
+                {{p}}_power *= 10;
+            }
+            var {{p}}_mask = (global::System.Numerics.BigInteger.One << 32) - 1;
+            var {{p}}_result = new decimal(unchecked((int)(uint)({{p}}_best & {{p}}_mask)), unchecked((int)(uint)(({{p}}_best >> 32) & {{p}}_mask)), unchecked((int)(uint)(({{p}}_best >> 64) & {{p}}_mask)), ({{p}}_bits >> 63) != 0, (byte){{p}}_scale);
+            return {{decimalSuccess}}({{p}}_result);
+            }
+
+""");
+                        }
+                        else
+                            output.Append("            return ").Append(decimalSuccess).Append("((decimal)").Append(input).Append(");\n            }\n");
                         return HelperCall(decimalHelper, decimalConversion);
                     }
                     case BoundNumericToFloat32 narrowing:
