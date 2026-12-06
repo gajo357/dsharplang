@@ -326,3 +326,56 @@ failure/clean pilots remain required.
   Existing tests, dependencies, report guards and trusted verifiers remain
   unchanged. Exact-head hosted checks and trusted failure/clean pilots remain
   required.
+
+## Scoped slice: exact decimal to binary64
+
+Base `f8cea943feae33a2f65bc3e7e23f250dc36d04eb` includes the reviewed
+fractional-conversion decision and prior numeric slices. Extend `Numeric.toFloat`
+to checked decimal inputs, using DEC-01's exact mathematical value rounded to
+nearest binary64 with ties to even. Every nonzero decimal value is normal and
+inside finite binary64 range; decimal zero's sign representation remains
+unpromised. Preserve explicit import, checked source selection, once-only
+argument evaluation, normal fault propagation, ordinary name precedence and
+`Result<float, ValueError>`. Binary-to-decimal, decimal-to-binary32,
+representation guarantees, implicit conversions and #49 completion remain
+outside this slice.
+
+Generate bounded integer/rational rounding from decimal's 96-bit coefficient and
+scale without relying on a potentially inexact CLR decimal-to-double cast. Add
+independent generated-code tests that compare exact BigInteger rational distances
+to the returned binary64 and its immediate neighbors, check tie parity, extrema,
+scales, signs, deterministic coefficient samples and fault/await/evaluation.
+The prior #502 test temporarily rejects decimal: first verify that expectation's
+actual failure after enabling this source, then replace only that input with a
+still-invalid string, retaining all unrelated rejections. Update precise status.
+Keep all other tests, dependencies, guards and trusted verification unchanged.
+Run focused tests, bootstrap, full checkout verifier and guarded compiler
+verifier in a fresh short snapshot; record actual results, prior test identities
+and local isolation limit. Exact-head hosted checks and trusted failure/clean
+pilots remain required.
+
+### Verification
+
+- Before updating the temporary unsupported-input expectation, the existing
+  `ImportsUnsupportedSourcesAndUserPrecedenceAreChecked` test failed at
+  `Assert.Null` when `Numeric.toFloat(1m)` correctly compiled. Only that obsolete
+  rejection input was changed to a nonnumeric string; all unrelated rejections
+  remain. The two new decimal tests and three prior widening tests passed
+  together; all 16 other prior Numeric feature tests passed.
+- The independent oracle decodes each decimal and returned binary64 into exact
+  rationals, compares the exact distance to both adjacent binary64 values, and
+  requires even significand parity on ties. Generated code was checked for 14
+  boundary/special values and 1,024 deterministic signed coefficient/scale
+  inputs, including decimal extrema, minimum nonzero magnitudes and both integer
+  midpoint directions. Once-only evaluation, early return, await and faults were
+  executed; no signed-zero representation claim is made.
+- Bootstrap passed. The full checkout verifier passed documentation (186 files,
+  441 local links) and all 121 automation tests. The pinned MCR image pull
+  returned `Forbidden` before the isolated compiler stage could start.
+- The guarded compiler verifier exited 0 in a fresh short snapshot: 18 baseline
+  and 482 feature tests passed in 268/214 partitions (341,481/264,271-byte
+  reports). All 480 prior feature identities were retained and two added; one
+  prior identity has the single intentional assertion-input update above. Other
+  existing assertions, dependencies, report guards and trusted verifiers remain
+  unchanged. Exact-head hosted checks and trusted failure/clean pilots remain
+  required.

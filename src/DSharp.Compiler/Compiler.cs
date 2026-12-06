@@ -6336,8 +6336,8 @@ public static class Binder
                                 Fail("DS2012", call.Name, "Numeric.toFloat requires exactly one numeric argument and no type arguments.");
                             var argument = BindExpression(call.Arguments[0]);
                             var sourceType = argument.Type == "<never>" ? KnownType(argument.Expression) : argument.Type;
-                            if (sourceType is not ("float32" or "float") && (sourceType is null || !IntegerType(sourceType)))
-                                Fail("DS2026", call.Arguments[0].Token, "Numeric.toFloat currently requires an integer, float32 or float value.");
+                            if (sourceType is not ("float32" or "float" or "decimal") && (sourceType is null || !IntegerType(sourceType)))
+                                Fail("DS2026", call.Arguments[0].Token, "Numeric.toFloat requires a numeric value.");
                             resultUsed = true;
                             valueErrorUsed = true;
                             var result = resultSymbol + "<float," + valueErrorSymbol + ">";
@@ -9734,8 +9734,32 @@ public static class CSharpEmitter
                         if (success < 0) throw new InvalidOperationException("Missing numeric success case.");
                         output.Append("            ").Append(HelperResult(widening.Type, widening)).Append(" ").Append(floatHelper).Append(HelperBody(widening));
                         var argument = EmitExpression(widening.Argument);
-                        output.Append("            ").Append(CType(widening.SourceType)).Append(" ").Append(input).Append(" = ").Append(argument).Append(";\n")
-                            .Append("            return ").Append(CType(widening.Type)).Append(".__dsharp_case_").Append(success.ToString(CultureInfo.InvariantCulture)).Append("((double)").Append(input).Append(");\n            }\n");
+                        output.Append("            ").Append(CType(widening.SourceType)).Append(" ").Append(input).Append(" = ").Append(argument).Append(";\n");
+                        var successCall = CType(widening.Type) + ".__dsharp_case_" + success.ToString(CultureInfo.InvariantCulture);
+                        if (widening.SourceType == "decimal")
+                        {
+                            // Decimal's finite 96-bit coefficient and scale 0..28 fit
+                            // binary64's normal range. Round the exact rational once,
+                            // rather than relying on the backend's decimal-to-double cast.
+                            var p = "__dsharp_decimal_" + id;
+                            output.Append("            var ").Append(p).Append("_bits = global::System.Decimal.GetBits(").Append(input).Append(");\n")
+                                .Append("            var ").Append(p).Append("_n = new global::System.Numerics.BigInteger(unchecked((uint)").Append(p).Append("_bits[0])) + (new global::System.Numerics.BigInteger(unchecked((uint)").Append(p).Append("_bits[1])) << 32) + (new global::System.Numerics.BigInteger(unchecked((uint)").Append(p).Append("_bits[2])) << 64);\n")
+                                .Append("            if (").Append(p).Append("_n.IsZero) return ").Append(successCall).Append("(0d);\n")
+                                .Append("            var ").Append(p).Append("_d = global::System.Numerics.BigInteger.Pow(10, (").Append(p).Append("_bits[3] >> 16) & 255);\n")
+                                .Append("            int ").Append(p).Append("_e = checked((int)").Append(p).Append("_n.GetBitLength() - (int)").Append(p).Append("_d.GetBitLength());\n")
+                                .Append("            if (").Append(p).Append("_e >= 0 ? ").Append(p).Append("_n < (").Append(p).Append("_d << ").Append(p).Append("_e) : (").Append(p).Append("_n << -").Append(p).Append("_e) < ").Append(p).Append("_d) ").Append(p).Append("_e--;\n")
+                                .Append("            int ").Append(p).Append("_shift = 52 - ").Append(p).Append("_e;\n")
+                                .Append("            var ").Append(p).Append("_numerator = ").Append(p).Append("_shift >= 0 ? ").Append(p).Append("_n << ").Append(p).Append("_shift : ").Append(p).Append("_n;\n")
+                                .Append("            var ").Append(p).Append("_divisor = ").Append(p).Append("_shift >= 0 ? ").Append(p).Append("_d : ").Append(p).Append("_d << -").Append(p).Append("_shift;\n")
+                                .Append("            var ").Append(p).Append("_q = global::System.Numerics.BigInteger.DivRem(").Append(p).Append("_numerator, ").Append(p).Append("_divisor, out var ").Append(p).Append("_rem);\n")
+                                .Append("            var ").Append(p).Append("_twice = ").Append(p).Append("_rem << 1;\n")
+                                .Append("            if (").Append(p).Append("_twice > ").Append(p).Append("_divisor || (").Append(p).Append("_twice == ").Append(p).Append("_divisor && !").Append(p).Append("_q.IsEven)) ").Append(p).Append("_q++;\n")
+                                .Append("            if (").Append(p).Append("_q == (global::System.Numerics.BigInteger.One << 53)) { ").Append(p).Append("_q >>= 1; ").Append(p).Append("_e++; }\n")
+                                .Append("            ulong ").Append(p).Append("_out = ((ulong)(").Append(p).Append("_e + 1023) << 52) | (ulong)(").Append(p).Append("_q - (global::System.Numerics.BigInteger.One << 52));\n")
+                                .Append("            if ((").Append(p).Append("_bits[3] & global::System.Int32.MinValue) != 0) ").Append(p).Append("_out |= 1UL << 63;\n")
+                                .Append("            return ").Append(successCall).Append("(global::System.BitConverter.Int64BitsToDouble(unchecked((long)").Append(p).Append("_out)));\n            }\n");
+                        }
+                        else output.Append("            return ").Append(successCall).Append("((double)").Append(input).Append(");\n            }\n");
                         return HelperCall(floatHelper, widening);
                     }
                     case BoundNumericToByte conversion:
