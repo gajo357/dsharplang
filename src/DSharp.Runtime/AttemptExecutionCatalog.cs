@@ -44,17 +44,23 @@ internal sealed class AttemptExecutionRecipe<TResult>
     internal Task<AttemptObservation<TResult>> Execute(ClaimedAttempt claim, Action<object> reserve, CancellationToken token) => execute(claim, reserve, token);
 }
 
+// Shared by all catalog result types in this loaded runtime. Keys do not keep
+// actor objects alive; this does not track executions outside these catalogs.
+internal static class AttemptCatalogActors
+{
+    private static readonly ConditionalWeakTable<object, object> StartedActors = new();
+    private static readonly object Marker = new();
+
+    internal static void Reserve(object actor)
+    {
+        if (!StartedActors.TryAdd(actor, Marker))
+            throw new InvalidOperationException("The actor instance has already been used by an execution catalog.");
+    }
+}
+
 internal sealed class AttemptExecutionCatalog<TResult>
 {
     private readonly Dictionary<string, AttemptExecutionRecipe<TResult>> recipes = new(StringComparer.Ordinal);
-    private readonly ConditionalWeakTable<object, object> startedActors = new();
-    private static readonly object Marker = new();
-
-    private void ReserveActor(object actor)
-    {
-        if (!startedActors.TryAdd(actor, Marker))
-            throw new InvalidOperationException("The actor instance has already been used by this catalog.");
-    }
 
     internal AttemptExecutionCatalog(IEnumerable<AttemptExecutionRecipe<TResult>> recipes)
     {
@@ -72,6 +78,6 @@ internal sealed class AttemptExecutionCatalog<TResult>
         ArgumentNullException.ThrowIfNull(claim);
         if (!recipes.TryGetValue(claim.SelectedImplementation, out var recipe))
             throw new InvalidOperationException("The recorded implementation has no execution recipe.");
-        return recipe.Execute(claim, ReserveActor, cancellationToken);
+        return recipe.Execute(claim, AttemptCatalogActors.Reserve, cancellationToken);
     }
 }
