@@ -7097,7 +7097,8 @@ public static class Binder
                             // existing precedence. Keep only extensions with
                             // remaining parameters and resolve their callable
                             // type before creating a closure. An empty prefix
-                            // needs callable, pipe or grouped-call context.
+                            // also works without context when one visible
+                            // extension uniquely determines that type.
                             var availablePartials = extensionDeclarations.Where(extension => extension.Method.Name.Text == member.Member.Text &&
                                 (member.ExtensionCandidates is null || member.ExtensionCandidates.Contains(extension.Id)) &&
                                 signatures[extension.Id].Parameters[0].Type.Text == listReceiverType &&
@@ -7105,7 +7106,9 @@ public static class Binder
                             var contextualEmpty = member.Arguments.Count == 0 &&
                                 (expectedResult is not null && GenericTypes.TryParse(expectedResult, out var expectedEmpty) && expectedEmpty.IsFunction && !expectedEmpty.IsNullable ||
                                  pipeInputType is not null || pipeNullInput || groupedArgumentTypes is not null);
-                            if ((member.Arguments.Count > 0 || contextualEmpty) && availablePartials.Length > 0 && DataType(listReceiverType) && !RealMemberApplicable())
+                            var uniqueEmpty = member.Arguments.Count == 0 && expectedResult is null &&
+                                pipeInputType is null && !pipeNullInput && groupedArgumentTypes is null && availablePartials.Length == 1;
+                            if ((member.Arguments.Count > 0 || contextualEmpty || uniqueEmpty) && availablePartials.Length > 0 && DataType(listReceiverType) && !RealMemberApplicable())
                             {
                                 bool RealPartialApplicable()
                                 {

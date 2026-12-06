@@ -140,7 +140,7 @@ public sealed class E197
     {
         string[] invalid =
         [
-            "extend int { fn add(self, value: int): int { self + value } }\nfn bad(): Unit { let p = 1.add()\n () }",
+            "extend int { fn add(self, value: int): int { self + value }\n fn add(self, value: string): int { self } }\nfn bad(): Unit { let p = 1.add()\n () }",
             "extend int { fn add(self, value: int): int { self + value } }\nfn bad(): Unit { let p: (bool)->int = 1.add()\n () }",
             "extend int { fn add(self, value: int): int { self + value } }\nfn bad(): int { true |> 1.add() }",
             "extend int { fn add(self, value: int): int { self + value } }\nfn bad(): int { (1.add())(2,3) }",
