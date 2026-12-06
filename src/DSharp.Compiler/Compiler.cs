@@ -206,6 +206,7 @@ public sealed record BoundListFoldPartial(BoundExpression Receiver, string Recei
 public sealed record BoundNumericToByte(BoundExpression Argument, string SourceType, string ErrorType, string Type) : BoundExpression;
 public sealed record BoundNumericToFloat(BoundExpression Argument, string SourceType, string Type) : BoundExpression;
 public sealed record BoundNumericToFloat32(BoundExpression Argument, string SourceType, string ErrorType, string Type) : BoundExpression;
+public sealed record BoundNumericToDecimal(BoundExpression Argument, string SourceType, string Type) : BoundExpression;
 public sealed record BoundMapSetFactory(string Type, string Operation, IReadOnlyList<BoundExpression> Arguments) : BoundExpression;
 public sealed record BoundMapSetOperation(BoundExpression Receiver, string ReceiverType, string Operation, IReadOnlyList<BoundExpression> Arguments, string Type) : BoundExpression;
 public sealed record BoundMapSetPartial(BoundExpression Receiver, string ReceiverType, BoundExpression Key, string KeyType, string ValueType, string Type) : BoundExpression;
@@ -348,6 +349,7 @@ public sealed record ModuleSyntax(Token Name, IReadOnlyList<FunctionSyntax> Func
     internal string? NumericByteSymbol { get; init; }
     internal string? NumericFloatSymbol { get; init; }
     internal string? NumericFloat32Symbol { get; init; }
+    internal string? NumericDecimalSymbol { get; init; }
 }
 public sealed record BoundLocal(string Name, int Value, string? InitializerLocal)
 {
@@ -3151,6 +3153,9 @@ public static class Binder
                 if (expression is CallSyntax float32Call && float32Call.Name.Text == syntax.NumericFloat32Symbol &&
                     !names.Contains(float32Call.Name.Text) && float32Call.TypeArguments.Count == 0 && float32Call.Arguments.Count == 1)
                     return resultSymbol + "<float32," + valueErrorSymbol + ">";
+                if (expression is CallSyntax decimalCall && decimalCall.Name.Text == syntax.NumericDecimalSymbol &&
+                    !names.Contains(decimalCall.Name.Text) && decimalCall.TypeArguments.Count == 0 && decimalCall.Arguments.Count == 1)
+                    return resultSymbol + "<decimal," + valueErrorSymbol + ">";
                 if (expression is ConditionalMemberCallSyntax conditional &&
                     StaticConditionalCall(conditional, names) is { } conditionalCall && conditionalCall.Result is { } callResult &&
                     SupportedType(callResult, Parameters(source.TypeParameters)))
@@ -3600,7 +3605,7 @@ public static class Binder
                         }
                         if (!callCompletesArguments) break;
                         if (names.Contains(call.Name.Text)) indirect = true;
-                        else if (call.Name.Text == syntax.NumericByteSymbol || call.Name.Text == syntax.NumericFloatSymbol || call.Name.Text == syntax.NumericFloat32Symbol) { /* Checked standard conversion has no user body dependency. */ }
+                        else if (call.Name.Text == syntax.NumericByteSymbol || call.Name.Text == syntax.NumericFloatSymbol || call.Name.Text == syntax.NumericFloat32Symbol || call.Name.Text == syntax.NumericDecimalSymbol) { /* Checked standard conversion has no user body dependency. */ }
                         else if (cases.ContainsKey(DependencyName(call.Name.Text, names))) { /* A union case is not a function dependency. */ }
                         else if (signatures.ContainsKey(DependencyName(call.Name.Text, names))) AddCall(DependencyName(call.Name.Text, names));
                         else if (services.ContainsKey(call.Name.Text) && !functionTypeScopes[source.Name.Text].ContainsKey(call.Name.Text))
@@ -4813,6 +4818,7 @@ public static class Binder
                 BoundNumericToByte conversion => conversion.Type,
                 BoundNumericToFloat conversion => conversion.Type,
                 BoundNumericToFloat32 conversion => conversion.Type,
+                BoundNumericToDecimal conversion => conversion.Type,
                 BoundMapSetFactory collection => collection.Type,
                 BoundMapSetOperation collection => collection.Type,
                 BoundMapSetPartial collection => collection.Type,
@@ -6296,6 +6302,20 @@ public static class Binder
                             Fail("DS2026", token, "A mutable builder can only be used as a local alias or as the receiver of a builder operation.");
                         return (new BoundReference(token.Text), local.Type);
                     case CallSyntax call:
+                        if (call.Name.Text == syntax.NumericDecimalSymbol && !locals.ContainsKey(call.Name.Text))
+                        {
+                            if (call.TypeArguments.Count != 0 || call.Arguments.Count != 1)
+                                Fail("DS2012", call.Name, "Numeric.toDecimal requires exactly one numeric argument and no type arguments.");
+                            var argument = BindExpression(call.Arguments[0]);
+                            var sourceType = argument.Type == "<never>" ? KnownType(argument.Expression) : argument.Type;
+                            if (sourceType != "decimal" && (sourceType is null || !IntegerType(sourceType)))
+                                Fail("DS2026", call.Arguments[0].Token, "Numeric.toDecimal currently requires an integer or decimal value.");
+                            resultUsed = true;
+                            valueErrorUsed = true;
+                            var result = resultSymbol + "<decimal," + valueErrorSymbol + ">";
+                            return (new BoundNumericToDecimal(argument.Expression, sourceType!, result),
+                                argument.Type == "<never>" ? "<never>" : result);
+                        }
                         if (call.Name.Text == syntax.NumericFloat32Symbol && !locals.ContainsKey(call.Name.Text))
                         {
                             if (call.TypeArguments.Count != 0 || call.Arguments.Count != 1)
@@ -9665,6 +9685,21 @@ public static class CSharpEmitter
                         output.Append("            return ").Append(operationReceiver).Append(".__dsharp_").Append(listOperation.Operation)
                             .Append(operationTypeArguments).Append("(").Append(string.Join(", ", operationArgumentNames)).Append(");\n            }\n");
                         return HelperCall(operationHelper, listOperation);
+                    case BoundNumericToDecimal decimalConversion:
+                    {
+                        var id = (listCount++).ToString(CultureInfo.InvariantCulture);
+                        var decimalHelper = "__dsharp_numeric_decimal_" + id;
+                        var input = "__dsharp_numeric_input_" + id;
+                        var shape = GenericTypes.TryParse(decimalConversion.Type, out var resultShape) ? resultShape : throw new InvalidOperationException("Invalid numeric result type.");
+                        var cases = module.Unions.Single(union => union.Name == shape.Name).Cases;
+                        var success = cases.ToList().FindIndex(item => item.Name == "Success");
+                        if (success < 0) throw new InvalidOperationException("Missing numeric success case.");
+                        output.Append("            ").Append(HelperResult(decimalConversion.Type, decimalConversion)).Append(" ").Append(decimalHelper).Append(HelperBody(decimalConversion));
+                        var argument = EmitExpression(decimalConversion.Argument);
+                        output.Append("            ").Append(CType(decimalConversion.SourceType)).Append(" ").Append(input).Append(" = ").Append(argument).Append(";\n")
+                            .Append("            return ").Append(CType(decimalConversion.Type)).Append(".__dsharp_case_").Append(success.ToString(CultureInfo.InvariantCulture)).Append("((decimal)").Append(input).Append(");\n            }\n");
+                        return HelperCall(decimalHelper, decimalConversion);
+                    }
                     case BoundNumericToFloat32 narrowing:
                     {
                         var id = (listCount++).ToString(CultureInfo.InvariantCulture);

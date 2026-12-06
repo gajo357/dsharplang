@@ -93,6 +93,7 @@ internal static class MultiFileResolver
         string? numericByteSymbol = null;
         string? numericFloatSymbol = null;
         string? numericFloat32Symbol = null;
+        string? numericDecimalSymbol = null;
         if (!modules.Contains("Numeric") && files.Any(file => file.Imports.Any(import => import.Text == "Numeric")))
         {
             modules.Add("Numeric");
@@ -103,6 +104,8 @@ internal static class MultiFileResolver
             numericFloatSymbol = symbols.Single(symbol => symbol.Module == "Numeric" && symbol.Name == "toFloat").Internal;
             Add("Numeric", "toFloat32", "function", numericLocation with { Text = "toFloat32" });
             numericFloat32Symbol = symbols.Single(symbol => symbol.Module == "Numeric" && symbol.Name == "toFloat32").Internal;
+            Add("Numeric", "toDecimal", "function", numericLocation with { Text = "toDecimal" });
+            numericDecimalSymbol = symbols.Single(symbol => symbol.Module == "Numeric" && symbol.Name == "toDecimal").Internal;
         }
         // Extension methods are not ordinary module symbols and do not
         // participate in unqualified function lookup. Give each declaration a
@@ -113,7 +116,7 @@ internal static class MultiFileResolver
             foreach (var extension in file.Extensions)
                 foreach (var method in extension.Methods)
                     extensionSymbols.Add((file.Name.Text, method, Fresh()));
-        var exports = symbols.Where(s => s.Kind == "function" && s.Internal != numericByteSymbol && s.Internal != numericFloatSymbol && s.Internal != numericFloat32Symbol).Select(s => new ModuleExport(s.Module, s.Name, s.Internal)).ToArray();
+        var exports = symbols.Where(s => s.Kind == "function" && s.Internal != numericByteSymbol && s.Internal != numericFloatSymbol && s.Internal != numericFloat32Symbol && s.Internal != numericDecimalSymbol).Select(s => new ModuleExport(s.Module, s.Name, s.Internal)).ToArray();
         var functions = new List<FunctionSyntax>();
         var records = new List<RecordDeclarationSyntax>();
         var unions = new List<UnionDeclarationSyntax>();
@@ -645,6 +648,6 @@ internal static class MultiFileResolver
         var actorTypeDisplayNames = symbols.Where(symbol => symbol.Kind is "record" or "union" or "interface" or "service" or "resource" or "actor")
             .ToDictionary(symbol => symbol.Internal, symbol => symbol.Module + "." + symbol.Name, StringComparer.Ordinal);
         return new ModuleResolution(new ModuleSyntax(files[0].Name, functions)
-            { Records = records, Unions = unions, Interfaces = interfaces, Services = services, Resources = resources, Actors = actors, Extensions = extensions, TypeDisplayNames = typeDisplayNames, ActorTypeDisplayNames = actorTypeDisplayNames, NumericByteSymbol = numericByteSymbol, NumericFloatSymbol = numericFloatSymbol, NumericFloat32Symbol = numericFloat32Symbol }, exports);
+            { Records = records, Unions = unions, Interfaces = interfaces, Services = services, Resources = resources, Actors = actors, Extensions = extensions, TypeDisplayNames = typeDisplayNames, ActorTypeDisplayNames = actorTypeDisplayNames, NumericByteSymbol = numericByteSymbol, NumericFloatSymbol = numericFloatSymbol, NumericFloat32Symbol = numericFloat32Symbol, NumericDecimalSymbol = numericDecimalSymbol }, exports);
     }
 }
