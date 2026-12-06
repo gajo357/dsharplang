@@ -479,3 +479,34 @@ old temporary binary-source rejection inputs were observed to conflict with
 the intended acceptance and were replaced with still-invalid string and list
 inputs; all unrelated assertions remain. Hosted checks must still establish
 the exact-head isolated evidence.
+
+### Fractional conversion CLI evidence — planned slice
+
+On base `cbae4572fa9359bdc5684ea6a2a212579a496a28`, use the real CLI
+`check` and `compile` commands to exercise the 33 combinations of the eight
+integer, two binary floating and decimal source types with the three adopted
+fractional destinations. Execute the CLI-produced assembly on a representative
+exact value for each pair. For each destination, compare API and CLI diagnostics
+for invalid source type, arity and missing import, and verify failed compilation
+does not produce an output directory. Explicitly typed and suffixed literals
+exercise the CLI path for AC1; the matrix and diagnostics exercise the merged
+naming decision's CLI handoff and #49 AC2/AC3 without changing compiler behavior, syntax,
+representation policy or existing tests. The merged #11, #48 and #215/#225/#227
+prerequisites are complete; signed-zero and underflow representation remain open.
+
+Add one feature test and update this plan and implementation status. Run bootstrap,
+`.github/ai/verify.sh` and the guarded full compiler suite; record exact results
+and keep #49 open until all of its acceptance and representation boundaries are
+independently reviewed.
+
+Verification: the two focused tests passed. `bash .github/ai/bootstrap.sh`
+passed. `bash .github/ai/verify.sh` passed documentation (186 files, 441 links)
+and 121 automation tests, then could not run isolated compiler verification
+because the pinned image download returned `Forbidden`; no local isolated
+compiler or runtime result is claimed. `bash scripts/verify-compiler.sh`
+passed locked restore/build, 18 compiler acceptance tests and 488 feature tests
+in guarded partitions of 268 and 220 (346305 and 275575 bytes). All 486 prior
+feature test IDs were retained and two were added. The CLI-produced assembly
+executed all 33 pairs and three typed literals; for each destination, five
+invalid calls produced identical API/CLI diagnostics and no output directory.
+Hosted exact-head isolation and verifier pilots remain required.

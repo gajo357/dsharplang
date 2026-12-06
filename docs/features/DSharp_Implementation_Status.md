@@ -819,7 +819,10 @@ with ties to even; nonfinite inputs return `NonFinite` and finite values beyond
 the decimal range return `OutOfRange` before rounding. Generated-code tests
 cover rational nearest-value comparisons, midpoint ties, finite boundaries,
 nonfinite values, decimal extrema and integer boundaries. No signed-zero or
-underflow-to-zero representation guarantee is claimed. #49 remains open. See the [plan](implementation/issue-49-plan.md).
+underflow-to-zero representation guarantee is claimed. The CLI checks, compiles
+and executes all 33 supported fractional source/destination pairs, and its
+invalid-call diagnostics are checked against the compiler API. #49 remains
+open. See the [plan](implementation/issue-49-plan.md).
 [Issue #20](https://github.com/gajo357/dsharplang/issues/20) adds explicit int
 parameters and positional calls in the same module, resolved regardless of
 declaration order. Parameter names cannot be duplicated, reassigned or redeclared
