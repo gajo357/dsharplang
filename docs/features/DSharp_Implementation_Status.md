@@ -636,6 +636,13 @@ The Result helper bodies are authored as D# in
 [`Result.ds`](../../src/DSharp.Compiler/Prelude/Result.ds), packaged with the
 compiler and parsed and bound as the active implementation by #142.
 
+The compiler also embeds an inert
+[`Duration.ds`](../../src/DSharp.Compiler/Prelude/Duration.ds) setup marker.
+Packaging tests extract and execute that marker independently of the checkout;
+the trusted compiler staging path copies the exact candidate resource. This
+does not bind a public `Duration` type or implement its operations or codec;
+those remain future work under #79 and its actual prerequisites.
+
 The compiler targets the pinned .NET 11 SDK and C# 15. C# 15 provides
 [union types](https://learn.microsoft.com/en-us/dotnet/csharp/whats-new/tutorials/unions).
 The backend uses a private native union with a distinct typed wrapper for each

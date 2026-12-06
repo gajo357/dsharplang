@@ -205,3 +205,6 @@ exact-head hosted trusted checks before a later review. Open one draft PR.
   sources match the snapshot used for the earlier 18+498 compiler run. No
   compiler source or prior test was changed by this repair. The untracked
   checkout `r/` path/content digest remained unchanged.
+- Implementation status records the tested packaging marker and explicitly
+  leaves the public Duration type, operations and codec open. After this update,
+  the direct documentation check passed 191 files and 471 local links.
