@@ -767,8 +767,8 @@ the 96-bit coefficient limit reduces available fractional precision. Decimal
 values work in supported nullable, generic and immutable data contexts, including map and set
 keys. `decimal` remains allowed as a value or field identifier for backward
 compatibility; DEC-02’s numeric name reservation remains unresolved, as in #48.
-Conversions, general text-formatting APIs and currency semantics remain separate
-work; decimal interpolation is covered by #217 and binary64 by #227. #49 remains open. See the
+General text-formatting APIs and currency semantics remain separate from this
+slice; decimal interpolation is covered by #217 and binary64 by #227. See the
 [D# example](../../examples/decimal_arithmetic.ds) and
 [implementation plan](implementation/issue-215-plan.md).
 [Issue #225](https://github.com/gajo357/dsharplang/issues/225) adds the `float32`
@@ -781,8 +781,8 @@ Map and set keys containing `float32` are rejected recursively; float values
 remain supported in safe data positions. As with other numeric type names,
 `float32` remains available as a value or field identifier for compatibility;
 DEC-02's global numeric-name reservation remains unresolved. Binary64 `float` is
-covered by #227; the partial `Numeric.toFloat` slice is described below. Other
-explicit conversions and general floating formatting remain separate work, so #49 stays open. See the
+covered by #227; the fractional `Numeric` conversions are described below.
+General floating formatting APIs remain separate work. See the
 [D# example](../../examples/float32_arithmetic.ds) and
 [implementation plan](implementation/issue-225-plan.md).
 [Issue #227](https://github.com/gajo357/dsharplang/issues/227) adds the D#
@@ -794,9 +794,9 @@ NaN remains unequal to itself through supported nullable, generic and nested
 immutable values, even when comparing a value with itself. Map and set keys
 containing `float` are rejected recursively; binary64 values remain supported
 in safe data positions. Float32, decimal and integer types remain distinct; no
-implicit mixed numeric conversions are added. The partial `Numeric.toFloat` slice
-is described below; other conversions and general floating formatting remain
-separate work, so #49 stays open. See the
+implicit mixed numeric conversions are added. The fractional `Numeric`
+conversions are described below; general floating formatting APIs remain
+separate work. See the
 [D# example](../../examples/float_arithmetic.ds) and
 [implementation plan](implementation/issue-227-plan.md).
 
@@ -821,8 +821,9 @@ cover rational nearest-value comparisons, midpoint ties, finite boundaries,
 nonfinite values, decimal extrema and integer boundaries. No signed-zero or
 underflow-to-zero representation guarantee is claimed. The CLI checks, compiles
 and executes all 33 supported fractional source/destination pairs, and its
-invalid-call diagnostics are checked against the compiler API. #49 remains
-open. See the [plan](implementation/issue-49-plan.md).
+invalid-call diagnostics are checked against the compiler API. The owner closed
+#49; that closure does not establish additional representation guarantees. See
+the [plan](implementation/issue-49-plan.md).
 [Issue #20](https://github.com/gajo357/dsharplang/issues/20) adds explicit int
 parameters and positional calls in the same module, resolved regardless of
 declaration order. Parameter names cannot be duplicated, reassigned or redeclared
@@ -856,7 +857,9 @@ render as `true` or `false`, Unit as `()`, and `sbyte`, `byte`, `short`, `ushort
 `int`, `uint`, `long` and `ulong` use invariant decimal formatting. A generated
 scalar interpolation test preserves supplementary Unicode text and checks UTF-16
 diagnostic spans after it in single- and multi-file CRLF sources. Nullable and
-composite values cannot yet be interpolated, and #50 remains open. See the
+composite values cannot yet be interpolated, and #50 remains open. A separate
+[concrete nullable scalar decision](implementation/issue-50-nullable-interpolation-decision.md)
+describes a reviewable rule; it does not implement that behavior. See the
 [D# example](../../examples/interpolation.ds) and
 [implementation plan](implementation/issue-50-plan.md).
 [Issue #217](https://github.com/gajo357/dsharplang/issues/217) adds interpolation
@@ -872,8 +875,8 @@ the [D# example](../../examples/decimal_interpolation.ds) and
 invariantly, selects the shorter fixed or normalized scientific spelling, and
 preserves signed zero, NaN and infinities. Evaluation order and async, early
 return and fault behavior follow existing interpolation. General formatting
-APIs and nullable and composite interpolation remain separate work; #49 and
-#50 stay open. See the [D# example](../../examples/float_interpolation.ds) and
+APIs and nullable and composite interpolation remain separate work; #50 stays
+open. See the [D# example](../../examples/float_interpolation.ds) and
 [implementation plan](implementation/issue-229-plan.md).
 [Issue #24](https://github.com/gajo357/dsharplang/issues/24) adds the distinct
 `Unit` value `()`, empty Unit blocks, Unit-valued statements and explicit
