@@ -493,7 +493,9 @@ function partial-application slice below. Issue #136 adds synchronous Result
 helpers; #219 adds task-input `map`, #221 adds the asynchronous `andThen`
 combinations, and #223 adds task-input `mapError`, `tap` and `tapError`.
 The #130 contract remains open: task-valued `map` payloads are not supported
-in stored Result values. Callable HTTP preprocessing, Logger and the remaining
+in stored Result values. The [task-valued Result proposal](implementation/issue-130-task-result-proposal.md)
+compares a narrowly classified execution value with the current rejection; it
+does not change the compiler or the separate task-collection boundary. Callable HTTP preprocessing, Logger and the remaining
 #129 integrations remain future work.
 The #35 plain-pipe and #36 tuple milestones retain their tested scope.
 
