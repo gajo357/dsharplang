@@ -2,6 +2,9 @@
 
 **Status: proposal for review, not adopted or implemented.** [#50](https://github.com/gajo357/dsharplang/issues/50) requires deterministic, approved interpolation formatting. The [existing scalar slice](../DSharp_Implementation_Status.md) evaluates holes once, left to right, but rejects nullable and composite holes. [DEC-01](DEC-01.md) specifies scalar value formatting and idempotent nullability; it does not choose the text of a null interpolation. This document offers a narrow candidate and future evidence map. The [plan](issue-50-plan.md) records this slice; merging it would not adopt a language rule or close #50.
 
+A later [concrete nullable scalar decision](issue-50-nullable-interpolation-decision.md)
+selects a narrower rule for review; it does not itself implement interpolation.
+
 ## Candidate rule and boundaries
 
 For review, permit an interpolation hole whose checked type is `T?` when `T` is an already-supported non-nullable scalar interpolation type and that nullable type is otherwise valid in D#. A null value renders the four lowercase characters `null`; a present value renders exactly as the existing non-nullable `T` hole does. For example, an absent `int?` yields `null`, a present `int?` containing 42 yields `42`, and a present `string?` containing `Ada` yields `Ada`. These are semantic examples, not executable fixtures or a selected syntax change. Do not assume a nullable form is valid merely because a scalar formatter exists.

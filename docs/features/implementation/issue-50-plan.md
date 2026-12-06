@@ -132,3 +132,46 @@ leave #50 open rather than claiming unsupported cases complete.
   `Demo.answer()` returned `Hello, Ada! You have 42 items.`
 
 Fix any CI failure on the same PR branch.
+
+# Issue 50: Concrete nullable scalar interpolation decision
+
+## Plan before drafting
+
+Base `1704c9a1868aff3282d211e9026cc3706d66c65c`. [#50](https://github.com/gajo357/dsharplang/issues/50)
+requires approved deterministic formatting. The merged nullable-scalar proposal
+explicitly requests a choice of whether to allow nullable holes and how to render
+null. #11/DEC-01 and #23 are closed, while nullable interpolation is not yet
+implemented. The existing `codex/issue-50-interpolation` remote branch belongs
+to merged #178, has no unmerged commits or open PR, and is preserved; this
+independent decision uses a new branch.
+
+1. Review the nullable proposal, current scalar formatter, nullability rules,
+   evaluation semantics and existing rejection coverage. Record a reviewable
+   decision in `issue-50-nullable-interpolation-decision.md` and link it from
+   the prior proposal. Cover concrete, otherwise-valid nullable forms of
+   supported scalar types. Select `null` as
+   the absence token and reuse the existing non-null scalar formatting for a
+   present value, subject to review and merge. State its display ambiguity.
+2. Scope generic constraints and diagnostics, Option and composite formatting,
+   serialization and implementation separately. Preserve old tests and all
+   current compiler behavior. Do not claim the decision itself implements #50.
+3. Map #50 AC1–AC3 to concrete future generated-code, culture, evaluation,
+   diagnostic and rejection checks. Run bootstrap, full verification and guarded
+   compiler checks; record actual results and any isolation limitation. Open one
+   draft without closing the issue. In the shared implementation status, record
+   #49's confirmed owner closure without claiming additional representation
+   guarantees, and keep #50's implementation status unchanged.
+
+## Verification for the concrete nullable decision
+
+- `bash .github/ai/bootstrap.sh` passed. `bash .github/ai/verify.sh` passed
+  documentation and all 121 automation tests, then could not start the local
+  isolated compiler stage because the pinned image download returned
+  `Forbidden`. This is not an isolated compiler or runtime pass.
+- `bash scripts/verify-compiler.sh` passed locked restore/build, 18 compiler
+  acceptance tests and 488 feature tests in guarded 268/220 partitions. The
+  346305- and 275575-byte reports retained all 488 prior feature test IDs, with
+  none added or removed. Existing compiler and test files were unchanged.
+- The decision is documentation for review. It does not implement nullable
+  formatting or close #50. Hosted exact-head checks and trusted verifier pilots
+  remain required before merge.
