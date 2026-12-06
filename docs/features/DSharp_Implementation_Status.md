@@ -129,11 +129,11 @@ generated-actor tests cover distinct selections, one-start and cleanup. The
 catalog does not validate the supplied mapping or ensure factory freshness, and
 does not freeze callback captures or implement #58 registration, live fencing
 or durable execution.
-Catalogs in the same loaded runtime also share a weak reference-identity set:
-a previously observed actor object is rejected before another Handle, including
-across catalogs with different result types, and cleanup is awaited on rejection.
-The set does not retain actors. This cannot prove first-use freshness or cover
-external execution or separately loaded runtimes.
+The scoped executor shares a weak reference-identity set across direct and
+catalog paths in the same loaded runtime. A previously observed actor object is
+rejected before another Handle, including across different result types, and
+cleanup is awaited on rejection. The set does not retain actors. This cannot
+prove first-use freshness or cover external execution or separately loaded runtimes.
 
 An executed generated-actor host test connects two selected volatile claims to
 distinct context-bound dispatcher substitutes. It verifies independent
