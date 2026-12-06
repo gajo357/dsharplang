@@ -857,7 +857,8 @@ render as `true` or `false`, Unit as `()`, and `sbyte`, `byte`, `short`, `ushort
 `int`, `uint`, `long` and `ulong` use invariant decimal formatting. A generated
 scalar interpolation test preserves supplementary Unicode text and checks UTF-16
 diagnostic spans after it in single- and multi-file CRLF sources. Nullable and
-composite values cannot yet be interpolated, and #50 remains open. A separate
+composite values cannot yet be interpolated. The owner closed #50; that closure
+does not implement these forms. A separate
 [concrete nullable scalar decision](implementation/issue-50-nullable-interpolation-decision.md)
 describes a reviewable rule; it does not implement that behavior. See the
 [D# example](../../examples/interpolation.ds) and
@@ -875,8 +876,8 @@ the [D# example](../../examples/decimal_interpolation.ds) and
 invariantly, selects the shorter fixed or normalized scientific spelling, and
 preserves signed zero, NaN and infinities. Evaluation order and async, early
 return and fault behavior follow existing interpolation. General formatting
-APIs and nullable and composite interpolation remain separate work; #50 stays
-open. See the [D# example](../../examples/float_interpolation.ds) and
+APIs and nullable and composite interpolation remain separate work. See the
+[D# example](../../examples/float_interpolation.ds) and
 [implementation plan](implementation/issue-229-plan.md).
 [Issue #24](https://github.com/gajo357/dsharplang/issues/24) adds the distinct
 `Unit` value `()`, empty Unit blocks, Unit-valued statements and explicit
@@ -1102,6 +1103,9 @@ propagation are checked. Builder captures remain rejected; builders created by
 the lambda may survive its own await. A generated-code test rejects direct and
 nested scoped-resource captures by async lambdas, while allowing an immutable
 value read before cleanup to survive an async closure's later suspension.
+Another generated-code test completes three concurrent suspended invocations
+out of order: lambda-local `?` and `return` suppress their own later effects
+while the caller resumes, and fault and cancellation prevent later effects.
 Ordinary `List.map` does not implicitly
 await callbacks, and task-valued lists remain unsupported by the existing
 immutable-data rule, so map-of-tasks execution is not yet available. See the
