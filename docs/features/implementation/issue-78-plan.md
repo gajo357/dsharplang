@@ -1,5 +1,40 @@
 # Issue #78: typed JSON encoding and decoding
 
+## Unit JSON representation, before implementation
+
+Base `09b21fcca916c79a5bf512f1c96d827a718d839d`. #78's existing public
+encoding proposal explicitly leaves the representation of `Unit` undecided;
+DEC-04 accepts `Unit` message roots, and the compiler separately supports
+`Unit?`. Prepare a scoped reviewable decision for the logical JSON value of
+`Unit` and its distinction from nullable absence. This is independently
+actionable design within the existing #78 work, not implementation, public
+codec completion or a waiver of setup and other encoding decisions.
+
+1. Compare `null`, an empty object and a tagged wrapper under the existing
+   type-descriptor, nullability and immutable-data constraints. Select a
+   narrow representation with explicit rejection and distinguish semantic JSON
+   values from byte-level canonicalization.
+2. Map direct and nullable values to future tests; discuss Option, records,
+   schema identity and durable retry only conditionally on their separate
+   decisions. Do not silently adopt the rest of the unadopted #78 proposal.
+3. Add a scoped decision document, link it from the current proposal and status,
+   preserve compiler/runtime/tests and trusted verification, and keep #78 open.
+   Run bootstrap, the repository verifier and compiler verification, recording
+   actual results and the limits of any local isolation failure.
+
+Verification on this slice:
+
+- Existing generated-code tests in `NullableTests` and
+  `GenericNullableAcceptanceTests` distinguish present and absent `Unit?`;
+  their passing result does not demonstrate a JSON encoding.
+- `bash .github/ai/bootstrap.sh` passed. The repository verifier passed
+  documentation (190 files, 468 links) and all 121 automation checks, then the
+  pinned MCR image pull returned `Forbidden`; local isolated compiler/runtime
+  stages did not run. Exact-head hosted trusted checks remain required.
+- `bash scripts/verify-compiler.sh` passed 18 compiler and 492 feature tests
+  (271/221 partitions), preserving all 492 prior feature test identities. This
+  verifies the unchanged implementation, not the proposed encoding.
+
 ## Sixty-fifth slice: reviewable public encoding proposal
 
 Base `5b26a669984fdc48776341bdcb3a6f082d206399` has internal codec pieces but
