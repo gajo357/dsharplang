@@ -1,5 +1,3 @@
-using System.Runtime.CompilerServices;
-
 namespace DSharp.Runtime;
 
 // An immutable, caller-supplied association for the internal attempt seam.
@@ -7,10 +5,10 @@ namespace DSharp.Runtime;
 // establish factory freshness, or prove current claim ownership.
 internal sealed class AttemptExecutionRecipe<TResult>
 {
-    private readonly Func<ClaimedAttempt, Action<object>, CancellationToken, Task<AttemptObservation<TResult>>> execute;
+    private readonly Func<ClaimedAttempt, CancellationToken, Task<AttemptObservation<TResult>>> execute;
 
     private AttemptExecutionRecipe(string implementation,
-        Func<ClaimedAttempt, Action<object>, CancellationToken, Task<AttemptObservation<TResult>>> execute)
+        Func<ClaimedAttempt, CancellationToken, Task<AttemptObservation<TResult>>> execute)
     {
         Implementation = implementation;
         this.execute = execute;
@@ -32,30 +30,10 @@ internal sealed class AttemptExecutionRecipe<TResult>
         ArgumentNullException.ThrowIfNull(createActor);
         ArgumentNullException.ThrowIfNull(handle);
         return new AttemptExecutionRecipe<TResult>(implementation,
-            (claim, reserve, token) => claim.ObserveOwnedWithContext(implementation, decode, configure,
-                (context, scope) =>
-                {
-                    var actor = createActor(context, scope);
-                    if (actor is not null) reserve(actor);
-                    return actor!;
-                }, handle, token));
+            (claim, token) => claim.ObserveOwnedWithContext(implementation, decode, configure, createActor, handle, token));
     }
 
-    internal Task<AttemptObservation<TResult>> Execute(ClaimedAttempt claim, Action<object> reserve, CancellationToken token) => execute(claim, reserve, token);
-}
-
-// Shared by all catalog result types in this loaded runtime. Keys do not keep
-// actor objects alive; this does not track executions outside these catalogs.
-internal static class AttemptCatalogActors
-{
-    private static readonly ConditionalWeakTable<object, object> StartedActors = new();
-    private static readonly object Marker = new();
-
-    internal static void Reserve(object actor)
-    {
-        if (!StartedActors.TryAdd(actor, Marker))
-            throw new InvalidOperationException("The actor instance has already been used by an execution catalog.");
-    }
+    internal Task<AttemptObservation<TResult>> Execute(ClaimedAttempt claim, CancellationToken token) => execute(claim, token);
 }
 
 internal sealed class AttemptExecutionCatalog<TResult>
@@ -78,6 +56,6 @@ internal sealed class AttemptExecutionCatalog<TResult>
         ArgumentNullException.ThrowIfNull(claim);
         if (!recipes.TryGetValue(claim.SelectedImplementation, out var recipe))
             throw new InvalidOperationException("The recorded implementation has no execution recipe.");
-        return recipe.Execute(claim, AttemptCatalogActors.Reserve, cancellationToken);
+        return recipe.Execute(claim, cancellationToken);
     }
 }

@@ -1,4 +1,20 @@
+using System.Runtime.CompilerServices;
+
 namespace DSharp.Runtime;
+
+// Weak keys cover this loaded runtime's scoped executor paths without keeping
+// actors alive or claiming to track executions outside those paths.
+internal static class AttemptActorInstances
+{
+    private static readonly ConditionalWeakTable<object, object> StartedActors = new();
+    private static readonly object Marker = new();
+
+    internal static void Reserve(object actor)
+    {
+        if (!StartedActors.TryAdd(actor, Marker))
+            throw new InvalidOperationException("The actor instance has already been used by a scoped attempt.");
+    }
+}
 
 // Provisional internal execution seam. Selection, durability and factory
 // freshness are the caller's responsibility; no public runtime API is implied.
@@ -52,6 +68,7 @@ internal static class ScopedAttemptExecutor
         {
             var actor = createActor(scope)
                 ?? throw new InvalidOperationException("Actor factory returned null.");
+            AttemptActorInstances.Reserve(actor);
             try
             {
                 var pending = handle(actor, message, cancellationToken)
@@ -89,6 +106,7 @@ internal static class ScopedAttemptExecutor
         {
             var actor = createActor(scope)
                 ?? throw new InvalidOperationException("Actor factory returned null.");
+            AttemptActorInstances.Reserve(actor);
             var result = handle(actor, message, cancellationToken)
                 ?? throw new InvalidOperationException("Actor Handle returned a null task.");
             return await result.ConfigureAwait(false);

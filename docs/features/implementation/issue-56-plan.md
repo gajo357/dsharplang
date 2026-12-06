@@ -872,3 +872,49 @@ Record actual results and publish one unmerged draft without closing #56.
 - The concurrent cross-catalog reservation case also passed three additional
   managed-network runs. A first restricted-network run was aborted because the
   test runner could not create its localhost socket; the normal retry passed.
+
+## Next slice: enforce observed actor reuse at the executor boundary
+
+Base: `a16ff5b79eda649fb249cc8383991dc443f71cab`. #56 requires one fresh actor
+per attempt. Catalogs now share a weak reference-identity guard, but direct
+`ClaimedAttempt` and scoped executor entry points bypass it. Move the same
+reservation to the common throwing and observed scoped execution paths, after
+actor construction and before Handle, so a reference already used by any of
+those paths cannot run again in this loaded runtime. Reserve only once when a
+catalog uses the observed path. A rejected observed attempt reports a setup
+failure and awaits cleanup; the existing throwing path keeps its established
+cleanup exception precedence. Never retain actors through the guard.
+
+This enforces a detectable reuse boundary, not proof the first factory result
+is new. It cannot track external execution or separately loaded runtimes,
+validate identity-to-factory mapping, freeze callbacks, bind #58 registry
+resources or fence live claims. No public contract or issue closure is implied.
+
+Change `src/DSharp.Runtime/ScopedAttemptExecutor.cs` and
+`src/DSharp.Runtime/AttemptExecutionCatalog.cs`, add runtime and generated
+actor tests covering both directions across catalog and direct paths, results,
+rejection, awaited cleanup and existing exception precedence. Preserve prior
+tests and direct APIs, update implementation status and this plan. Run focused,
+bootstrap, full verifier, compiler and runtime checks and exact-base trusted
+runtime verification, preserving all report limits and verification. Record
+actual results and leave one draft unmerged.
+
+### Verification for the scoped executor reuse guard
+
+- Six focused runtime tests and three generated-actor tests passed. They cover
+  direct-then-catalog and catalog-then-direct rejection, awaited cleanup,
+  unchanged throwing-path cleanup precedence and the prior catalog races.
+  Bootstrap passed. Documentation passed (190 files, 470 links) and all 121
+  automation tests passed. The full verifier reached the pinned MCR image pull,
+  which returned `Forbidden` before isolated compiler execution.
+- `bash scripts/verify-compiler.sh` passed 18 baseline and 496 feature tests
+  (274/222 partitions; 353,752/278,046 bytes). Reports retained all 493 older
+  identities and both earlier catalog-guard tests, plus the new executor test.
+- The checkout runtime run executed all 2 baseline and 397 feature tests
+  successfully, but its unchanged 512,000-byte guard rejected the 521,111-byte
+  feature report. A shorter source snapshot with matching changed runtime and
+  test inputs passed the unchanged verifier at 2+397 (509,995-byte report),
+  retaining all 396 prior feature identities plus one.
+- Exact-base runtime staging and locked restore succeeded, but the pinned MCR
+  image pull returned `Forbidden` before the isolated baseline ran. Exact-head
+  hosted trusted baseline and real failure/clean pilots remain required.
