@@ -1,5 +1,44 @@
 # Issue #240: service fixture cutover
 
+## Provider replacement boundary, before implementation
+
+Base `ccbb442e993471cb219b8d054123b9837e364d8f`. #240 requires replacement
+declaration/provider forms before service removal, while #45 retains scoped
+ownership and waits for the separate fixture migration. Existing case maps
+identify the required behavior but do not choose the replacement. Prepare a
+reviewable `issue-240-provider-boundary-proposal.md`; do not change compiler,
+examples, tests, service behavior or the issue's completion state.
+
+1. Compare the actor handoff and adopted #43/#44 interface behavior with the
+   #45/#174 ownership rules and the actual example and test maps. Distinguish
+   lexically owned resources from host-bound interface dependencies.
+2. Compare an equivalent service rename, resource-scoped interface
+   implementation and host-only substitutes. Recommend a bounded candidate
+   without creating a general service compatibility alias, weakening non-escape
+   rules or assuming host registration exists. Any syntax is illustrative.
+3. Map the concrete default/override, multiple-interface, factory/Result,
+   cleanup and cross-module cases to future implementation evidence. List
+   unresolved host binding and migration work; do not claim this proposal
+   completes #240 or #45.
+4. Run bootstrap, full repository verification and compiler verification;
+   record actual outcomes. Prerequisites #13/#17/#40/#43/#44/#51/#172/#174/#239
+   are closed. This independently scoped proposal does not implement the
+   separately gated breaking cutover.
+
+Verification on this slice:
+
+- The pinned CLI accepted the five currently supported service-bearing
+  examples. A resource declaration in the illustrative interface form was
+  rejected with `DS1002` at the colon; this is current behavior, not evidence
+  of the proposed replacement or a promised future diagnostic.
+- `bash .github/ai/bootstrap.sh` passed. The repository verifier passed
+  documentation (189 files, 461 links) and all 121 automation checks, then the
+  pinned MCR image pull returned `Forbidden`; local isolated compiler/runtime
+  stages did not run. Exact-head hosted trusted checks remain required.
+- `bash scripts/verify-compiler.sh` passed 18 compiler and 492 feature tests
+  (271/221 partitions), preserving all 492 prior test identities. This verifies
+  unchanged existing behavior, not the proposed provider form or cutover.
+
 ## Scope and plan
 
 Base: `12d4eae1e6f0980646274e20a4243871120362f4`. Issue [#240](https://github.com/gajo357/dsharplang/issues/240) requires an inventory and reviewed case-level replacement map before removing the service model. Prepare an evidence-based first slice for the service-bearing examples and their feature-test entry points. Identify the behavior each case must retain and the replacement category or an unresolved replacement dependency, without modifying existing tests or choosing unadopted provider syntax. The remaining individual inline test cases and their precise replacement designs require follow-up; this slice does not authorize removal or claim the prerequisite replacement forms exist.
