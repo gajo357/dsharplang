@@ -38,8 +38,10 @@ fails explicitly. A collection may recursively contain another eligible value.
 | `Option<T>` | The tagged union mapping below, explicitly preserving `None`, `Some(null)` and nested options. |
 
 `Unit` needs an explicit decision before it is included. The candidate does not
-silently use `null` for it. Numeric type names, source syntax and the public codec
-entry point are outside this proposal.
+silently use `null` for it. A separate [scoped Unit decision](issue-78-unit-json-decision.md)
+addresses that choice if reviewed and merged, and does not adopt the rest of
+this document. Numeric type names, source syntax and the public codec entry point
+are outside this proposal.
 
 ### Option examples
 
