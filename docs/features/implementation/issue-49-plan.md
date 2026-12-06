@@ -233,3 +233,54 @@ required.
   added. Existing tests, dependencies, report guards and trusted verifiers are
   unchanged. Exact-head hosted checks and trusted failure/clean pilots remain
   required.
+
+## Scoped slice: integer to binary32
+
+Base `5a9469a2c84de04ac4d497d07b44f73c7b41d361` includes the reviewed
+fractional conversion decision and binary `Numeric.toFloat32` slices. Extend
+this operation to the eight already checked integer source types. DEC-01 requires
+nearest-representable binary32 with ties to even; all eight integer ranges are
+finite and fit binary32's finite range. Preserve explicit import, checked source
+selection, once-only argument evaluation, normal fault propagation, ordinary
+name precedence and typed `Result<float32, ValueError>`. Decimal-to-binary32,
+`toDecimal`, signed-zero/underflow representation guarantees and #49 completion
+remain outside this slice; no implicit conversions are added.
+
+Modify the Numeric binder/emitter narrowly and add generated-code tests covering
+all eight widths against independent BigInteger/bit-based nearest-even results,
+especially integer values immediately around float32 midpoints that expose
+possible double rounding through binary64, with both signs and unsigned endpoints.
+Exercise evaluation, await and fault behavior. The prior #503 test deliberately
+rejects an integer while unsupported: first verify that it fails when integer
+input is enabled, then replace only that obsolete input with a still-invalid
+boolean while retaining the adjacent decimal and unrelated rejections. Update
+precise implementation status. Keep other tests, dependencies, trusted
+verification and guards unchanged. Run focused tests, bootstrap, full checkout
+verifier and the guarded compiler verifier in a fresh short snapshot; record
+actual results, previous test identities and the local isolation limit. Hosted
+exact-head checks and trusted failure/clean pilots remain required.
+
+### Verification
+
+- Before updating the temporary unsupported-input expectation, the existing
+  `ImportsInvalidSourcesAndUserPrecedenceAreChecked` test failed at `Assert.Null`
+  when `Numeric.toFloat32(1)` correctly compiled. Only that obsolete rejection
+  input was changed to `true`; the adjacent unsupported decimal input and all
+  unrelated rejections remain. The two new integer tests and three prior binary
+  narrowing tests passed together; all 11 other Numeric feature tests passed.
+- The independent BigInteger oracle constructs binary32 bits from exact integer
+  quotient, remainder and tie parity. Generated code was checked for 50 boundary
+  inputs across eight widths and 1,024 deterministic signed/unsigned 64-bit
+  inputs. The boundaries include values one unit either side of binary32
+  midpoints near 2^62 and 2^63, which detect double rounding through binary64.
+  Integer argument once-only evaluation, await and faults were executed.
+- Bootstrap passed. The full checkout verifier passed documentation (186 files,
+  441 local links) and all 121 automation tests. The pinned MCR image pull
+  returned `Forbidden` before the isolated compiler stage could start.
+- The guarded compiler verifier exited 0 in a fresh short snapshot: 18 baseline
+  and 477 feature tests passed in 268/209 partitions (341,481/258,120-byte
+  reports). All 475 prior test identities were retained and two added; one prior
+  identity has the single intentional assertion-input update described above.
+  Other existing assertions, dependencies, report guards and trusted verifiers
+  remain unchanged. Exact-head hosted checks and trusted failure/clean pilots
+  remain required.
