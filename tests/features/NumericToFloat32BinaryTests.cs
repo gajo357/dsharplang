@@ -144,7 +144,7 @@ public sealed class NumericToFloat32BinaryTests
             "module Demo\nimport Numeric\nfn run(): Result<float32, ValueError> { Numeric.toFloat32() }",
             "module Demo\nimport Numeric\nfn run(): Result<float32, ValueError> { Numeric.toFloat32(1.0, 2.0) }",
             "module Demo\nimport Numeric\nfn run(): Result<float32, ValueError> { Numeric.toFloat32(true) }",
-            "module Demo\nimport Numeric\nfn run(): Result<float32, ValueError> { Numeric.toFloat32(1m) }",
+            "module Demo\nimport Numeric\nfn run(): Result<float32, ValueError> { Numeric.toFloat32(\"not numeric\") }",
             "module Demo\nimport Numeric\nfn run(value: float?): Result<float32, ValueError> { Numeric.toFloat32(value) }",
             "module Demo\nimport Numeric\nfn run(): Result<float32, ValueError> { Numeric.toFloat32<float>(1.0) }"
         })

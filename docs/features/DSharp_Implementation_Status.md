@@ -808,16 +808,16 @@ values widen exactly and finite binary64 values retain their value; infinities
 and NaN retain their classification. Generated-code tests cover integer and
 decimal rounding against independent exact oracles, binary boundaries, argument
 evaluation, faults, async calls and lookup. `Numeric.toFloat32` accepts all eight
-integer types, `float32` identity and `float` narrowing: integers round directly
-to binary32 nearest-even; finite binary64 values outside binary32's range return
-`Error(OutOfRange)` before rounding, and in-range values round nearest-even.
-Binary infinities and NaN retain their classification. `Numeric.toDecimal`
+integer types, `decimal`, `float32` identity and `float` narrowing: integers and
+exact decimal values round directly to binary32 nearest-even; finite binary64
+values outside binary32's range return `Error(OutOfRange)` before rounding, and
+in-range values round nearest-even. Binary infinities and NaN retain their
+classification. `Numeric.toDecimal`
 accepts the eight integer types exactly and decimal identity by numeric value,
 returning `Result<decimal, ValueError>`; generated-code tests cover decimal
-extrema and scales and integer boundaries. Binary-float sources to decimal and
-decimal sources to binary32 remain unimplemented, and no signed-zero or
-underflow-to-zero representation guarantee is claimed. #49 remains open. See
-the [plan](implementation/issue-49-plan.md).
+extrema and scales and integer boundaries. Binary-float sources to decimal
+remain unimplemented, and no signed-zero or underflow-to-zero representation
+guarantee is claimed. #49 remains open. See the [plan](implementation/issue-49-plan.md).
 [Issue #20](https://github.com/gajo357/dsharplang/issues/20) adds explicit int
 parameters and positional calls in the same module, resolved regardless of
 declaration order. Parameter names cannot be duplicated, reassigned or redeclared
