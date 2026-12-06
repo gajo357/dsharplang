@@ -1,5 +1,12 @@
 # Selected actor attempt: acceptance evidence
 
+> **Later scoped seam:** The [selected-recipe plan](issue-56-plan.md) adds an
+> opt-in caller-supplied catalog that looks up the claim's recorded identity
+> without fallback. It does not validate the supplied identity-to-factory mapping,
+> guarantee factory freshness, freeze callback captures, implement #58
+> registration, or fence a live claim.
+> The observations below describe the earlier audit base.
+
 This audit maps [#56](https://github.com/gajo357/dsharplang/issues/56) to the
 internal seams and tests on base `6f2cb09acdfb942b6c1202c7671b3ef1d0db6fc8`.
 [#9](https://github.com/gajo357/dsharplang/issues/9) and
