@@ -1,5 +1,46 @@
 # Issue 130: Result helper acceptance audit
 
+## Task-valued Result boundary, before implementation
+
+Base `1b90efa823264b2826b4d59ba9ced64f92881142`. The owner has closed #42,
+but [#130](https://github.com/gajo357/dsharplang/issues/130) still requires the
+adopted `map` rule that a returned Task is wrapped without flattening. Current
+immutable-data checks reject a Task inside `Result`; #42's closure does not
+change that behavior. Prepare `issue-130-task-result-proposal.md` for a narrow
+reviewable boundary, not an implementation or issue closure.
+
+1. Trace the adopted `map` signatures, actual Task and generic data restrictions,
+   and existing tests. Separate the outer task of an async source from a task
+   returned inside the Result, and do not equate either with a task collection.
+2. Compare retaining rejection, a narrowly classified execution-only
+   `Result<Task<T>, E>`, and broad task-bearing immutable data. Recommend a
+   limited boundary only if it can preserve non-escape, capability, effect and
+   explicit-observation guarantees; identify implementation questions and owners.
+3. Map both source shapes, exact task identity, failure and cancellation,
+   callback evaluation, generic substitution, and rejected escape paths to
+   required future executable evidence. Preserve existing tests and trusted
+   verification; do not modify compiler, test, runtime or public syntax here.
+4. Run bootstrap, the full repository verifier and compiler verification; record
+   actual results and limits. Leave one draft, with #130 open. Dependencies #31,
+   #135, #41, #42 and children #136/#219/#221/#223 are closed; the general #42
+   task-collection proposal remains unadopted.
+
+Verification on this slice:
+
+- The current CLI rejected a synchronous task-returning callback mapped over
+  `Result<int, string>` with explicitly declared `Result<Task<int>, string>`
+  at its return type (`DS2003`); the inferred-return form reported `DS2026`.
+  The explicitly declared outer `Task<Result<Task<int>, string>>` form also
+  reported `DS2003`. These are observed limitations, not desired diagnostics.
+- `bash .github/ai/bootstrap.sh` passed with the pinned SDK. The repository
+  verifier passed documentation (188 files, 452 links) and all 121 automation
+  checks, then could not pull its pinned MCR image (`Forbidden`); local isolated
+  compiler/runtime stages did not run. Exact-head hosted trusted checks remain
+  required.
+- `bash scripts/verify-compiler.sh` passed 18 compiler and 492 feature tests
+  (271/221 partitions), retaining all 492 prior feature test identities. This
+  verifies the unchanged implementation, not the proposed task-valued shape.
+
 ## Plan before implementation
 
 Base `5348f2795993b40f431fe971531b2106d286dfed`. Issue #130 requires

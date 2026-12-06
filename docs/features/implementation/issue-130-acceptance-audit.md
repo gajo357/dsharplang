@@ -1,5 +1,11 @@
 # Result composition: parent acceptance evidence
 
+> **Later state:** The owner closed #42 on 6 December 2026. That closure does
+> not implement task-valued Result payloads: #130's adopted `map` target still
+> requires wrapping a returned Task without flattening, while the compiler
+> rejects that shape. See the separate [task-valued Result proposal](issue-130-task-result-proposal.md).
+> The observations and dependency state below describe the audit's recorded base.
+
 This audit records evidence on base `5348f2795993b40f431fe971531b2106d286dfed`
 for [#130](https://github.com/gajo357/dsharplang/issues/130). It neither
 changes nor adopts an API, and it does not close the parent. The synchronous
