@@ -822,3 +822,53 @@ record command results and any isolation limits before opening one draft.
   changed runtime/test inputs; its feature report was 507,452 bytes and retained
   all 394 prior feature identities plus one. This does not replace the exact-head
   hosted trusted base and real failure/clean verification.
+
+## Next slice: guard catalog executions across result types, before implementation
+
+Base: `94b81ee28888556996b2b6a3c9352d2b08a3eea4`. #56 requires one fresh
+actor per attempt. The existing weak identity guard is owned by each catalog;
+two catalogs, including catalogs with different result types, can therefore
+run the same actor concurrently. Share one thread-safe weak reference-identity
+set among catalogs in this loaded runtime. Reserve the actor before Handle;
+reject an already reserved reference as setup failure and await scope cleanup.
+Do not retain actors through the set. Distinct objects must remain independent,
+even if their value equality says otherwise.
+
+This narrows a real cross-catalog isolation gap. It does not prove that the
+first object returned by a factory was newly constructed, track calls outside
+these catalogs or across separately loaded runtime assemblies, validate recipe
+mapping, freeze callbacks, implement #58 registry binding or fence live claims.
+No public contract changes. Preserve existing tests and direct executor seams.
+
+Change `src/DSharp.Runtime/AttemptExecutionCatalog.cs`; add feature tests under
+`tests/runtime-features/` and `tests/features/` for simultaneous reservations
+through catalogs of different result types, independent equal-valued objects,
+rejection after completion, awaited cleanup and generated actor execution.
+Update implementation status and this plan. Run focused tests, bootstrap,
+full verifier, compiler and runtime suites, and exact-base isolated runtime
+verification, retaining the existing checks, report guard and trusted pilots.
+Record actual results and publish one unmerged draft without closing #56.
+
+### Verification for cross-catalog actor isolation
+
+- Three focused runtime tests and two generated-actor integration tests passed,
+  including simultaneous cross-result-type reservations, rejection after
+  completion, equal-but-distinct references and awaited cleanup. Bootstrap
+  passed. The full verifier passed documentation (190 files, 470 links) and
+  all 121 automation tests, then the pinned MCR image pull returned
+  `Forbidden` before isolated compiler execution.
+- `bash scripts/verify-compiler.sh` passed 18 baseline and 495 feature tests
+  in 273/222 partitions (352,487 and 278,046 bytes). The reports retained all
+  493 identities from the earlier recorded baseline, plus the previous
+  catalog-freshness test and the new cross-catalog test.
+- The checkout runtime run executed all 2 baseline and 396 feature tests
+  successfully, but its unchanged 512,000-byte report guard rejected the
+  519,825-byte feature report. A shorter source snapshot with matching changed
+  runtime and test inputs passed the unchanged verifier at 2+396, with a
+  508,737-byte report retaining all 395 prior identities plus one.
+- Exact-base runtime staging and locked restore passed locally, but the pinned
+  MCR image pull returned `Forbidden` before the isolated baseline ran. Hosted
+  exact-head trusted baseline and real failure/clean pilots remain required.
+- The concurrent cross-catalog reservation case also passed three additional
+  managed-network runs. A first restricted-network run was aborted because the
+  test runner could not create its localhost socket; the normal retry passed.
