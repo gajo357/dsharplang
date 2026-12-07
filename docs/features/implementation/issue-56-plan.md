@@ -1,5 +1,65 @@
 # Issue 56: selected-attempt acceptance audit
 
+## Guard observed per-attempt scope reuse, before implementation
+
+Base `86cad38d96d2354d01f23e7cfbfc57a17dc79546`. #56 requires isolated
+invocations and release of each attempt's acquired resources. #9 and #51 are
+closed. The common scoped executor rejects a reused actor reference, but two
+caller-supplied scope acquisitions can currently return the same object. The
+second execution can then run and dispose the scope while the first Handle is
+still suspended. This is a distinct in-flight isolation gap, not registry or
+provider implementation.
+
+Reserve each returned scope by weak reference identity at the common throwing
+and observed execution boundaries, before constructing an actor. Reject a
+scope already reserved by either path without disposing it on the rejected
+path: its original attempt retains cleanup ownership. An accepted attempt still
+awaits exactly one scope disposal on success, setup failure, fault or
+cancellation. The guard must be thread-safe and must not keep a scope alive.
+Distinct objects that compare equal remain distinct. It detects reuse observed
+by this loaded runtime; it cannot establish that the first returned scope is
+fresh, prevent caller-owned external use or disposal, validate registration,
+bind providers, fence a live claim, or cover a separately loaded runtime. It
+cannot undo effects that an acquisition callback performs before returning or
+detect distinct scope wrappers around the same underlying resource.
+
+Change the common executor in `src/DSharp.Runtime/ScopedAttemptExecutor.cs`;
+add runtime feature coverage for both direct paths, concurrent and sequential
+duplicate acquisitions, independent equal-valued scopes, setup/fault paths,
+and awaited owner cleanup. Add a generated actor host test under
+`tests/features/` that proves a duplicate cannot construct or run a second
+actor while the original attempt is suspended. Preserve prior tests, verifier,
+report guards and exception channels. Update this plan and implementation
+status. Run focused and full runtime and compiler checks, bootstrap and the full
+repository verifier; attempt trusted exact-base runtime verification. Record
+actual results and limitations, publish one draft and leave #56 open.
+
+### Verification for the scope reuse guard
+
+- Before the change, the new controlled runtime test failed because a second
+  observed attempt entered disposal on the scope while its first owner was
+  suspended. After the change, four focused runtime tests and the separate
+  generated-actor host test passed. They exercise duplicate detection across
+  throwing and observed paths, pending owner cleanup, an observed setup fault,
+  independently equal-valued scopes, and simultaneous reservation. The race
+  case passed three additional runs. A rejected duplicate does not dispose the
+  original owner's scope; accepted cleanup remains awaited once.
+- Bootstrap passed. The full verifier passed documentation (195 files, 475
+  links), all 127 automation tests and locked restore. The pinned MCR image
+  pull returned `Forbidden` before isolated compiler execution. The base-anchored
+  runtime verifier staged the changed runtime and test and restored, but the
+  same image pull failed before its baseline container ran; its subsequent
+  missing-results error is a consequence of that failed pull. Neither attempt
+  is an isolated proof; exact-head hosted trusted checks and pilots are required.
+- The unchanged runtime verifier ran 2 baseline and 398 feature tests in an
+  exact-source snapshot. The first report was 512,812 bytes and its unchanged
+  512,000-byte guard rejected it. Repeating from a shorter fresh source-matched
+  archive passed the unchanged guard at 511,220 bytes; all 397 earlier test-name
+  occurrences were retained plus the new test. No check or guard was relaxed.
+- The unchanged compiler verifier passed 18 baseline and 500 feature tests in
+  276/224 partitions (348,536 and 274,373 byte reports), retaining all 499 prior
+  test-name occurrences plus the new generated-actor test.
+
 ## Bind recorded selection to one internal execution recipe, before implementation
 
 Base `246cf6c1aef3babc95bf618020cc161a1cfb5424`. #56 requires an executor

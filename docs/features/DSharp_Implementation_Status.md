@@ -134,6 +134,13 @@ catalog paths in the same loaded runtime. A previously observed actor object is
 rejected before another Handle, including across different result types, and
 cleanup is awaited on rejection. The set does not retain actors. This cannot
 prove first-use freshness or cover external execution or separately loaded runtimes.
+The same executor also reserves each returned scope by weak reference identity
+before actor construction. A duplicate observed by either execution path is
+rejected without disposing the scope owned by the first attempt. Controlled
+runtime and generated-actor tests cover concurrent reuse, a suspended owner,
+awaited cleanup and distinct equal-valued scopes. This cannot establish the
+freshness of the first returned scope, undo acquisition side effects, detect
+distinct wrappers over the same resource, or prevent external use or disposal.
 
 An executed generated-actor host test connects two selected volatile claims to
 distinct context-bound dispatcher substitutes. It verifies independent
