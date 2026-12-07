@@ -2,15 +2,17 @@ using DSharp.Compiler;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 
+var showBackendOutput = args.Length > 1 && args[0] == "compile" && args[1] == "--show-backend-output";
+var firstSource = showBackendOutput ? 2 : 1;
 if (args.Length < 2 || !new[] { "check", "compile" }.Contains(args[0]) ||
-    (args[0] == "compile" && args.Length < 3))
+    (args[0] == "compile" && args.Length < firstSource + 2))
 {
-    Console.Error.WriteLine("Usage: dsharp check <source.ds> [source.ds ...] | dsharp compile <source.ds> [source.ds ...] <output-directory>");
+    Console.Error.WriteLine("Usage: dsharp check <source.ds> [source.ds ...] | dsharp compile [--show-backend-output] <source.ds> [source.ds ...] <output-directory>");
     return 2;
 }
 try
 {
-    var sourcePaths = args[0] == "check" ? args[1..] : args[1..^1];
+    var sourcePaths = args[0] == "check" ? args[1..] : args[firstSource..^1];
     var sources = sourcePaths.Select(path => new SourceFile(path, File.ReadAllText(path))).ToArray();
     // Keep the existing single-file entry point and its behavior intact.
     var result = sources.Length == 1
@@ -64,8 +66,8 @@ try
         File.WriteAllText(Path.Combine(outputDirectory, "global.json"), "{\"sdk\":{\"version\":\"11.0.100\",\"rollForward\":\"disable\"}}\n");
         var start = new System.Diagnostics.ProcessStartInfo("dotnet") { WorkingDirectory = Path.GetFullPath(outputDirectory) };
         start.ArgumentList.Add("build"); start.ArgumentList.Add("Generated.csproj"); start.ArgumentList.Add("--nologo");
-        using var build = System.Diagnostics.Process.Start(start)!;
-        build.WaitForExit(); return build.ExitCode;
+        return await BackendBuildRunner.RunAsync(start, showBackendOutput,
+            Console.OpenStandardOutput(), Console.OpenStandardError());
     }
     return 0;
 }
