@@ -74,3 +74,10 @@ The separately scoped [plan](issue-96-diagnostic-compatibility-plan.md) and
 compatibility boundary for current source diagnostics. The decision takes effect
 only after review and merge, changes no implementation, and leaves the remaining
 #96 acceptance and unimplemented policy/HTTP work open.
+
+## Event and Cron diagnostic parity
+
+The separately scoped [plan](issue-96-event-cron-parity-plan.md) records
+cross-file CLI/API parity coverage for existing Event and Cron descriptor
+mismatches and duplicates. It does not implement runtime subscriptions or
+scheduling, HTTP/policy grammar or complete #96.

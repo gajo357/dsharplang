@@ -1519,3 +1519,10 @@ A scoped [database transaction-outcome proposal](implementation/issue-77-transac
 distinguishes confirmed commit, confirmed rollback and unknown outcome from
 business results and cleanup. It is unadopted until reviewed and merged, changes
 no runtime or public API, and does not complete #77 or #244.
+
+For existing Event and Cron descriptors, cross-file feature coverage checks
+mismatched Handle inputs and duplicate event contracts or cron names through
+the compiler API and CLI in both source orders, including expected Handle
+locations and no output on source rejection. A valid combined descriptor passes
+source checking. This evidence does not execute a subscription or schedule,
+implement HTTP/policy grammar, or complete #96.
