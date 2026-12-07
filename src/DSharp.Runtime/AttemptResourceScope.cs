@@ -1,6 +1,20 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 
 namespace DSharp.Runtime;
+
+// Reserve only resources explicitly transferred into an attempt's ownership.
+// Weak keys do not keep an object alive; a resource cannot be reacquired while
+// its owner's release callback is still running. Provider-specific safety after
+// a failed release remains the caller's responsibility.
+internal static class AttemptOwnedResources
+{
+    private static readonly ConditionalWeakTable<object, object> Owned = new();
+    private static readonly object Marker = new();
+
+    internal static bool TryReserve(object resource) => Owned.TryAdd(resource, Marker);
+    internal static void Released(object resource) => Owned.Remove(resource);
+}
 
 // Internal per-attempt ownership only. The caller supplies the resource
 // bindings; this scope does not select providers or establish lease ownership.
@@ -87,9 +101,16 @@ internal sealed class AttemptResourceScope : IAsyncDisposable
                 throw new InvalidOperationException("Resources can only be acquired while configuring the scope.");
             var resource = await acquire(cancellationToken).ConfigureAwait(false)
                 ?? throw new InvalidOperationException("Resource acquisition returned null.");
-            if (!owned.Add(resource))
+            if (owned.Contains(resource))
                 throw new InvalidOperationException("A resource cannot be owned twice by the same scope.");
-            releases.Add(() => release(resource));
+            if (!AttemptOwnedResources.TryReserve(resource))
+                throw new InvalidOperationException("The resource is already owned by another attempt.");
+            owned.Add(resource);
+            releases.Add(async () =>
+            {
+                try { await release(resource).ConfigureAwait(false); }
+                finally { AttemptOwnedResources.Released(resource); }
+            });
             return resource;
         }
         finally { gate.Release(); }
