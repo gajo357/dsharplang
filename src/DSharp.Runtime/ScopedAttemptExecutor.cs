@@ -16,6 +16,20 @@ internal static class AttemptActorInstances
     }
 }
 
+// A scope is owned by one attempt. A duplicate acquisition does not transfer
+// ownership, so its caller must not dispose the first attempt's scope.
+internal static class AttemptScopeInstances
+{
+    private static readonly ConditionalWeakTable<object, object> StartedScopes = new();
+    private static readonly object Marker = new();
+
+    internal static void Reserve(object scope)
+    {
+        if (!StartedScopes.TryAdd(scope, Marker))
+            throw new InvalidOperationException("The resource scope has already been used by a scoped attempt.");
+    }
+}
+
 // Provisional internal execution seam. Selection, durability and factory
 // freshness are the caller's responsibility; no public runtime API is implied.
 internal static class ScopedAttemptExecutor
@@ -55,6 +69,7 @@ internal static class ScopedAttemptExecutor
         {
             scope = await acquireScope(cancellationToken).ConfigureAwait(false)
                 ?? throw new InvalidOperationException("Scope acquisition returned null.");
+            AttemptScopeInstances.Reserve(scope);
         }
         catch (Exception error)
         {
@@ -102,6 +117,7 @@ internal static class ScopedAttemptExecutor
 
         var scope = await acquireScope(cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException("Scope acquisition returned null.");
+        AttemptScopeInstances.Reserve(scope);
         try
         {
             var actor = createActor(scope)
