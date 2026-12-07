@@ -44,3 +44,11 @@ and limitations.
 
 This proposal does not adopt a public schema, implement Logger or its codec,
 close #131, or satisfy its implementation prerequisites.
+
+## Structured-template field matching proposal
+
+The separately scoped [plan](issue-131-template-matching-plan.md) and
+[proposal](issue-131-template-matching-proposal.md) address the previously open
+structured-field comparison and matching rule. The proposal is not effective
+until reviewed and merged, changes no compiler/runtime behavior, and does not
+complete #131 or its setup, codec, resource-scope or delivery prerequisites.
