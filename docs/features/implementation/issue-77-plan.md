@@ -60,3 +60,11 @@ Actual verification:
 - `bash .github/ai/bootstrap.sh` passed. Full checkout `bash .github/ai/verify.sh` passed documentation (173 files / 410 links) and automation (77 tests), then stopped before isolated execution because the pinned MCR image pull returned `Forbidden`.
 - A fresh short snapshot matching the three documentation files passed `scripts/verify-compiler.sh` with exit 0: 18 baseline and 454 feature tests (267/187 identity-checked partitions; 340252/231562-byte reports). Comparing test IDs with the previous 454-test snapshot found no missing or added tests.
 - The same snapshot passed `scripts/verify-runtime.sh` (2 baseline / 393 features; 508866-byte feature report) and `scripts/verify-sqlite.sh` (1 baseline / 56 features). No source, dependency, existing test or verifier guard changed.
+
+## Transaction-outcome representation proposal
+
+The separately scoped [plan](issue-77-transaction-outcome-plan.md) and
+[proposal](issue-77-transaction-outcome-proposal.md) address the transaction
+completion representation deferred by the shared-resource decision. The
+proposal is not effective until reviewed and merged, does not implement a
+provider or host binding, and does not complete #77 or #244.

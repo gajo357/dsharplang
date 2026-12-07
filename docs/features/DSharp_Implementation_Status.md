@@ -1514,3 +1514,8 @@ separates completed responses from adapter failures and owning cancellation.
 It remains unadopted until reviewed and merged and changes no runtime or public
 resource behavior; the body integration and cancellation provenance limits of
 [#247](https://github.com/gajo357/dsharplang/issues/247) remain open.
+
+A scoped [database transaction-outcome proposal](implementation/issue-77-transaction-outcome-proposal.md)
+distinguishes confirmed commit, confirmed rollback and unknown outcome from
+business results and cleanup. It is unadopted until reviewed and merged, changes
+no runtime or public API, and does not complete #77 or #244.
