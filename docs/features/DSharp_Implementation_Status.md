@@ -1526,3 +1526,12 @@ the compiler API and CLI in both source orders, including expected Handle
 locations and no output on source rejection. A valid combined descriptor passes
 source checking. This evidence does not execute a subscription or schedule,
 implement HTTP/policy grammar, or complete #96.
+
+The internal attempt resource scope now rejects simultaneous ownership of the
+same explicitly acquired object across distinct scopes in this loaded runtime,
+including while its release callback is still running. Focused runtime and
+generated-actor tests cover the owning attempt, partial setup and later reuse
+after successful release. A failed release still surfaces as a fault; ending
+its active reservation does not establish safe provider reuse or quarantine.
+This is not production host binding, first-use freshness, protection against
+outside disposal, or completion of #56.

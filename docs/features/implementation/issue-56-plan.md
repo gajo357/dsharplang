@@ -978,3 +978,12 @@ actual results and leave one draft unmerged.
 - Exact-base runtime staging and locked restore succeeded, but the pinned MCR
   image pull returned `Forbidden` before the isolated baseline ran. Exact-head
   hosted trusted baseline and real failure/clean pilots remain required.
+
+## Live owned-resource identity guard
+
+The separately scoped [plan](issue-56-resource-ownership-plan.md) records an
+internal guard against simultaneous ownership of the same explicitly acquired
+resource object by distinct attempt scopes. This is not provider registration,
+proof of first-use freshness, protection from external disposal, detection of
+different wrappers around one resource, post-failure quarantine, or a completed
+#56 claim.
