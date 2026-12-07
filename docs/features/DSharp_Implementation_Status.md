@@ -614,6 +614,12 @@ feature test compares compiler API diagnostics with CLI `check` and rejected
 Rejected compilation creates no output directory in those cases. This bounded
 parity evidence does not establish stable diagnostic codes, policy diagnostics
 or complete [#96](https://github.com/gajo357/dsharplang/issues/96).
+After successful D# compilation, a backend build that cannot start or exits
+nonzero now reports the locationless `DS0002` on stderr. The
+`compile --show-backend-output` option explicitly includes bounded, labeled excerpts;
+`check` and source diagnostics remain separate. Successful backend output is
+preserved. Generated files may remain after a backend failure; this is not an
+atomic-output guarantee.
 For a cross-module queue/Handle mismatch on a CRLF line with supplementary
 Unicode, a separate test checks the original file, UTF-16 token span and expected
 Handle location in both source orders against API and CLI output; rejected CLI
