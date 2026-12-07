@@ -1508,3 +1508,9 @@ records a reviewable AC1 code/category and UTF-16 source-coordinate boundary
 for existing diagnostics. It is not effective until reviewed and merged; it
 changes no compiler or CLI behavior and does not complete #96 or implement
 unsupported policy or HTTP grammar.
+
+A scoped [outbound HTTP operation-result proposal](implementation/issue-80-operation-result-proposal.md)
+separates completed responses from adapter failures and owning cancellation.
+It remains unadopted until reviewed and merged and changes no runtime or public
+resource behavior; the body integration and cancellation provenance limits of
+[#247](https://github.com/gajo357/dsharplang/issues/247) remain open.

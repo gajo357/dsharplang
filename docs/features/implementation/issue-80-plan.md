@@ -61,3 +61,12 @@ Actual verification:
 - `bash .github/ai/bootstrap.sh` passed. Full checkout `bash .github/ai/verify.sh` passed documentation (176 files / 422 links) and automation (77 tests), then stopped before isolated execution because the pinned MCR image pull returned `Forbidden`.
 - A fresh short snapshot matching the three documentation files passed `scripts/verify-compiler.sh` with exit 0: 18 baseline and 454 feature tests (267/187 identity-checked partitions; 340252/231562-byte reports). The test ID set exactly matched the prior 454-test snapshot.
 - The same snapshot passed `scripts/verify-runtime.sh` (2 baseline / 393 features; 508866-byte feature report) and `scripts/verify-sqlite.sh` (1 baseline / 56 features). No source, dependency, existing test or verifier guard changed.
+
+## Operation-result representation proposal
+
+The separately scoped [plan](issue-80-operation-result-plan.md) and
+[proposal](issue-80-operation-result-proposal.md) address the result and error
+representation explicitly deferred by the accepted #80 decision. The proposal
+is not effective until reviewed and merged. It does not implement the public
+resource, resolve the private-token or response-body integration limitations,
+or complete #80 or #247.
