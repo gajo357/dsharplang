@@ -1,5 +1,53 @@
 # Issue 79: Duration conformance and setup planning
 
+## Plan: bounded Duration construction decision
+
+Base `3ec393b0ccdc3708a733a7cac11104b7708a9b7b` contains the independently
+reviewed binding proposal, but that proposal intentionally adopted no public
+names or lookup policy. #79 remains open, and its existing approval prerequisite
+can be met through the standing reviewed workflow; no additional human sign-off
+is assumed. This slice will prepare an explicit, bounded decision for the
+`Duration` nominal value, `fromTicks` and `ticks` only. It will take effect only
+if reviewed and merged, without implementing the value or closing #79.
+
+1. Probe current multi-module same-name type and extension behavior, and compare
+   the existing standard-name/import rules against the DEC-01 contract. Preserve
+   real collision and unresolved-name evidence rather than assuming support.
+2. Write `issue-79-duration-core-decision.md` with precise identity, syntax,
+   lookup, evaluation, candidate source/test paths, pinned dependencies and an
+   acceptance-to-test map. Retain user-defined declarations and existing tests;
+   defer arithmetic, parse/format, other standard values and transport/codec to
+   their actual scope. If the available evidence cannot support a sound bounded
+   choice, retain alternatives and report the concrete gap instead of adopting it.
+3. Verify documentation, bootstrap and the full verifier, and run the guarded
+   compiler suite from an exact-source external archive. Record actual checks,
+   any local isolation restriction, and unchanged `r/` evidence. Leave one
+   unmerged draft with no issue-closing keyword.
+
+### Actual construction-decision verification
+
+- A disposable two-module ordinary `Meter` example checked and compiled, and
+  an independent host observed the tick accessor return `1`. An explicit type
+  annotation and an unqualified imported factory checked successfully. Without
+  import, the qualified factory returned `DS2032` and the type annotation
+  returned `DS2003`; both exited 1. A local same-named user type coexisted
+  with the qualified imported factory. Assigning its distinct imported result
+  to that local type failed `DS2002`; using the user type as the imported
+  extension receiver failed `DS2018`. These are current ordinary-module
+  observations, not tests of a public Duration implementation. The CLI was
+  built from the prior exact-source archive; `src`, tests and build inputs are
+  unchanged between that archive's base and `3ec393b0ccdc3708a733a7cac11104b7708a9b7b`.
+- `bash .github/ai/bootstrap.sh` passed. The full `bash .github/ai/verify.sh`
+  passed documentation (193 files, 474 links) and all 127 automation tests,
+  then restored locked packages; the pinned MCR pull returned `Forbidden`
+  before isolated compiler execution. This is not an isolated pass.
+- `bash scripts/verify-compiler.sh` in a source-matched external archive passed
+  18 baseline and 498 feature tests (275/223 partitions, 354,476 and 278,910
+  bytes); all 498 prior test-name occurrences were retained. The existing
+  untracked checkout `r/` path/content digest remained unchanged. The decision
+  text was clarified after that run without changing source or tests. Exact-head
+  hosted trusted checks and real failure/clean pilots remain required.
+
 ## Proposed Duration binding plan
 
 Base `856a6f40e157633b5af4ea4b861f9c4c17f8238e` includes the reviewed #522
