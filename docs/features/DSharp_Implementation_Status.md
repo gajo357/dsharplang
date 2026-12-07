@@ -1527,6 +1527,11 @@ locations and no output on source rejection. A valid combined descriptor passes
 source checking. This evidence does not execute a subscription or schedule,
 implement HTTP/policy grammar, or complete #96.
 
+For an incomplete function ending after a supplementary Unicode comment,
+feature coverage checks the parser's zero-length EOF span and API/CLI
+projection with LF, CRLF and standalone CR, plus valid controls. These examples
+do not establish every diagnostic's token choice or complete #96.
+
 The internal attempt resource scope now rejects simultaneous ownership of the
 same explicitly acquired object across distinct scopes in this loaded runtime,
 including while its release callback is still running. Focused runtime and
