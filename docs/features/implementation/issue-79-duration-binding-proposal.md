@@ -8,8 +8,9 @@ It covers only the `Duration` value family. The packaging setup in
 an inert marker and is not loaded into user programs. The adopted
 [DEC-01](DEC-01.md#standard-values-and-minimum-apis) specifies the value and
 minimum operations but does not by itself choose how the compiler exposes the
-nominal type and its helpers. The owner must approve that integration, exact
-source/test paths and any dependency changes before implementation. #79 remains
+nominal type and its helpers. Before implementation, #79 requires an explicit
+reviewed decision on integration and exact source/test paths and pinned
+dependencies; this proposal does not adopt those choices. #79 remains
 open; no Bytes, calendar, UUID or codec acceptance is claimed here.
 
 ## Observed current boundary
@@ -75,7 +76,7 @@ name and should assert the approved meaning rather than assuming precedence.
 
 ## Candidate files and verification
 
-Subject to owner review, a bounded implementation could alter only
+Subject to a separately reviewed decision, a bounded implementation could alter only
 `src/DSharp.Compiler/Prelude/Duration.ds`, the necessary compiler binding and
 lowering in `src/DSharp.Compiler/Compiler.cs`, new focused files
 `tests/features/DurationValueTests.cs` and
@@ -96,7 +97,8 @@ pre-existing checkout `r/`. Establish an actual failing named test followed by
 a clean run; a document-only check is not evidence of Duration behavior.
 
 The implementation should be a separately reviewed bounded child if the full
-family cannot fit one issue run. A proposal merge does not authorize code,
-public names, or #79 closure. Recheck #9, #11, #78 and #522, current owner
-feedback and actual test/setup evidence at dispatch rather than inferring
-unimplemented semantics from issue closure.
+family cannot fit one issue run. Merging this proposal does not itself select
+public names or complete #79; a separately reviewed decision may adopt the
+relevant binding and paths under the standing workflow. Recheck #9, #11, #78
+and #522, current feedback and actual test/setup evidence at dispatch rather
+than inferring unimplemented semantics from issue closure.

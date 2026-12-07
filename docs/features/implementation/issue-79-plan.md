@@ -26,6 +26,14 @@ the compiler, or claiming that the inert setup marker implements Duration.
 
 ### Actual binding-proposal verification
 
+- The initial proposal incorrectly described #79's binding and path decisions
+  as requiring owner approval. Review corrected that wording to the issue's
+  actual reviewed-decision and path prerequisites; the standing workflow may
+  provide the necessary authority without inventing an additional human gate.
+  After that documentation-only repair, bootstrap, documentation (192/472)
+  and all 127 automation tests passed again; locked restore succeeded and the
+  pinned MCR pull remained `Forbidden`. Compiler and test source bytes were
+  unchanged from the guarded compiler run recorded below.
 - Rechecked #9, #11, #78 and #522 closed and #79 open. A CLI built from an
   exact-source external archive rejected an undeclared `Duration` type with
   `DS2003` and the illustrative `fromTicks` expression with `DS2007`; a
