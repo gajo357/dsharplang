@@ -614,6 +614,10 @@ feature test compares compiler API diagnostics with CLI `check` and rejected
 Rejected compilation creates no output directory in those cases. This bounded
 parity evidence does not establish stable diagnostic codes, policy diagnostics
 or complete [#96](https://github.com/gajo357/dsharplang/issues/96).
+For a cross-module queue/Handle mismatch on a CRLF line with supplementary
+Unicode, a separate test checks the original file, UTF-16 token span and expected
+Handle location in both source orders against API and CLI output; rejected CLI
+compilation produces no output directory. This does not implement draft syntax.
 Separate dispatcher coverage compares API and CLI rejection for an unknown
 Invoke target, mismatched input, targetless Invoke and an unawaited targeted
 Dispatch; a valid Invoke also passes CLI check and compile.
