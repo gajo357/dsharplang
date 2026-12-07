@@ -251,9 +251,9 @@ public sealed class ExtensionAcceptanceTests
             "extend Invoice { fn bad(self) { 1 } }",
             "extend Invoice { value: int }",
             "extend Invoice: Other { fn bad(self): int { 1 } }",
-            // Reject wrong arguments, uncontextualized bare methods and ambiguous partials.
+            // Reject wrong arguments, ambiguous bare methods and ambiguous partials.
             "extend Invoice { fn add(self, value: int): int { self.value + value } }\nfn bad(): int { let item = Invoice { value = 40 }\n item.add(\"two\") }",
-            "extend Invoice { fn add(self, value: int): int { self.value + value } }\nfn bad(): Unit { let item = Invoice { value = 40 }\n let callable = item.add\n () }",
+            "extend Invoice { fn add(self, value: int): int { self.value + value } fn add(self, value: string): int { self.value } }\nfn bad(): Unit { let item = Invoice { value = 40 }\n let callable = item.add\n () }",
             "extend Invoice { fn add(self, value: int): int { self.value + value }\n fn add(self, value: string): int { self.value } }\nfn bad(): Unit { let item = Invoice { value = 40 }\n let callable = item.add()\n () }",
             "extend Invoice { fn add<T>(self, value: T): int { self.value } }",
             // Compiler-generated extension helpers are not source-callable or first-class.

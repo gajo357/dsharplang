@@ -6038,6 +6038,29 @@ public static class Binder
                         // type cannot be established from the available context.
                         var collectionCollision = GenericTypes.TryParse(receiverType ?? "", out var methodReceiverShape) &&
                             CollectionMethodCollision(methodReceiverShape, access.Field.Text);
+                        // A standalone bare value has no argument or expected
+                        // type to disambiguate overloads. Infer it only when one
+                        // visible extension matches an immutable receiver exactly.
+                        var uniqueStandaloneExtension = false;
+                        if (fieldMethodContext is null && !hasFieldPipeContext && !isPipeTarget && !collectionCollision &&
+                            receiverType is not null && SupportedType(receiverType, activeTypeParameters) && DataType(receiverType))
+                        {
+                            var candidates = extensionDeclarations.Where(extension => extension.Method.Name.Text == access.Field.Text &&
+                                (access.ExtensionCandidates is null || access.ExtensionCandidates.Contains(extension.Id)) &&
+                                signatures[extension.Id].Parameters[0].Type.Text == receiverType).ToArray();
+                            if (candidates.Length > 1)
+                                Fail("DS2018", access.Field, "Ambiguous extension method value; candidates: " + string.Join(", ", candidates.Select(extension =>
+                                    (extension.Method.OriginModule ?? syntax.Name.Text) + " (" + (extension.Method.Name.OriginPath ?? path) + ":" +
+                                    extension.Method.Name.Span.Line.ToString(CultureInfo.InvariantCulture) + ":" + extension.Method.Name.Span.Column.ToString(CultureInfo.InvariantCulture) + ")")
+                                    .OrderBy(name => name, StringComparer.Ordinal)) + ".");
+                            if (candidates.Length == 1)
+                            {
+                                var method = signatures[candidates[0].Id];
+                                fieldMethodContext = TypeShape.FunctionName + "<" + string.Join(",", method.Parameters.Skip(1)
+                                    .Select(parameter => parameter.Type.Text).Append(CallableResult(method))) + ">";
+                                uniqueStandaloneExtension = true;
+                            }
+                        }
                         // A bare extension on the right of a pipe can be chosen
                         // by the incoming argument and the remaining result. If
                         // the input needs context (for example, a lambda), a
@@ -6171,7 +6194,7 @@ public static class Binder
                                     return (partial, receiver.Type == "<never>" ? "<never>" : fieldMethodContext);
                                 }
                             }
-                            if (!collectionCollision && (expectedResult is not null || groupedArgumentTypes is not null || isPipeTarget))
+                            if (!collectionCollision && (expectedResult is not null || groupedArgumentTypes is not null || isPipeTarget || uniqueStandaloneExtension))
                             {
                                 var methodCandidates = extensionDeclarations.Where(extension => extension.Method.Name.Text == access.Field.Text &&
                                     (access.ExtensionCandidates is null || access.ExtensionCandidates.Contains(extension.Id)) &&

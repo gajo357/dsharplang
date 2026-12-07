@@ -1,5 +1,58 @@
 # Issue 129: Provider receiver partial-application boundary
 
+## Unique bare immutable extension values: plan before implementation
+
+Base: `c8e8ae467a1b0f9c54bb9364155c90a624f0d79d`. #129 requires
+supported extension callables to retain their receiver and defer execution.
+Ordinary partials #135, contextual bare extensions #199, bare extension pipes
+#211, and unique empty-prefix extension calls #521 are merged. The CLI currently
+rejects `let add = 40.add` without a callable context (DS2016), although the
+corresponding uniquely resolved `40.add()` is supported. #45's provider and
+resource lifetime work remains open; this slice does not capture capabilities.
+
+Infer a bare extension value only when exactly one visible extension has the
+same supported immutable-data receiver. Preserve actual record-field and
+intrinsic collection-method precedence, ambiguity, imports, unsupported
+receivers, and contextual selection. Capture the receiver exactly once and do
+not invoke the method until the resulting function is called. Change only the
+extension value binding in `src/DSharp.Compiler/Compiler.cs`, add generated-code
+and diagnostic tests under `tests/features/`, and update this plan and the
+implementation status. Demonstrate the original rejection and exercise unique,
+imported, nullable and async cases, receiver evaluation, invocation timing,
+real-field and collection precedence, overload ambiguity, visibility and
+capability rejection. Retain existing tests; change a conflicting expectation
+only if it actually fails on this deliberately enabled case, keeping its other
+assertions and meaningful rejection coverage.
+
+Run the focused test, `bash .github/ai/bootstrap.sh`,
+`bash .github/ai/verify.sh`, and `bash scripts/verify-compiler.sh`; preserve
+trusted verification and record exact results and any isolated-image limits.
+Use an external source-matching snapshot where needed to preserve untracked
+checkout data and report limits. Leave one draft and keep #129 open.
+
+### Verification for unique bare immutable extension values
+
+- At the base, `dsharp check` rejected an unannotated `let add = 40.add` with
+  DS2016; the same check passed after the binder change. The new generated-code
+  test passed for repeated calls, zero-argument and async methods, controlled
+  receiver evaluation, a nullable receiver, direct imports and field
+  precedence. It also checked hidden and ambiguous extensions, an intrinsic
+  collection collision and a capability receiver remain rejected.
+- The first focused legacy run demonstrated two old rejection inputs failing
+  because they required the newly enabled unique case to be rejected. Each was
+  changed only to an ambiguous overload; its rejection assertions and all other
+  cases remain. The repaired four-test run, including the scoped-resource
+  aggregate and existing extension-value suites, passed.
+- Bootstrap passed. The full verifier passed documentation (195 files, 475
+  links), all 127 automation tests and locked restore; the pinned MCR image pull
+  then returned `Forbidden` before isolated execution. This is not an isolation
+  pass; the exact-head hosted trusted checks and pilots are required.
+- In a source-matched external snapshot, the unchanged compiler verifier passed
+  18 baseline and 499 feature tests in 275/224 partitions (351,176 and 277,509
+  byte reports). Comparison with the previous reports retained all 498 earlier
+  test-name occurrences and added the one new test. Existing report limits and
+  trusted verification were unchanged.
+
 ## Plan before drafting
 
 Base `1df1e4a0fbbcd086c846e67030707da2c7a94eec`. [#129](https://github.com/gajo357/dsharplang/issues/129) asks partial application to retain receiver dispatch and lifetime, including interface and default methods. The adopted [#43 contract](issue-43-contract.md) treats service/interface references as execution capabilities and rejects lambda capture; it explicitly defers method partials to #129. The [actor handoff](../DSharp_Actor_Runtime_Instructions.md) and open [#240](https://github.com/gajo357/dsharplang/issues/240) retire D# service declarations while retaining ordinary interfaces and explicit providers. Independently propose a reviewable receiver-lifetime boundary in `issue-129-provider-partial-proposal.md`; do not adopt a rule or claim method partials work. #129 remains open.

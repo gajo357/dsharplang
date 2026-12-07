@@ -684,7 +684,7 @@ external interoperability guarantee follows from this lowering. See the
 | Function types and immutable closures | Function-valued parameters, locals and returns; typed or contextually inferred lambda parameters; immutable data captures | Returned closures retain independent captured values; lambda `return` and Result `?` remain within the lambda |
 | Value pipes and return inference | `value |> function`, plus inferred returns for ordinary acyclic functions and provably static partial calls | Pipes evaluate their left value once before the target and use normal call semantics |
 | Ordinary partial application | Positional prefixes, grouped and empty-prefix calls, function values, generic inference and pipes | Bound values are captured once; the body executes only for completed calls |
-| Extension partial application and values | Unique visible immutable-data extensions accept positional prefixes; empty prefixes and bare values need supported context, including a pipe input | Receiver and supplied values are captured once; the body runs only on invocation |
+| Extension partial application and values | Unique visible immutable-data extensions accept positional prefixes, including uniquely resolved uncontextualized empty prefixes and bare values | Receiver and supplied values are captured once; the body runs only on invocation |
 | Immutable Map.set partial application | `map.set(key)` produces a function taking the remaining value | The receiver and key are captured once in order; each invocation creates an independent updated map |
 | Immutable List.fold partial application | `items.fold(initial)` produces a function taking the fold callback | Receiver and initial are captured once in order; each completed call folds the captured list left to right |
 | Empty-prefix immutable collection methods | `List.append/get/filter`, `Map.get/contains/set` and `Set.add/contains` accept `()` as a partial call | Receiver is captured once; the intrinsic operation runs when its arguments are supplied |
@@ -1383,9 +1383,12 @@ ambiguity diagnostics and capability, resource and builder restrictions remain
 in force. An extension explicitly targeting a nullable immutable receiver
 captures that receiver as-is; it does not unwrap null. Nullable field access and
 selecting an extension on the non-nullable type still require explicit matching.
-Bare extension-method pipes are described in #211. Uncontextualized bare methods
-and service/interface method values remain unsupported; omitted enclosing returns
-may still require an annotation. See the
+Bare extension-method pipes are described in #211. A later #129 slice also permits
+an uncontextualized bare value when exactly one visible extension matches the
+immutable receiver; overloads remain ambiguous and intrinsic collection methods
+retain precedence. Other uncontextualized bare methods and service/interface
+method values remain unsupported; omitted enclosing returns may still require an
+annotation. See the
 [D# example](../../examples/extension_method_values.ds) and
 [implementation plan](implementation/issue-199-plan.md).
 [Issue #201](https://github.com/gajo357/dsharplang/issues/201) supports bare
@@ -1399,7 +1402,7 @@ formed; the operation and its callbacks run only on invocation. Nullable element
 and nested `Option` results retain their existing distinctions, and immutable
 updates do not change the captured collection. Existing field/union precedence and
 capability, resource and builder restrictions continue to apply. Uncontextualized
-bare methods remain unsupported; supported collection-method pipes are described
+bare collection methods remain unsupported; supported collection-method pipes are described
 in #203. An incompatible same-name extension does not replace a collection
 method value. See the
 [D# example](../../examples/collection_method_values.ds) and
@@ -1413,8 +1416,8 @@ is evaluated once before the grouped arguments, and the method body, including
 async work, runs only when its remaining arguments are supplied. Record-field and
 qualified-union precedence, built-in/extension resolution, import visibility,
 ambiguity diagnostics, and capability, resource and builder restrictions remain
-in force. Uncontextualized bare method values remain unsupported; bare
-extension-method pipes are described in #211. Omitted returns may still require
+in force. Unique uncontextualized immutable extension values are supported as
+described above; bare extension-method pipes are described in #211. Omitted returns may still require
 an annotation. See the
 [D# example](../../examples/grouped_method_values.ds) and
 [implementation plan](implementation/issue-209-plan.md).
@@ -1429,8 +1432,8 @@ input or the expected remaining callable. Zero-argument `length` and `count` are
 not pipe targets. Ordinary field and union resolution,
 existing capability, resource and builder restrictions, and conservative checks
 for dynamic callbacks and recursive dependencies continue to apply. Bare
-extension-method pipes are described in #211; uncontextualized bare methods
-remain unsupported. Checked, acyclic omitted returns can be inferred in the proven cases described
+extension-method pipes are described in #211; uncontextualized bare collection
+methods remain unsupported. Checked, acyclic omitted returns can be inferred in the proven cases described
 in #207, while unproven targets still require an annotation. See the
 [D# example](../../examples/collection_method_pipes.ds) and
 [implementation plan](implementation/issue-203-plan.md).
@@ -1442,7 +1445,8 @@ function, and the body runs only when its arguments are supplied. Resolution
 uses the pipe input and available output context while preserving field and
 built-in precedence, import visibility, ambiguity diagnostics, and existing
 capability, resource and builder restrictions. Async extension calls return tasks
-without implicitly awaiting them. Untyped standalone method values remain
+without implicitly awaiting them. Unique untyped standalone immutable extension
+values are supported as described above; other untyped method values remain
 unsupported. See the
 [D# example](../../examples/bare_extension_pipes.ds) and
 [implementation plan](implementation/issue-211-plan.md).
