@@ -50,3 +50,11 @@ isolated compiler attempt. Record actual checks and local isolation limitations.
 
 This documentation proposes a review boundary only. It neither adopts a public
 API nor satisfies #94's implementation or the #10/#64/#83 prerequisites.
+
+## Test observation model proposal
+
+The separately scoped [plan](issue-94-observation-model-plan.md) and
+[proposal](issue-94-observation-model-proposal.md) refine acknowledgement,
+execution and wait observations in the existing test API proposal. They do not
+approve an API, satisfy its explicit setup gate, implement a host or complete
+#94, even if the proposal is merged.
