@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <EmbeddedResource Include="Prelude/Result.ds" LogicalName="DSharp.Compiler.Prelude.Result.ds" />
+    <EmbeddedResource Include="Prelude/Duration.ds" LogicalName="DSharp.Compiler.Prelude.Duration.ds" />
   </ItemGroup>
 </Project>

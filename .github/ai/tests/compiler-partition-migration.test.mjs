@@ -11,6 +11,10 @@ const root=new URL('../../..',import.meta.url).pathname;
 const paths=['.github/ai/verify-compiler.mjs','.github/ai/tests/compiler-mount-migration.test.mjs','.github/ai/tests/compiler-output-migration.test.mjs','.github/ai/tests/compiler-assembly-migration.test.mjs'];
 const snapshots=['.github/ai/tests/fixtures/prepartition-verifier.txt','.github/ai/tests/fixtures/prepartition-mount-test.txt','.github/ai/tests/fixtures/prepartition-output-test.txt'];
 const proposed=paths.map(p=>readFileSync(join(root,p),'utf8'));
+// Reconstruct the exact pre-Duration verifier for this historical migration.
+proposed[0]=proposed[0]
+ .replace("import { stageDurationPreludeResource } from './duration-prelude-resource.mjs';\n",'')
+ .replace('  stageDurationPreludeResource(candidate, stage);\n','');
 const originals=snapshots.map(p=>readFileSync(join(root,p),'utf8'));
 originals.push(proposed[3].replace("readFileSync(new URL('./fixtures/prepartition-verifier.txt', import.meta.url), 'utf8')", "readFileSync(new URL('../verify-compiler.mjs', import.meta.url), 'utf8')").replace("readFileSync(new URL('./fixtures/prepartition-output-test.txt', import.meta.url), 'utf8')", "readFileSync(new URL('./compiler-output-migration.test.mjs', import.meta.url), 'utf8')"));
 function fixture(){
