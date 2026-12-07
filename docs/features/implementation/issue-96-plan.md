@@ -66,3 +66,11 @@ Base `4c420ef543c9e6cfc3d2de751b863abec9d08224`. [#96](https://github.com/gajo35
   `4c420ef543c9e6cfc3d2de751b863abec9d08224` restored, but the pinned MCR pull
   returned `Forbidden` before the container ran. Hosted exact-head isolation
   remains required.
+
+## Diagnostic compatibility proposal
+
+The separately scoped [plan](issue-96-diagnostic-compatibility-plan.md) and
+[decision](issue-96-diagnostic-compatibility-decision.md) propose an AC1
+compatibility boundary for current source diagnostics. The decision takes effect
+only after review and merge, changes no implementation, and leaves the remaining
+#96 acceptance and unimplemented policy/HTTP work open.
