@@ -159,7 +159,7 @@ public sealed class E199
     {
         string[] invalid =
         [
-            "extend int { fn add(self, value:int): int { self + value } }\nfn bad(): Unit { let p = 1.add\n () }",
+            "extend int { fn add(self, value:int): int { self + value } fn add(self, value:string): int { self } }\nfn bad(): Unit { let p = 1.add\n () }",
             "extend int { fn add(self, value:int): int { self + value } }\nfn bad(): Unit { let p: (bool)->int = 1.add\n () }",
             "type Item { value: int }\nextend Item { fn add(self, value:int): int { self.value + value } }\nfn bad(item: Item?): Unit { let p: (int)->int = item.add\n () }",
             "extend List<int> { fn get(self, name:string): int { 42 } }\nfn bad(items: List<int>): Unit { let p: (string)->int = items.get\n () }",
