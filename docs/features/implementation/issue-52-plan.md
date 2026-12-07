@@ -1,5 +1,49 @@
 # Issue #52 — trigger and message contract plan
 
+## HTTP Dispatch boundary proposal, before drafting
+
+Base `708853b62d6e8ca46682880cf91c029a8401e46b`. #52 retains an HTTP
+Dispatch contract gap after checked Invoke descriptors #262/#264 and the
+independent triggered-actor dispatch evidence #277. #15/DEC-05 requires a
+Dispatch endpoint to map acceptance and admission failure rather than the
+eventual Handle result. #241's closed compiler slice exposes an opaque receipt
+only through a directly awaited entry; source annotations and storage remain
+unsupported. Closing #78 did not implement the codec. None of those closures
+establishes an HTTP Dispatch descriptor or a production host.
+
+Add a reviewable, explicitly unadopted proposal in
+`docs/features/implementation/issue-52-http-dispatch-proposal.md` comparing an
+explicit Dispatch descriptor, a mode on the current descriptor, and a later
+registration-owned choice. Identify the existing grammar/receipt limitations,
+the required type, timing, error, authorization and privacy boundaries, and
+an acceptance-to-evidence handoff. Keep the #54 registration, #61 durable
+admission, #78 codec and #81/#82 host/binding owners distinct. Do not choose a
+public receipt/error API, status code, route shape or implicit subscription;
+do not claim an adopted design, implementation or issue completion.
+
+Check representative current and illustrative CLI inputs at the exact base,
+and state only the observed diagnostics. Run bootstrap, full verifier and
+compiler checks, preserve existing tests and trusted verification, record
+actual results and the isolation limitation, and open one draft without closing
+#52. This is an independently reviewable proposal while implementation and
+codec prerequisites remain pending.
+
+### Verification for the HTTP Dispatch boundary proposal
+
+- At the exact compiler source, the existing plain HTTP Invoke example passed
+  `dsharp check`. Substituting the illustrative `HttpDispatch` descriptor was
+  rejected with DS1002, and an `InvocationReceipt` parameter annotation was
+  rejected with DS2011. These are current observations, not adopted syntax,
+  new compiler tests, or evidence of an HTTP runtime.
+- Bootstrap passed. The full verifier passed documentation (196 files, 479
+  links), all 127 automation tests and locked restore; the pinned MCR pull
+  returned `Forbidden` before the isolated compiler ran. No local isolation or
+  failure-pilot pass is claimed; exact-head hosted checks remain required.
+- The unchanged compiler verifier passed in a source-matched external archive:
+  18 baseline and 500 feature tests in 276/224 partitions (348,536 and 274,373
+  byte reports). All 500 prior test-name occurrences were retained. Existing
+  tests, trusted verification, dependencies and report guards were unchanged.
+
 Issue: https://github.com/gajo357/dsharplang/issues/52
 Base: `a096a78dd3d745df11b7095ed7cefcea90cdb258` (`origin/main`)
 
