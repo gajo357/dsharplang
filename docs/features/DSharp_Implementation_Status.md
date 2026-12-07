@@ -1502,3 +1502,9 @@ Additional primitives and runtime features remain unsupported.
 Instruction reconciliation in #8 does not add language behavior. Issue creation,
 approval labels and planning PRs are not implementation evidence; update the matrix
 only when the behavior and relevant generated execution/rejection tests pass.
+
+A [bounded diagnostic compatibility proposal](implementation/issue-96-diagnostic-compatibility-decision.md)
+records a reviewable AC1 code/category and UTF-16 source-coordinate boundary
+for existing diagnostics. It is not effective until reviewed and merged; it
+changes no compiler or CLI behavior and does not complete #96 or implement
+unsupported policy or HTTP grammar.
