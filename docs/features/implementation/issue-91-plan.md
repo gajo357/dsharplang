@@ -45,3 +45,11 @@ Record actual results and limitations.
 
 This proposal does not adopt a schema, implement telemetry or Logger, close
 #91, or satisfy its implementation prerequisites.
+
+## Queue metric boundaries proposal
+
+The separate [plan](issue-91-queue-metrics-plan.md) and
+[proposal](issue-91-queue-metrics-proposal.md) distinguish sampled populations
+from admission, attempt and retry transition observations. They are not schema
+approval, implementation or evidence of a durable provider, and do not waive
+#91's setup and dependency gates even if merged.
