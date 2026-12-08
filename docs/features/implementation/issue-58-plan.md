@@ -65,3 +65,49 @@ hosted exact-base trusted verification and real failure/clean pilots.
   were 368,054 and 275,619 bytes. Exact-head hosted trusted-base and real
   failure/clean pilots remain required. No source, tests, dependencies or
   trusted guards changed. These checks do not establish #58 host behavior.
+
+## Independent graph-validation slice, before implementation
+
+Base: `c2a7890e546441003a5d8eb37214c18330529215`. Validate the topology
+of a finite, caller-supplied dependency graph before any future startup work.
+Add a small internal graph snapshot and new runtime/feature tests: copy input
+edges; reject out-of-range node references and return an index-only cycle
+witness; accept acyclic graphs without recursion proportional to depth. Node
+indices are local to this validation input, not names, identities, registration
+metadata, public diagnostics or a persisted encoding. Validation performs no
+factory, handler, policy, provider or host operation.
+
+Map the independent portion of AC1 to valid empty/diamond/long graphs, a
+missing edge, self and multi-node cycles, witness closure and input mutation
+checks. A generated-actor test-host control checks that its own graph-gated
+callback is not invoked on failure; this is not a production host gate.
+This does not implement registry validation, bindings, startup,
+rollback, publication or any source-to-host integration; actual #54 metadata
+and the unresolved representation gates remain. Preserve existing tests,
+projects, guards and verifiers. Run focused tests, `bash scripts/verify-runtime.sh`,
+`bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh` and
+`bash scripts/verify-compiler.sh` from verified external snapshots with external
+reports, compare prior test identities and record exact outcomes. Update the
+implementation status only with the tested internal boundary.
+
+### Verification for graph-validation slice
+
+- The focused runtime graph test passed, covering empty and diamond graphs,
+  copied inputs, missing indices, closed cycle witnesses, a 20,000-node chain
+  and a 20,000-node cycle. The generated-actor test-host control passed after
+  its initial reflection code was corrected to await the generated Task; it
+  demonstrates only the test host's graph gate, not production admission.
+- Bootstrap passed, documentation passed for 235 files and 573 local links,
+  and all 127 automation checks passed in a source-matching external snapshot.
+  Full verification reached isolated compiler verification, but the pinned MCR
+  image pull returned `Forbidden`; no isolated success is claimed.
+- The unchanged compiler verifier passed 18 baseline and 517 feature tests in
+  292/225 partitions (all 516 prior feature identities plus one). Reports were
+  369,264 and 275,619 bytes. No compiler test or trusted check was removed.
+- The runtime verifier's tests executed successfully (2 baseline and 400 feature
+  tests; all 399 prior feature identities plus one), but its unchanged 512,000
+  byte guard rejected the 513,703-byte feature TRX. Retrying from a shorter
+  external source snapshot executed all tests again; the 512,903-byte TRX was
+  still rejected. Therefore the local runtime verifier did **not** pass.
+  Exact-head hosted base, prior-feature, aggregate and real failure/clean
+  pilots must pass without changing the cap or dropping coverage before merge.

@@ -4,6 +4,13 @@
 
 The [#240 example migration map](implementation/issue-240-example-migration-map.md) records proposed preservation cases for those examples. The complete inline test inventory and replacement forms remain open; the map does not change compiler behavior or authorize removal.
 
+An internal #58 dependency-graph validator snapshots local integer-indexed
+edges and rejects missing nodes or cycles with an index-only witness; the
+runtime test covers deep graphs without recursive traversal and input mutation
+after validation. It does not read checked registration metadata, initialize a
+host, run factories, bind resources, freeze a registry or admit work. Local
+indices are not durable identities or a public diagnostic contract.
+
 The #9 setup adds a managed runtime project and test-only manual clock and
 scripted randomness harness. #267 adds a typed dispatcher interface, route and
 message-contract descriptors, and distinct opaque receipt types. Runtime feature
