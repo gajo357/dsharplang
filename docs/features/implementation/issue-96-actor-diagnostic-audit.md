@@ -1,6 +1,11 @@
 # Current actor and trigger diagnostic baseline for #96
 
-**Status: measured baseline, not a new diagnostic contract.** [#96](https://github.com/gajo357/dsharplang/issues/96) seeks consistent CLI and programmatic diagnostics, including a distinction between malformed implemented syntax and unsupported draft syntax. Its explicit implementation dependency [#52](https://github.com/gajo357/dsharplang/issues/52) remains open. This audit independently samples the current CLI on the already-merged [actor contract #51](https://github.com/gajo357/dsharplang/issues/51) and [queue-binding #256](https://github.com/gajo357/dsharplang/issues/256) slices. It changes no diagnostic code, message, syntax, compiler, test or API and does not close #96 or satisfy #52.
+**Status: historical measured baseline, not a new diagnostic contract.** This
+audit records the CLI at the exact base below; its observations and remaining
+work describe that time, not every later change. For the current acceptance
+map and owner-closed proposal boundaries, see the
+[evidence reconciliation](issue-96-acceptance-evidence.md).
+[#96](https://github.com/gajo357/dsharplang/issues/96) seeks consistent CLI and programmatic diagnostics, including a distinction between malformed implemented syntax and unsupported draft syntax. At this audit's base its explicit implementation dependency [#52](https://github.com/gajo357/dsharplang/issues/52) remained open. The audit samples the already-merged [actor contract #51](https://github.com/gajo357/dsharplang/issues/51) and [queue-binding #256](https://github.com/gajo357/dsharplang/issues/256) slices. It changes no diagnostic code, message, syntax, compiler, test or API and does not close #96 or satisfy #52.
 
 At base `4c420ef543c9e6cfc3d2de751b863abec9d08224`, build with `dotnet build src/DSharp.Cli/DSharp.Cli.csproj --no-restore --configuration Release --nologo` using the pinned .NET SDK. Save each block below under its indicated filename in one directory, then run `dotnet <checkout>/src/DSharp.Cli/bin/Release/net11.0/dsharp.dll check <filename>` from that directory. The displayed filenames in the results assume those relative paths; line and column are the CLI's displayed start location, not a claim about the full programmatic range.
 
