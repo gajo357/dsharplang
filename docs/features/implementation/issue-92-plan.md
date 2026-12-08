@@ -47,3 +47,11 @@ compiler attempt. Record actual outcomes and limitations.
 
 This proposal does not adopt an API, implement inspection or authorization,
 close #92, or satisfy its implementation prerequisites.
+
+## Pagination consistency proposal
+
+The separate [plan](issue-92-pagination-plan.md) and
+[proposal](issue-92-pagination-proposal.md) examine stable snapshots, changing
+high-water traversals, incomplete views and per-read authorization. They are
+not page/API approval or implementation and do not waive #92's setup or actual
+inspection/authorization dependencies even if merged.
