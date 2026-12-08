@@ -1,12 +1,12 @@
 using DSharp.Runtime;
 using Xunit;
 
-namespace DSharp.Runtime.Tests.Features;
+namespace DSharp.Runtime.Tests;
 
-public sealed class HostDependencyGraphTests
+public sealed class HostGraphTests
 {
-    [Fact]
-    public void ValidatesAndSnapshotsTopology()
+    [Fact(DisplayName = "Host graph topology")]
+    public void Topology()
     {
         static bool Build(IReadOnlyList<IReadOnlyList<int>> input,
             out HostDependencyGraph? graph, out HostDependencyGraphError? error) =>

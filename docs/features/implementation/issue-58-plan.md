@@ -111,3 +111,29 @@ implementation status only with the tested internal boundary.
   still rejected. Therefore the local runtime verifier did **not** pass.
   Exact-head hosted base, prior-feature, aggregate and real failure/clean
   pilots must pass without changing the cap or dropping coverage before merge.
+
+### Runtime pilot repair
+
+The first hosted run passed the trusted base and proposed runtime harnesses but
+its real failure/clean pilot could not collect the trial `runtime-features.trx`.
+The local verifier rejected its complete report at the unchanged size cap. A
+separate external snapshot with the repository's intentional failing pilot
+fixture produced a 516,046-byte report; substituting the hosted `/w` prefix for
+analysis only yielded 512,026 bytes. This is evidence of a size-driven failure,
+not a hosted passing report. The hosted artifact could not be downloaded locally.
+The new graph test's class/method/display name was shortened to reduce report
+size without changing its assertions or any prior test, verifier or size limit.
+A repeated local trial retained the named intentional failure and all 400 other
+features; its estimated `/w` size was 511,856 bytes. The new name is
+`Host graph topology`. Actual exact-head hosted base and real failure/clean
+verification remains required; local path-adjusted estimates are not proof.
+
+On the repaired candidate, the focused graph test passed. The runtime suite
+again executed 2 baseline and all 400 features with all 399 prior identities,
+but its unchanged local report guard rejected the 512,733-byte short-snapshot
+TRX. Bootstrap, documentation (235 files/573 links) and all 127 automation
+checks passed; isolated compiler verification again stopped at the known MCR
+`Forbidden` pull. The unchanged compiler verifier passed 18 baseline and 517
+features (292/225), preserving the prior compiler identities; reports were
+369,264 and 275,619 bytes. No local strict runtime success or hosted pilot
+success is claimed for this repair.
