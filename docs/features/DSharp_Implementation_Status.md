@@ -1537,6 +1537,11 @@ For an incomplete function ending after a supplementary Unicode comment,
 feature coverage checks the parser's zero-length EOF span and API/CLI
 projection with LF, CRLF and standalone CR, plus valid controls. These examples
 do not establish every diagnostic's token choice or complete #96.
+Cross-module HTTP descriptor checks also have API/CLI parity coverage for an
+unimported qualified binder and a binder whose success type is a different
+nominal `Request` from the actor input. Both source orders retain the callback
+span and expected Handle declaration; a valid descriptor passes checking.
+This is compiler evidence, not HTTP host or Dispatch implementation.
 
 The internal attempt resource scope now rejects simultaneous ownership of the
 same explicitly acquired object across distinct scopes in this loaded runtime,
