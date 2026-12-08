@@ -199,6 +199,12 @@ Controlled generic and ASP.NET factory-host tests also cover an earlier
 client-internal cancellation followed by owner cancellation before classification;
 the private-token cancellation remains an unclassified fault. This does not
 establish provenance for private handler tokens or production host binding.
+In both factory-host fixtures a controlled loopback write records one effect
+before a test handler holds the reply until the caller's deadline. Explicitly
+repeating the same fixture identity/value returns the recorded result without
+a second effect; a conflicting value is rejected. The server and the deadline
+handler are test fixtures, not a durable remote service, production write API,
+or proof of cancellation provenance in the outbound adapter.
 
 The #487 HTTP and SQLite verification preparation uses the trusted SDK and
 bootstrap with matching candidate lock inputs and script-disabled dependency
