@@ -1,20 +1,40 @@
 # Issue #74 — Layered configuration snapshot
 
+## Explicit JSON file sources
+
+This slice starts at `2d78354406a656d9024127baa713f9d895bdbece` on `main`. The [adopted DEC-07 configuration decision](DEC-07.md#proposed-configuration-and-secret-resolution) distinguishes absent optional sources from missing required, unreadable and malformed ones. The [merged layer resolver](https://github.com/gajo357/dsharplang/pull/569) already constructs typed snapshots from caller-supplied sources. [SET-02 #253](https://github.com/gajo357/dsharplang/pull/253) enables the package-free runtime and its `tests/runtime-features/` suite on SDK `11.0.100` and `net11.0`, with the existing locked test package versions listed below.
+
+1. Add `src/DSharp.Runtime/ConfigurationFileResolver.cs` as an internal entry point that reads explicitly selected absolute base and environment-specific JSON filenames. A missing optional file leaves that layer absent. Missing required files, denied access, invalid paths and other read failures return the source role and a typed diagnostic. Pass successfully read bytes to the existing resolver and preserve its redacted errors.
+2. Add `tests/runtime-features/ConfigurationFileTests.cs` with real temporary files. Exercise file precedence and snapshot independence from later writes for AC1, missing/malformed/unreadable sources and redacted errors for AC2, and competing sources and the absence of a snapshot on failure for AC3. Update implementation status with the tested scope.
+3. Verify in byte-matched external archives using `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, focused `ConfigurationFileTests` and `git diff --check`. Preserve all prior test identities.
+
+Callers own source selection, permitted locations and environment-key mapping. Production host registration, startup effects, secret acquisition and live refresh remain outside this slice. The issue remains open.
+
+### Explicit file verification
+
+Standalone runtime verification passed two baseline and 419 feature cases across the 290-case and 129-case partitions. Reports measured 388,162 and 173,232 bytes. The current validator accepted all 416 prior runtime feature identities and all three focused file-source tests passed. No cases were skipped.
+
+Standalone compiler verification passed 18 baseline and all 518 feature cases in the 293-case and 225-case partitions. All 518 prior feature identities were retained. No cases were skipped.
+
+Bootstrap passed. The full verifier passed documentation validation for 259 files and 640 local links and all 130 automation checks. The pinned Microsoft Container Registry image pull returned `Forbidden` before local isolated execution. Hosted isolated checks and pilots run on the draft.
+
+## Layered binding from caller-supplied bytes
+
 This slice starts at `408d93cd827d06bd217e01e92d82afeafa63f39f` on `main`. [Issue #74](https://github.com/gajo357/dsharplang/issues/74) was open without an existing branch or PR for this slice.
 
-## Scope and prerequisites
+### Scope and prerequisites
 
 [DEC-07](DEC-07.md#proposed-configuration-and-secret-resolution) was adopted in [#162](https://github.com/gajo357/dsharplang/pull/162). Its precedence and immutable snapshot rules support a standalone, internal resolver for explicit record descriptors and caller-supplied JSON bytes. The input slots are defaults, base JSON, environment-specific JSON and environment values that a caller has already mapped to JSON. No public syntax, host registration, source discovery or environment-variable naming is selected.
 
 [SET-02 #253](https://github.com/gajo357/dsharplang/pull/253) enables `src/DSharp.Runtime/` and `tests/runtime-features/` with .NET SDK `11.0.100` and `net11.0`. Tests use `tests/DSharp.Runtime.Tests/DSharp.Runtime.Tests.csproj` with locked pins for `Microsoft.NET.Test.Sdk` `17.14.1`, `xunit` `2.9.3` and `xunit.runner.visualstudio` `3.1.5`. [#58's topology slice](https://github.com/gajo357/dsharplang/pull/556) supplies graph validation. Complete host admission and startup registration are still outside this slice. [#78's nested records](https://github.com/gajo357/dsharplang/pull/318) and [typed scalar arrays](https://github.com/gajo357/dsharplang/pull/320) supply explicit descriptors and redacted error paths. The resolution path uses the existing runtime package set. The full durable prerequisites of #69 and #71 are still pending.
 
-## Steps and paths
+### Steps and paths
 
 1. Add `src/DSharp.Runtime/ConfigurationLayerResolver.cs`. Decode supplied layers using the existing immutable JSON field tree. Apply precedence only to present fields, recursively merge declared record fields, and replace array and other field values as a whole. Reject malformed, duplicate, unknown and invalid present values at their layer, even when a later layer would replace them. The existing decoder validates the complete merged record and enforces required-field presence.
 2. Add runtime feature tests under `tests/runtime-features/` for precedence, nested records, whole-array replacement, omitted values, immutable snapshots and redacted errors. Update `docs/features/DSharp_Implementation_Status.md` with the tested boundary.
 3. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, and `git diff --check` from verified external archives. Record actual results and the known local image-pull limitation if it recurs.
 
-## Acceptance evidence
+### Acceptance evidence
 
 | Criterion | Evidence for this slice |
 | --- | --- |
@@ -24,7 +44,7 @@ This slice starts at `408d93cd827d06bd217e01e92d82afeafa63f39f` on `main`. [Issu
 
 Field-to-environment mapping, file access, domain conversion, secret references, host snapshot publication and startup failure integration need their own reviewed scope. This slice leaves #74 open.
 
-## Verification results
+### Verification results
 
 Standalone runtime verification passed 2 baseline and 416 feature cases with zero skips. The 290-case and 126-case reports measured 386,422 and 168,546 bytes. The current validator accepted all 413 feature identities from the verified base and all three focused layer tests passed.
 
