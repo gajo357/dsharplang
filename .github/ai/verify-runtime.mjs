@@ -5,12 +5,42 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { compilerResults, files } from '../../scripts/validation.mjs';
+import { compilerResults, descendants, files, readXml } from '../../scripts/validation.mjs';
 
 const trusted = fileURLToPath(new URL('../..', import.meta.url));
 const runtimeSource = 'src/DSharp.Runtime';
 const baselineTests = 'tests/DSharp.Runtime.Tests';
 const featureTests = 'tests/runtime-features';
+export const runtimeJsonClassPrefix = 'DSharp.Runtime.Tests.Features.Json';
+
+export function runtimeFeatureResults(jsonPath, otherPath, priorIds = []) {
+  const namespace = 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010';
+  const prefix = runtimeJsonClassPrefix.toLowerCase();
+  const ids = new Set();
+  for (const [path, isJson] of [[jsonPath, true], [otherPath, false]]) {
+    compilerResults(path);
+    const root = readXml(path);
+    const results = descendants(root, 'UnitTestResult', namespace);
+    const definitions = descendants(root, 'UnitTest', namespace);
+    const byId = new Map(definitions.map(definition => [definition.attributes.id, definition]));
+    assert(definitions.length === results.length && byId.size === results.length,
+      'Missing or duplicate runtime feature definitions');
+    for (const result of results) {
+      const id = result.attributes.testId;
+      const definition = byId.get(id);
+      const methods = definition ? descendants(definition, 'TestMethod', namespace) : [];
+      const method = methods[0]?.attributes;
+      assert(methods.length === 1 && method.className && method.name, 'Missing or ambiguous runtime feature method');
+      assert.equal(`${method.className}.${method.name}`.toLowerCase().includes(prefix), isJson,
+        'Runtime feature result is in the wrong partition');
+      assert(!ids.has(id), 'Duplicate runtime feature result across partitions');
+      ids.add(id);
+    }
+  }
+  assert(priorIds.every(id => ids.has(id)), 'Prior runtime feature result missing');
+  return { total: ids.size, passed: ids.size, skipped: 0, partitions: 2, ids: [...ids] };
+}
+
 function copy(source, destination) {
   mkdirSync(dirname(destination), { recursive: true });
   copyFileSync(source, destination);
@@ -96,7 +126,8 @@ function main() {
   const reports = resolve(process.argv[3]);
   mkdirSync(reports, { recursive: true });
   assert(lstatSync(reports).isDirectory() && !lstatSync(reports).isSymbolicLink(), 'Unsafe reports directory');
-  for (const name of ['runtime-baseline.trx', 'runtime-prior-features.trx', 'runtime-features.trx', 'runtime.json']) {
+  for (const name of ['runtime-baseline.trx', 'runtime-prior-features-json.trx', 'runtime-prior-features.trx',
+    'runtime-features-json.trx', 'runtime-features.trx', 'runtime.json']) {
     const path = join(reports, name);
     try { unlinkSync(path); } catch (error) { if (error.code !== 'ENOENT') throw error; }
   }
@@ -124,11 +155,11 @@ dotnet build tests/DSharp.Runtime.Tests/DSharp.Runtime.Tests.csproj --no-restore
 echo success > build-status
 dotnet test tests/DSharp.Runtime.Tests --no-build --no-restore -c Release --logger 'trx;LogFileName=runtime-baseline.trx' --results-directory /w/results
 `;
-    const featureScript = `set -euo pipefail
+    const featureScript = (filter, name) => `set -euo pipefail
 cd /w
 test "$(dotnet --version)" = 11.0.100
 dotnet restore tests/DSharp.Runtime.Tests/DSharp.Runtime.Tests.csproj --locked-mode --packages /packages --source /packages -p:NuGetAudit=false
-dotnet test tests/DSharp.Runtime.Tests --no-restore -c Release -p:DSharpTestGroup=RuntimeFeatures --logger 'trx;LogFileName=runtime-features.trx' --results-directory /w/results
+dotnet test tests/DSharp.Runtime.Tests --no-restore -c Release -p:DSharpTestGroup=RuntimeFeatures --filter '${filter}' --logger 'trx;LogFileName=${name}.trx' --results-directory /w/results
 `;
     function container(stage, script, name) {
       const cid = join(config, `${name}-cid`);
@@ -139,46 +170,50 @@ dotnet test tests/DSharp.Runtime.Tests --no-restore -c Release -p:DSharpTestGrou
       try { return spawnSync('docker', args, { stdio: 'inherit', timeout: 480000, killSignal: 'SIGKILL' }); }
       finally { if (existsSync(cid)) spawnSync('docker', ['rm', '-f', readFileSync(cid, 'utf8').trim()], { stdio: 'ignore', timeout: 30000 }); }
     }
-    function collect(stage, name, key) {
+    function copyReport(stage, name) {
       const path = join(stage, 'results', `${name}.trx`);
       assert(!lstatSync(join(stage, 'results')).isSymbolicLink(), 'Unsafe report directory');
       assert(!lstatSync(path).isSymbolicLink() && lstatSync(path).isFile() && lstatSync(path).size <= 512000, 'Unsafe/oversized report');
-      copy(path, join(reports, `${name}.trx`));
-      evidence[key] = compilerResults(join(reports, `${name}.trx`));
-      evidence[key].suite = name;
+      const destination = join(reports, `${name}.trx`);
+      copy(path, destination);
+      return destination;
+    }
+    function verifyFeatures(suite, key, trustedOnly = false, priorIds = []) {
+      const reports = [];
+      const runs = [];
+      for (const [name, operator] of [[`${suite}-json`, '~'], [suite, '!~']]) {
+        // Candidate execution in a partition must not change the next partition's inputs.
+        const stage = join(config, name);
+        mkdirSync(stage);
+        const staged = stageRuntime(trusted, candidate, stage);
+        if (trustedOnly) for (const path of staged.addedFeatures) unlinkSync(join(stage, path));
+        const filter = `FullyQualifiedName${operator}${runtimeJsonClassPrefix}`;
+        const completed = container(stage, featureScript(filter, name), name);
+        if (completed.error) throw completed.error;
+        runs.push(completed);
+        // Keep the safely copied raw failing report for the deliberate failure pilot.
+        reports.push(copyReport(stage, name));
+      }
+      const { ids, ...counts } = runtimeFeatureResults(...reports, priorIds);
+      assert(runs.every(run => run.status === 0), `Offline ${suite} test failed`);
+      evidence[key] = { suite, ...counts };
       console.log(JSON.stringify(evidence[key]));
+      return ids;
     }
     const baseline = container(baselineStage, baselineScript, 'baseline');
     const marker = join(baselineStage, 'build-status');
     if (existsSync(marker) && !lstatSync(marker).isSymbolicLink() && readFileSync(marker, 'utf8').trim() === 'success') evidence.build = 'success';
     if (baseline.error) throw baseline.error;
-    collect(baselineStage, 'runtime-baseline', 'baseline');
+    evidence.baseline = { ...compilerResults(copyReport(baselineStage, 'runtime-baseline')), suite: 'runtime-baseline' };
+    console.log(JSON.stringify(evidence.baseline));
     assert(baseline.status === 0 && evidence.build === 'success' && evidence.baseline.total >= 2, 'Offline runtime baseline failed or incomplete');
 
-    let priorCount = 0;
-    if (selection.sourceChanged && selection.existingFeatureCount > 0) {
-      const priorStage = join(config, 'prior-features'); mkdirSync(priorStage);
-      const priorSelection = stageRuntime(trusted, candidate, priorStage);
-      for (const path of priorSelection.addedFeatures) unlinkSync(join(priorStage, path));
-      const priorScript = featureScript.replace('runtime-features.trx', 'runtime-prior-features.trx');
-      const prior = container(priorStage, priorScript, 'prior-features');
-      if (prior.error) throw prior.error;
-      collect(priorStage, 'runtime-prior-features', 'priorFeatures');
-      assert(prior.status === 0, 'Offline prior runtime feature tests failed');
-      priorCount = evidence.priorFeatures.total;
-    }
-
-    // Capture and validate trusted baseline before candidate feature code runs.
-    // Restage afresh so baseline execution cannot mutate the feature inputs.
-    const featureStage = join(config, 'features'); mkdirSync(featureStage);
-    stageRuntime(trusted, candidate, featureStage);
-    const feature = container(featureStage, featureScript, 'features');
-    if (feature.error) throw feature.error;
-    // Preserve a safely copied failing TRX before strict parsing rejects it.
-    collect(featureStage, 'runtime-features', 'features');
-    assert(feature.status === 0, 'Offline runtime feature test failed');
+    const priorIds = selection.sourceChanged && selection.existingFeatureCount > 0
+      ? verifyFeatures('runtime-prior-features', 'priorFeatures', true)
+      : [];
+    verifyFeatures('runtime-features', 'features', false, priorIds);
     assert(evidence.baseline?.total >= 2 && evidence.features?.total > 0, 'Runtime baseline and feature tests required');
-    if (selection.sourceChanged) assertNewFeatureDiscovered(priorCount, evidence.features.total);
+    if (selection.sourceChanged) assertNewFeatureDiscovered(priorIds.length, evidence.features.total);
   } finally {
     if (config) rmSync(config, { recursive: true, force: true });
     writeFileSync(join(reports, 'runtime.json'), JSON.stringify(evidence));

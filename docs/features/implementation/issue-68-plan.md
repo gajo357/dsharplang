@@ -62,3 +62,11 @@ dotnet test tests/DSharp.Runtime.Tests --no-build --no-restore --configuration R
 ## Decisions and blockers
 
 A reference capability explicitly names its in-process targeted scope. Runtime-owned persistence, crash/commit tests and any production contract depend on the missing durable outcome transaction from #63 and subsequent reviewed provider integration. This draft carries an incremental reference implementation of #68.
+
+## Hosted runtime report repair
+
+On head `e90a3f7e4ada4ae048c085622da36615b13e466e`, the [trusted hosted runtime verifier](https://github.com/gajo357/dsharplang/actions/runs/48270354127/job/148186330775) passed 2 baseline, 400 prior and 413 aggregate runtime cases, then rejected the aggregate raw TRX at its size guard. The compiler, SQLite, HTTP and PostgreSQL business jobs passed. The verifier pilots require a passing main verification step before they execute.
+
+The 400 unchanged main cases already overflow a single standalone report in a local archive. Grouping this draft's new cases would leave that failure. Preserve all 413 case identities and partition the runtime feature reports using complementary JSON-class and other filters, with the existing raw-report guard and strict result validation on each part. Validate partition membership and disjoint test IDs and check that the full run retains every prior ID. Use a fresh offline stage for each partition so one run cannot modify the other's inputs. Keep the baseline, container settings and deliberate failure pilot. Use an exact-base, byte-pinned `ci.yml` migration for the temporary trusted verifier copy. The affected paths are `.github/ai/verify-runtime.mjs`, `.github/workflows/ci.yml`, `scripts/verify-runtime.sh` and additive verification tests. This repair changes reporting only. All original store cases and the deliberate failing pilot must still run.
+
+Bootstrap, `actionlint` and the three additive report-validation cases passed in a byte-verified external archive. The new validator accepted the two existing reports with all 413 results and checked all 400 exact-main identities. The exact temporary-copy migration passed, and it rejected modified bytes and a symlink before writing. The normal standalone commands and the hosted trusted verification and real failure/clean pilots provide the remaining evidence for the repaired head.

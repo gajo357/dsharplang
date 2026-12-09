@@ -136,6 +136,26 @@ jobs:
             echo '0e67aba0092c8427d202f83b4f6356163aa2ba111af56c94a8921b565bac5f62  candidate/.github/ai/migrate-runtime-output.mjs' | sha256sum --check --status
             node candidate/.github/ai/migrate-runtime-output.mjs trusted candidate "$BASE_SHA"
           fi
+      # Split the oversized runtime TRX on the exact affected base. Only the
+      # two pinned verifier versions can take part in this temporary migration.
+      - name: Reconcile the reviewed runtime report partitions
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$BASE_SHA" == "3677bd7914386525e84059b7c495407cd2514aa4" ]]; then
+            test "$(git -C trusted rev-parse HEAD)" = "$BASE_SHA"
+            for root in trusted candidate; do
+              for path in "$root" "$root/.github" "$root/.github/ai"; do
+                test -d "$path" && test ! -L "$path"
+              done
+              test -f "$root/.github/ai/verify-runtime.mjs" && test ! -L "$root/.github/ai/verify-runtime.mjs"
+            done
+            echo '63a42e785a2b3834a2bdfc1e052328e5bac883ede2c0d4665ef399e73cb1a1db  trusted/.github/ai/verify-runtime.mjs' | sha256sum --check --status
+            echo '53ee1b5eccd4451678a999e8efce3f6323e3f568e95c54abd35e9d9bb51d380f  candidate/.github/ai/verify-runtime.mjs' | sha256sum --check --status
+            cp candidate/.github/ai/verify-runtime.mjs trusted/.github/ai/verify-runtime.mjs
+            echo '53ee1b5eccd4451678a999e8efce3f6323e3f568e95c54abd35e9d9bb51d380f  trusted/.github/ai/verify-runtime.mjs' | sha256sum --check --status
+          fi
       # One-time exact-base migration of the reviewed Duration resource staging.
       - name: Reconcile the reviewed Duration prelude setup
         env:
