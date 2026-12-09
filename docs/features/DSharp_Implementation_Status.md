@@ -601,6 +601,10 @@ factories may be propagated directly into that scope; a factory Error returns
 before dispatch. Async factories are directly awaited.
 Direct Unit-valued resource calls can also be statements within that scope;
 async calls and async release are awaited.
+The scope result can conditionally choose between two direct operations on the
+owned receiver. The condition uses proven immutable data, and each branch is a
+single operation. A generated host test verifies both choices, skips the
+unselected operation, and checks that operation and cleanup faults stop Invoke.
 A cleanup failure prevents the Invoke. Resource capture, a live scope across an
 actor wait, and arbitrary effectful locals remain rejected. Checked actor
 metadata identifies this body signature.
