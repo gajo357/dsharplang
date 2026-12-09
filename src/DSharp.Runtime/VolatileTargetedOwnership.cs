@@ -143,7 +143,8 @@ internal sealed record TargetedOwnership(TargetedRecord Invocation, TargetedAtte
 internal enum AttemptTransitionStatus
 {
     Applied, NotFound, NotEligible, InvalidOwner, Expired, ObservationMismatch,
-    NotExpired, IdentityCollision, NotExtended, NotYetEligible, CancellationFinalized
+    NotExpired, IdentityCollision, NotExtended, NotYetEligible, CancellationFinalized,
+    FollowUpConflict, FollowUpIdentityCollision
 }
 internal sealed record AttemptTransitionResult(AttemptTransitionStatus Status, TargetedOwnership? Ownership);
 internal enum CancellationRequestStatus { Applied, AlreadyRequested, AlreadyTerminal, NotFound }
@@ -289,7 +290,11 @@ internal sealed partial class VolatileTargetedStore
     }
 
     public AttemptTransitionResult Complete(string applicationId, string submissionId, Guid invocationId,
-        Guid attemptId, Guid token, TargetedCompletion completion)
+        Guid attemptId, Guid token, TargetedCompletion completion) =>
+        CompleteCore(applicationId, submissionId, invocationId, attemptId, token, completion, []);
+
+    private AttemptTransitionResult CompleteCore(string applicationId, string submissionId, Guid invocationId,
+        Guid attemptId, Guid token, TargetedCompletion completion, TargetedFollowUp[] followUps)
     {
         ValidateSubmissionKey(applicationId, submissionId);
         ValidateIdentity(invocationId, nameof(invocationId));
@@ -319,6 +324,8 @@ internal sealed partial class VolatileTargetedStore
                 return new(AttemptTransitionStatus.CancellationFinalized, cancelled);
             }
             var next = current with { State = TargetedAttemptState.Completed, Completion = completion };
+            if (followUps.Length > 0)
+                return CommitCompletionAndFollowUps(current, next, followUps);
             ownerships[invocationId] = next;
             return new(AttemptTransitionStatus.Applied, next);
         }

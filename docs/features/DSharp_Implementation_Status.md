@@ -53,6 +53,12 @@ An internal provisional RuntimeStore interface exposes the tested admission,
 ownership and outcome operations with explicit capability validation. Reusable
 interface-driven scenarios exercise the volatile reference and detect a real
 stale-deadline recovery; they do not certify a durable provider or finalize its API.
+The [#68 reference operation](implementation/issue-68-plan.md) atomically records
+an unexpired owner's normal completion with targeted Dispatch follow-ups in the
+same application and in-memory store. Tests cover claimable follow-ups, exact
+retained identities, rollback on a later admission conflict, competing commits,
+and lease and cancellation precedence. Its capability is scoped to the targeted
+in-process operation. Crash recovery and durable completion remain open.
 The volatile reference can retain eligible work as explicitly blocked when a
 host reports its pinned implementation unavailable or incompatible. Versioned
 observations and block IDs fence stale transitions; cancellation remains terminal.

@@ -17,6 +17,7 @@ internal enum VolatileStoreRequirements
 {
     None = 0,
     Durability = 1,
+    // This legacy requirement has no in-process targeted scope.
     AtomicFollowUps = 2,
     CanonicalSemanticEquality = 4
 }
@@ -117,8 +118,9 @@ internal sealed record TargetedProbeResult(SubmissionProbeKind Kind, TargetedRec
 
 /// <summary>
 /// Provisional single-process reference bookkeeping; records live only until
-/// this object is discarded. No receipt, durable acknowledgement, selection,
-/// authorization, codec, retention expiry or multi-record transaction is supplied.
+/// this object is discarded. The completion operation can also accept targeted
+/// follow-ups under the same gate. Receipt, durability, selection, authorization,
+/// codec and retention expiry are outside this reference.
 /// </summary>
 internal sealed partial class VolatileTargetedStore
 {
@@ -137,6 +139,7 @@ internal sealed partial class VolatileTargetedStore
 
     public TimeSpan RetentionHorizon { get; }
     public bool IsDurable => false;
+    // The scoped reference operation is advertised through IRuntimeStore.
     public bool SupportsAtomicFollowUps => false;
 
     // This request-aware probe shares the entire submission namespace, so a
@@ -188,6 +191,7 @@ internal sealed partial class VolatileTargetedStore
                 return new(TargetedAcceptKind.InvocationIdCollision, null);
 
             var record = new TargetedRecord(request, invocationId, selectedImplementation);
+            var result = new TargetedAcceptResult(TargetedAcceptKind.Created, record);
             invocationIds.Add(invocationId);
             try
             {
@@ -198,7 +202,7 @@ internal sealed partial class VolatileTargetedStore
                 invocationIds.Remove(invocationId);
                 throw;
             }
-            return new(TargetedAcceptKind.Created, record);
+            return result;
         }
     }
 }
