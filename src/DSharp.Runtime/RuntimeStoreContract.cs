@@ -16,7 +16,8 @@ internal enum RuntimeStoreGuarantees
     MultiHost = 1 << 7,
     RealTimeClock = 1 << 8,
     BlockedPinnedImplementation = 1 << 9,
-    StructuredFaultReports = 1 << 10
+    StructuredFaultReports = 1 << 10,
+    InProcessAtomicTargetedFollowUps = 1 << 11
 }
 
 internal readonly record struct RuntimeStoreCapabilities(RuntimeStoreGuarantees Guarantees);
@@ -38,6 +39,10 @@ internal readonly record struct RuntimeStoreCapabilities(RuntimeStoreGuarantees 
 /// not validate an actor parent, authorize a caller or prove a canonical codec.
 /// <see cref="AcceptOwnedInvoke"/> checks its exact current parent attempt and
 /// inserts the child in one boundary; it is not a completion/follow-up commit.
+/// <see cref="CompleteWithFollowUps"/> supports the in-process targeted profile
+/// for normal completion and same-application Dispatch acceptance. The host
+/// supplies the checked requests, stable identities and selected implementations.
+/// Providers without that profile reject the operation.
 /// Claim, renewal, outcome, retry and recovery serialize against ownership and
 /// the provider's declared time source. An expired or superseded owner cannot
 /// write; a cancellation request that wins precedes later fenced exit/recovery,
@@ -82,6 +87,9 @@ internal interface IRuntimeStore
     AttemptTransitionResult Claim(string applicationId, string submissionId, Guid invocationId, Guid attemptId, Guid token, TimeSpan duration);
     AttemptTransitionResult Renew(string applicationId, string submissionId, Guid invocationId, Guid attemptId, Guid token, TimeSpan duration);
     AttemptTransitionResult Complete(string applicationId, string submissionId, Guid invocationId, Guid attemptId, Guid token, TargetedCompletion completion);
+    AttemptTransitionResult CompleteWithFollowUps(string applicationId, string submissionId, Guid invocationId,
+        Guid attemptId, Guid token, TargetedCompletion completion, ReadOnlySpan<TargetedFollowUp> followUps) =>
+        throw new NotSupportedException("In-process atomic targeted follow-ups are not supported.");
     AttemptTransitionResult FailAfterFault(string applicationId, string submissionId, Guid invocationId, Guid attemptId, Guid token, ReportedTerminalFault fault);
     AttemptTransitionResult RescheduleAfterFault(string applicationId, string submissionId, Guid invocationId, Guid attemptId, Guid token, TimeSpan delay, TargetedFault fault);
     AttemptTransitionResult RecoverExpiredAsRetry(string applicationId, string submissionId, Guid invocationId, Guid observedAttemptId,
@@ -95,7 +103,8 @@ internal sealed partial class VolatileTargetedStore : IRuntimeStore
 {
     private const RuntimeStoreGuarantees SupportedContractGuarantees =
         RuntimeStoreGuarantees.ByteExactComparison | RuntimeStoreGuarantees.InProcessAtomicity | RuntimeStoreGuarantees.SimulatedTime |
-        RuntimeStoreGuarantees.BlockedPinnedImplementation | RuntimeStoreGuarantees.StructuredFaultReports;
+        RuntimeStoreGuarantees.BlockedPinnedImplementation | RuntimeStoreGuarantees.StructuredFaultReports |
+        RuntimeStoreGuarantees.InProcessAtomicTargetedFollowUps;
     private const RuntimeStoreGuarantees KnownContractGuarantees = SupportedContractGuarantees |
         RuntimeStoreGuarantees.Durable | RuntimeStoreGuarantees.CanonicalSemanticEquality |
         RuntimeStoreGuarantees.AtomicCompletionFollowUps | RuntimeStoreGuarantees.RestartSafe |
