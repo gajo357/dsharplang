@@ -11,6 +11,12 @@ after validation. It does not read checked registration metadata, initialize a
 host, run factories, bind resources, freeze a registry or admit work. Local
 indices are not durable identities or a public diagnostic contract.
 
+The [#74 configuration resolver](implementation/issue-74-plan.md) combines caller-supplied
+JSON layers in the adopted precedence order and decodes one immutable typed
+record. Tests cover nested fields, whole-array replacement, optional and explicit
+null values, and redacted rejection of invalid inputs. Source acquisition,
+environment-key mapping and startup integration remain pending.
+
 The #9 setup adds a managed runtime project and test-only manual clock and
 scripted randomness harness. #267 adds a typed dispatcher interface, route and
 message-contract descriptors, and distinct opaque receipt types. Runtime feature
