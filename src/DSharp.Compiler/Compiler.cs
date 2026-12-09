@@ -4234,6 +4234,8 @@ public static class Binder
                         receiver.Name == owned.Name && call.ReceiverType == owned.ResourceType &&
                         call.Arguments.All(argument => PureActorData(argument, scopeData));
                 }
+                bool DirectReadBranch(BoundBlock branch) => branch.Statements.Count == 0 &&
+                    branch.CanComplete && branch.EvaluateResult && DirectRead(branch.Result);
                 var read = false;
                 foreach (var statement in owned.Body.Statements)
                 {
@@ -4251,6 +4253,8 @@ public static class Binder
                     scopeData.Add(local.Local.Name);
                 }
                 if (DirectRead(owned.Body.Result)) return true;
+                if (owned.Body.Result is BoundIf conditional && PureActorData(conditional.Condition, scopeData) &&
+                    DirectReadBranch(conditional.Then) && DirectReadBranch(conditional.Else)) return true;
                 return read && PureActorData(owned.Body.Result, scopeData);
             }
             var directResourceAwait = false;

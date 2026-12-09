@@ -1,5 +1,34 @@
 # Issue 45: Scoped resource lifetime
 
+## Conditional owned reads before actor Invoke
+
+Base `6915afefd5714a7257f46ecd7bfd9fb03539e438` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) requires ordinary awaited operations to remain legal while an owned scope finishes before an actor wait. The exact base rejects a conditional result in that scope with DS2047 even when its condition reads immutable request data and either branch directly awaits an operation on the same owned receiver. The earlier completed-scope rules landed in [#419](https://github.com/gajo357/dsharplang/pull/419), [#420](https://github.com/gajo357/dsharplang/pull/420), and [#421](https://github.com/gajo357/dsharplang/pull/421). The approved ownership and async prerequisites [#17](https://github.com/gajo357/dsharplang/issues/17), [#41](https://github.com/gajo357/dsharplang/issues/41), [#43](https://github.com/gajo357/dsharplang/issues/43), and [#44](https://github.com/gajo357/dsharplang/issues/44) are merged. The two historical #45 branches belong to prior merged slices.
+
+1. In `src/DSharp.Compiler/Compiler.cs`, extend the completed owned-scope check for its final conditional expression. Require a proven pure condition and one direct operation on the same owned receiver in each statement-free branch. Use the existing direct operation, immutable argument, immediate awaiting, and completed-scope checks. Keep arbitrary calls, branch statements, escaped handles and actor operations within live scopes rejected.
+2. Add a generated-host test in `tests/features/ConditionalOwnedReadTests.cs`. Both selections must produce the expected immutable value while skipping the other operation. Selected operation faults and asynchronous cleanup faults must prevent dispatch. Check the established cleanup-fault precedence. Add diagnostic assertions for conditions containing unproven calls, arbitrary branch calls, extra statements, handle escapes and an actor wait in a branch. Update `docs/features/DSharp_Implementation_Status.md`.
+3. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, focused `ConditionalOwnedReadTests`, and `git diff --check`. Use byte-verified external Git archives and the pinned SDK `11.0.100` for all builds. The candidate is a compiler-only behavior change with an additive feature test. The RuntimeStore, project setup and old fixtures are outside this slice.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Keep ordinary awaits legal before a later actor call | Generated host chooses either owned operation and dispatches the resulting immutable value once. |
+| Keep a scoped handle receiver-only and forbid live-scope actor waits | Exact source diagnostics for an attempted handle escape or Invoke, and rejections for effects outside the approved branch shape. |
+| Preserve asynchronous release and failure precedence | The generated host observes selected operation and release failures before any dispatcher call, with release failure winning when both fail. |
+
+There is no new syntax or provider decision. Actor-bound provider integration and service-fixture migration remain pending and this slice leaves #45 open. No other active PR owns these files.
+
+### Conditional owned-read verification
+
+- Exact `main` reproduced DS2047 before the change. The generated-host feature and three existing owned-resource/actor groups passed together after the locked solution build. Tests cover both conditional branches, five rejected forms, selected read and release faults, and release-fault precedence. The live-scope Invoke case retains the existing DS2047 scoped-entry diagnostic. The prior actor resource group still checks DS2041 for the recognized direct and transitive wait paths.
+- Bootstrap and `git diff --check` passed. The full `bash .github/ai/verify.sh "$candidate"` run from the trusted base archive passed documentation checking (259 files and 639 local links) and all 130 automation tests. The pinned Microsoft Container Registry image pull returned `Forbidden` before local isolated tests ran. The draft uses the existing hosted verification and pilots.
+- `bash scripts/verify-compiler.sh` passed 18 baseline and 518 feature cases in 293-case and 225-case partitions. All 517 prior feature identities were retained. `bash scripts/verify-runtime.sh` passed two baseline and 416 feature cases across 290-case and 126-case partitions. Neither suite had skipped cases.
+
+The focused feature group ran after `dotnet restore DSharp.slnx --locked-mode` and `dotnet build DSharp.slnx --no-restore --configuration Release` in the candidate archive.
+
+```sh
+dotnet test tests/DSharp.Compiler.Tests --no-restore --configuration Release -p:DSharpTestGroup=Features --filter 'FullyQualifiedName~ConditionalOwnedReadTests|FullyQualifiedName~ActorResourceBoundaryTests|FullyQualifiedName~SequentialOwnedReadsBeforeInvokeTests|FullyQualifiedName~OwnedUnitOperationsBeforeInvokeTests' --logger 'trx;LogFileName=conditionals.trx' --results-directory "$reports"
+node scripts/check-test-results.mjs "$reports/conditionals.trx"
+```
+
 ## Async cleanup on typed outcomes, before implementation
 
 Base: `9fc5c92f94a439f3bbd2142aa53c9d460c669b79`. #45 requires awaited
