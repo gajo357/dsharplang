@@ -624,6 +624,10 @@ Conditional and exhaustive match selections can also nest in a completed scope.
 Generated tests cover all leaves of a conditional containing a match and its
 nested conditional. The compiler retains the pure selector, lexical arm binding,
 same receiver and immediate-await checks at each level.
+A local inside that scope can bind the immutable result of a checked selection
+and pass it to a later owned operation. Generated tests exercise three selections
+followed by a dependent read, along with selected-read, later-read and cleanup
+faults before dispatch.
 A cleanup failure prevents the Invoke. Resource capture, a live scope across an
 actor wait, and arbitrary effectful locals remain rejected. Checked actor
 metadata identifies this body signature.

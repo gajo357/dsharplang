@@ -1,5 +1,29 @@
 # Issue 45: Scoped resource lifetime
 
+## Sequential reads after a selected owned read
+
+Base `65246f0adc34701da63d3ede5ab5d4dde558b940` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) requires ordinary awaited operations to remain legal before an actor wait. [#420](https://github.com/gajo357/dsharplang/pull/420) established sequential reads with immutable local results, and [#576](https://github.com/gajo357/dsharplang/pull/576) landed checked if and match selections at the end of completed owned scopes. The exact base reports DS2047 when a local inside the same scope binds a selected read and its immutable result is used as the argument of a later awaited read. The applicable [lifetime](https://github.com/gajo357/dsharplang/issues/17), [async](https://github.com/gajo357/dsharplang/issues/41) and [interface/default](https://github.com/gajo357/dsharplang/issues/44) prerequisites are merged.
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the existing owned-read selection check when an immutable local binds its result inside a completed owned scope. Add the result to the proven scope only after all leaves pass the same receiver, immediate-await, immutable-argument and statement-free branch checks. Keep direct Unit statement rules and actor wait boundaries.
+2. Add a feature in `tests/features/SelectedOwnedLocalTests.cs` and update the implementation status. Test the full source through a generated host with a recording dispatcher.
+3. In byte-verified external archives, run the baseline and candidate CLI checks, the focused owned-read compiler features, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, and `git diff --check` with SDK `11.0.100`. Preserve prior test identities and the trusted verifier.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Keep ordinary awaited resource operations legal | Execute different if/match choices whose values drive the next awaited read before a single Invoke. Unselected operations have invalid inputs. |
+| Prevent live owned handles crossing an actor wait | Reject a branch with a different receiver, deferred operation, unrelated effect or live Invoke. |
+| Preserve cleanup semantics | Verify failures in the selected read, the later read, and cleanup prevent dispatch. Exercise cleanup-fault precedence. |
+
+Production transaction classification and service fixture migration require their respective provider and replacement work. This scope uses the existing compiler and does not add a runtime or source API.
+
+### Sequential selected-read verification
+
+The landed CLI rejected the exact fixture with DS2047. The candidate CLI accepted it. All five focused tests passed. The generated host executed three selections, each feeding a second read and one Invoke. Five invalid forms retained the DS2047 or DS2041 diagnostics. A fault in either read or cleanup prevented dispatch, and a cleanup exception superseded the second read's fault.
+
+Standalone compiler verification passed 18 baseline and 521 feature cases across the 294 and 227 feature partitions. All 538 prior identities were retained, and the only added identity matched the new focused case. Standalone runtime verification passed two baseline and 428 feature cases with every prior identity retained. Both suites reported zero skips.
+
+Bootstrap and documentation validation passed for 259 files and 643 local links. All 130 automation checks passed. The local trusted verifier reached locked compiler restore, then Microsoft Container Registry returned `Forbidden` when pulling the pinned image configuration, before isolated compiler execution. The draft runs the unchanged hosted verifier.
+
 ## Composed selections in a completed owned scope
 
 This slice starts at `968ac130b3e1c98b3510a773199c9de95b2f3511` on `main`. The exact landed CLI reports DS2047 when a final owned-scope conditional contains an exhaustive match whose guarded arm contains a second conditional, even though every leaf immediately awaits a read on the same handle. The merged [conditional](https://github.com/gajo357/dsharplang/pull/570) and [exhaustive match](https://github.com/gajo357/dsharplang/pull/575) slices cover each selector individually. Lifetime [#17](https://github.com/gajo357/dsharplang/issues/17), async [#41](https://github.com/gajo357/dsharplang/issues/41), interface behavior [#43](https://github.com/gajo357/dsharplang/issues/43) and defaults [#44](https://github.com/gajo357/dsharplang/issues/44) are merged.
