@@ -1,5 +1,23 @@
 # Issue #74 — Layered configuration snapshot
 
+## Explicit environment key mapping
+
+This slice starts at `9fbbb2ca1ec4507b2d000423a2e1d8a24d277a9b` on `main`. The [adopted DEC-07 decision](DEC-07.md#proposed-configuration-and-secret-resolution) requires approved source keys, explicit invariant conversions and redacted failures. The [explicit file resolver](https://github.com/gajo357/dsharplang/pull/571) and [merged typed layer resolver](https://github.com/gajo357/dsharplang/pull/569) already handle file acquisition and immutable precedence. [SET-02 #253](https://github.com/gajo357/dsharplang/pull/253) enables `src/DSharp.Runtime/` and `tests/runtime-features/` with SDK `11.0.100`, `net11.0` and the locked test package versions listed below.
+
+1. Add an internal resolver in `src/DSharp.Runtime/ConfigurationEnvironmentResolver.cs`. It maps an explicitly captured set of environment key/value pairs to registered top-level schema fields by exact key. A binding chooses literal text or the existing invariant JSON decoder. Absent source keys leave lower layers intact. Reject invalid descriptors, repeated source keys, repeated targets, unknown input keys, duplicate input keys and failed conversions. Return a typed environment-layer diagnostic containing only a category and, when known, a schema-owned path.
+2. Feed valid mapped values through `ConfigurationFileResolver` and `ConfigurationLayerResolver` to preserve existing precedence and typed validation. Add the environment diagnostic to the internal `ConfigurationResolutionError` in `src/DSharp.Runtime/ConfigurationFileResolver.cs`. Add `tests/runtime-features/ConfigurationEnvironmentTests.cs` to exercise higher precedence and missing-source fallback for AC1, redacted malformed and invalid values for AC2, and deterministic rejection of ambiguous mappings and invalid input for AC3. Update the implementation status with the tested boundary.
+3. Verify external byte-checked archives with `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, focused `ConfigurationEnvironmentTests` and `git diff --check`. Preserve prior test identities and verifier protections.
+
+Callers select the captured keys. Process environment enumeration, public naming rules, production startup effects and cross-field domain validation remain open under #74. The typed record schema continues to decide which effective fields are required.
+
+### Environment mapping verification
+
+Standalone runtime verification passed two baseline and 422 feature cases, with zero skips. The feature partitions passed 290 and 132 cases, and their reports measured 393,382 and 179,628 bytes. The trusted results parser confirmed all 419 feature identities from the landed base in the candidate. The three new identities match the focused `ConfigurationEnvironmentTests` result.
+
+Standalone compiler verification passed 18 baseline and 518 feature cases, with zero skips. The feature partitions passed 293 and 225 cases.
+
+Bootstrap passed. The unchanged trusted verifier passed document validation for 259 files and 641 local links and all 130 automation checks. Its isolated compiler phase stopped before execution when the pinned Microsoft Container Registry image configuration failed to download with `Forbidden`. The hosted workflow supplies isolated verification.
+
 ## Explicit JSON file sources
 
 This slice starts at `2d78354406a656d9024127baa713f9d895bdbece` on `main`. The [adopted DEC-07 configuration decision](DEC-07.md#proposed-configuration-and-secret-resolution) distinguishes absent optional sources from missing required, unreadable and malformed ones. The [merged layer resolver](https://github.com/gajo357/dsharplang/pull/569) already constructs typed snapshots from caller-supplied sources. [SET-02 #253](https://github.com/gajo357/dsharplang/pull/253) enables the package-free runtime and its `tests/runtime-features/` suite on SDK `11.0.100` and `net11.0`, with the existing locked test package versions listed below.

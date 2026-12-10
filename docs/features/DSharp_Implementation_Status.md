@@ -17,8 +17,11 @@ record. Tests cover nested fields, whole-array replacement, optional and explici
 null values, and redacted rejection of invalid inputs. A caller can also supply
 explicit base and environment-specific JSON paths. Tests read real files, skip
 missing optional sources and return redacted errors for missing required files,
-unreadable sources and invalid contents without yielding a snapshot. Source
-selection, environment-key mapping and startup integration remain pending.
+unreadable sources and invalid contents without yielding a snapshot. An explicit
+environment binding maps captured keys to declared fields with literal text or
+JSON conversion. Tests cover precedence, absent keys, and redacted validation of
+ambiguous bindings and invalid values. Source selection and startup integration
+remain pending.
 
 The #9 setup adds a managed runtime project and test-only manual clock and
 scripted randomness harness. #267 adds a typed dispatcher interface, route and
