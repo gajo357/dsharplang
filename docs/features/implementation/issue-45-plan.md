@@ -1,5 +1,25 @@
 # Issue 45: Scoped resource lifetime
 
+## Composed selections in a completed owned scope
+
+This slice starts at `968ac130b3e1c98b3510a773199c9de95b2f3511` on `main`. The exact landed CLI reports DS2047 when a final owned-scope conditional contains an exhaustive match whose guarded arm contains a second conditional, even though every leaf immediately awaits a read on the same handle. The merged [conditional](https://github.com/gajo357/dsharplang/pull/570) and [exhaustive match](https://github.com/gajo357/dsharplang/pull/575) slices cover each selector individually. Lifetime [#17](https://github.com/gajo357/dsharplang/issues/17), async [#41](https://github.com/gajo357/dsharplang/issues/41), interface behavior [#43](https://github.com/gajo357/dsharplang/issues/43) and defaults [#44](https://github.com/gajo357/dsharplang/issues/44) are merged.
+
+1. In `src/DSharp.Compiler/Compiler.cs`, apply the existing final conditional and match checks recursively. Keep pure selector expressions and lexical match bindings. Require every leaf to be a direct operation on the same owned receiver with proven immutable arguments. Preserve the existing statement-free branch rule, direct-await check, scope completion and cleanup semantics.
+2. Add `tests/features/NestedOwnedSelectionTests.cs`. Check four results in one generated host, prove that unselected operations with invalid arguments stay unevaluated, and verify that read and cleanup faults prevent Invoke. Add diagnostics for an impure nested condition, arbitrary call, different receiver, extra branch statements, live actor wait and non-exhaustive match. Update the implementation status with this tested boundary.
+3. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, focused owned-selection tests, the matching baseline and candidate CLI checks, and `git diff --check` in byte-verified archives using SDK `11.0.100`. Validate prior test identities and preserve the trusted verifier.
+
+The nested selection still completes the owned scope before actor invocation. Production transaction classification and the separately tracked service fixture migration remain open under #45.
+
+### Composed selection verification
+
+The landed CLI rejected the exact nested example with DS2047. The candidate CLI accepted it. The three focused owned-selection tests passed, including the new generated-host test. Its four branches completed the expected read and made one Invoke, and all six diagnostic cases and the read and cleanup failure assertions passed.
+
+Standalone compiler verification passed 18 baseline and 520 feature cases in the 294-case and 226-case partitions with zero skips. All 537 prior identities were retained. The single new identity matched the focused nested selection case.
+
+Standalone runtime verification passed two baseline and 428 feature cases across the 290-case and 138-case partitions. All prior runtime feature identities were retained with zero skips.
+
+Bootstrap passed. The trusted verifier passed documentation checks for 259 files and 643 local links and all 130 automation checks. The pinned Microsoft Container Registry image configuration failed to download with `Forbidden` before local isolated execution. Hosted checks provide isolated verification.
+
 ## Match within a completed owned scope before Invoke
 
 This slice starts at `492ee621fe77f89f18de6687ede79a32858c78f5` on `main`. The exact tree rejects a final exhaustive match that selects an awaited operation on the same owned receiver with DS2047. [#45](https://github.com/gajo357/dsharplang/issues/45) requires ordinary scoped awaits to remain legal before a later actor wait. Adopted ownership and cleanup [#17](https://github.com/gajo357/dsharplang/issues/17), async [#41](https://github.com/gajo357/dsharplang/issues/41), existing interface/service [#43](https://github.com/gajo357/dsharplang/issues/43) and defaults [#44](https://github.com/gajo357/dsharplang/issues/44) are merged. The existing checked pure match rule and [conditional read slice](https://github.com/gajo357/dsharplang/pull/570) provide the data and completed-scope checks. No active PR or branch owns this slice.

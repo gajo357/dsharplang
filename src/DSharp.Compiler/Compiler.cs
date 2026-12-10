@@ -4234,8 +4234,15 @@ public static class Binder
                         receiver.Name == owned.Name && call.ReceiverType == owned.ResourceType &&
                         call.Arguments.All(argument => PureActorData(argument, available));
                 }
-                bool DirectReadBranch(BoundBlock branch) => branch.Statements.Count == 0 &&
-                    branch.CanComplete && branch.EvaluateResult && DirectRead(branch.Result, scopeData);
+                bool ReadSelectionBranch(BoundBlock branch, ISet<string> available) => branch.Statements.Count == 0 &&
+                    branch.CanComplete && branch.EvaluateResult && ReadSelection(branch.Result, available);
+                bool ReadSelection(BoundExpression value, ISet<string> available) => value switch
+                {
+                    BoundIf conditional => PureActorData(conditional.Condition, available) &&
+                        ReadSelectionBranch(conditional.Then, available) && ReadSelectionBranch(conditional.Else, available),
+                    BoundMatch match => ActorDataMatch(match, available, ReadSelection),
+                    _ => DirectRead(value, available)
+                };
                 var read = false;
                 foreach (var statement in owned.Body.Statements)
                 {
@@ -4252,10 +4259,7 @@ public static class Binder
                     else if (!PureActorData(local.Local.Expression, scopeData)) return false;
                     scopeData.Add(local.Local.Name);
                 }
-                if (DirectRead(owned.Body.Result, scopeData)) return true;
-                if (owned.Body.Result is BoundIf conditional && PureActorData(conditional.Condition, scopeData) &&
-                    DirectReadBranch(conditional.Then) && DirectReadBranch(conditional.Else)) return true;
-                if (owned.Body.Result is BoundMatch match && ActorDataMatch(match, scopeData, DirectRead)) return true;
+                if (ReadSelection(owned.Body.Result, scopeData)) return true;
                 return read && PureActorData(owned.Body.Result, scopeData);
             }
             var directResourceAwait = false;
