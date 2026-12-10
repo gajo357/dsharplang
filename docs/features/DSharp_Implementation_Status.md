@@ -620,6 +620,10 @@ The scope can also select a direct operation with an exhaustive match. The
 scrutinee, arm bindings, guards and operation arguments use proven immutable
 data. Generated tests cover literal, guarded and fallback arms, preserving the
 same receiver, immediate-await rule and cleanup-fault precedence.
+Conditional and exhaustive match selections can also nest in a completed scope.
+Generated tests cover all leaves of a conditional containing a match and its
+nested conditional. The compiler retains the pure selector, lexical arm binding,
+same receiver and immediate-await checks at each level.
 A cleanup failure prevents the Invoke. Resource capture, a live scope across an
 actor wait, and arbitrary effectful locals remain rejected. Checked actor
 metadata identifies this body signature.
