@@ -4248,7 +4248,7 @@ public static class Binder
                 {
                     // The binder already requires expression statements to
                     // have Unit type and immediately awaits async operations.
-                    if (statement is BoundExpressionStatement action && DirectRead(action.Expression, scopeData))
+                    if (statement is BoundExpressionStatement action && ReadSelection(action.Expression, scopeData))
                     {
                         read = true;
                         continue;
