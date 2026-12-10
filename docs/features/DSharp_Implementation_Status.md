@@ -631,6 +631,10 @@ faults before dispatch.
 A Unit statement can also select an operation on that handle before a later
 read. Generated tests cover the conditional and match choices, skip unselected
 operations, and check that operation and cleanup faults prevent Invoke.
+A checked Unit statement may skip its operation through an omitted else branch
+or an explicit Unit match arm when another owned operation is guaranteed in the
+same scope. Generated tests exercise the skipped and active branches, a
+required later read, and cleanup-fault precedence before Invoke.
 A cleanup failure prevents the Invoke. Resource capture, a live scope across an
 actor wait, and arbitrary effectful locals remain rejected. Checked actor
 metadata identifies this body signature.

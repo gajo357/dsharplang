@@ -4234,32 +4234,53 @@ public static class Binder
                         receiver.Name == owned.Name && call.ReceiverType == owned.ResourceType &&
                         call.Arguments.All(argument => PureActorData(argument, available));
                 }
-                bool ReadSelectionBranch(BoundBlock branch, ISet<string> available) => branch.Statements.Count == 0 &&
-                    branch.CanComplete && branch.EvaluateResult && ReadSelection(branch.Result, available);
-                bool ReadSelection(BoundExpression value, ISet<string> available) => value switch
+                (bool Valid, bool AlwaysOperates) ReadSelection(BoundExpression value, ISet<string> available,
+                    bool allowEmptyUnit = false)
                 {
-                    BoundIf conditional => PureActorData(conditional.Condition, available) &&
-                        ReadSelectionBranch(conditional.Then, available) && ReadSelectionBranch(conditional.Else, available),
-                    BoundMatch match => ActorDataMatch(match, available, ReadSelection),
-                    _ => DirectRead(value, available)
-                };
+                    var hasOperation = false;
+                    var hasEmptyBranch = false;
+                    bool Leaf(BoundExpression expression, ISet<string> data)
+                    {
+                        if (allowEmptyUnit && expression is BoundUnit)
+                        {
+                            hasEmptyBranch = true;
+                            return true;
+                        }
+                        if (!DirectRead(expression, data)) return false;
+                        hasOperation = true;
+                        return true;
+                    }
+                    bool Branch(BoundBlock branch, ISet<string> data) => branch.Statements.Count == 0 &&
+                        branch.CanComplete && branch.EvaluateResult && Selection(branch.Result, data);
+                    bool Selection(BoundExpression expression, ISet<string> data) => expression switch
+                    {
+                        BoundIf conditional => PureActorData(conditional.Condition, data) &&
+                            Branch(conditional.Then, data) && Branch(conditional.Else, data),
+                        BoundMatch match => ActorDataMatch(match, data, Selection),
+                        _ => Leaf(expression, data)
+                    };
+                    var valid = Selection(value, available) && hasOperation;
+                    return (valid, valid && !hasEmptyBranch);
+                }
                 var read = false;
                 foreach (var statement in owned.Body.Statements)
                 {
                     // The binder already requires expression statements to
                     // have Unit type and immediately awaits async operations.
-                    if (statement is BoundExpressionStatement action && ReadSelection(action.Expression, scopeData))
+                    if (statement is BoundExpressionStatement action)
                     {
-                        read = true;
+                        var selection = ReadSelection(action.Expression, scopeData, allowEmptyUnit: true);
+                        if (!selection.Valid) return false;
+                        read |= selection.AlwaysOperates;
                         continue;
                     }
                     if (statement is not BoundLetStatement local || local.Local.Expression is null ||
                         !DataType(local.Local.Type)) return false;
-                    if (ReadSelection(local.Local.Expression, scopeData)) read = true;
+                    if (ReadSelection(local.Local.Expression, scopeData).Valid) read = true;
                     else if (!PureActorData(local.Local.Expression, scopeData)) return false;
                     scopeData.Add(local.Local.Name);
                 }
-                if (ReadSelection(owned.Body.Result, scopeData)) return true;
+                if (ReadSelection(owned.Body.Result, scopeData).Valid) return true;
                 return read && PureActorData(owned.Body.Result, scopeData);
             }
             var directResourceAwait = false;
