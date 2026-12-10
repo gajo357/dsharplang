@@ -278,6 +278,12 @@ terminates that backend, and verifies that a replacement connection sees neither
 write. The observed rollback applies to the controlled interruption. Production
 commit reconciliation and actor resource binding remain open.
 
+A real PostgreSQL test also drops the application reply after a known commit or
+rollback. A different connection checks the stable operation ID and recovers the
+stored result or applies the rolled-back operation once. A separate committed
+write makes the stored result distinguishable from the current balance. The
+injection occurs after the driver returns at the application reply boundary.
+
 The optional #484 PostgreSQL business setup has a separate, locked Npgsql test
 project. Controlled local tests use a disposable PostgreSQL server and an
 unprivileged role to check rollback, commit, pooled reopen, unique-constraint
