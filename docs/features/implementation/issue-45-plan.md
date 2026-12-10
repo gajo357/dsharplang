@@ -1,5 +1,25 @@
 # Issue 45: Scoped resource lifetime
 
+## Ordered operations inside owned selection branches
+
+This slice starts at `0f5285dcf47a9708ee75291f6a89b56eb79e45cc` on `main`. The exact landed CLI reports DS2047 for two safe forms: a selected branch with an awaited Unit operation before its read, and a Unit selection whose branches each perform an owned operation before yielding `()`. [#576](https://github.com/gajo357/dsharplang/pull/576) checks nested selectors, and [#579](https://github.com/gajo357/dsharplang/pull/579) distinguishes optional Unit actions from an operation that is guaranteed before Invoke. Lifetime [#17](https://github.com/gajo357/dsharplang/issues/17), async [#41](https://github.com/gajo357/dsharplang/issues/41), and ordinary interfaces and defaults [#43](https://github.com/gajo357/dsharplang/issues/43) and [#44](https://github.com/gajo357/dsharplang/issues/44) are merged.
+
+1. In `src/DSharp.Compiler/Compiler.cs`, admit ordered, direct Unit operation statements on the same owned handle before a previously supported branch result. Prove whether any or every complete conditional or match path performs an operation. A required branch statement counts even when the Unit result is empty. Keep immutable arguments, immediate awaits, pure selectors and lexical arm bindings. Continue rejecting branch locals, unrelated statements, different receivers and actor waits inside the scope.
+2. Add `tests/features/OwnedBranchOperationTests.cs` and update implementation status. Execute branch statements followed by a nested selected read, and a Unit selection followed by an immutable value when both paths complete an owned operation. Verify branch order, skipped operations, failures and cleanup precedence. Diagnose a path with no owned operation when the scope has no other required operation, along with unrelated effects, branch locals and invalid owner use or awaits.
+3. Run baseline and candidate CLI checks, focused compiler features, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, and `git diff --check` in byte-verified external archives on SDK `11.0.100`. Preserve trusted checks and compare prior test identities.
+
+Production transaction classification and service fixture migration remain open under #45.
+
+### Owned branch operations verification
+
+The landed CLI rejected both fixtures with DS2047. The candidate CLI accepted both unchanged. All five focused tests passed. The new generated host executed three value-selection paths and both Unit paths, skipped unselected operations, and invoked the worker once per success. Seven diagnostic cases and the operation-order, failure and cleanup-precedence assertions passed.
+
+Standalone compiler verification passed 18 baseline and 524 feature cases across the 294-case and 230-case partitions, with zero skips. All 541 prior identities were retained, and the one addition matched the focused branch-operation test.
+
+Standalone runtime verification passed two baseline and 428 feature cases in the 290-case and 138-case partitions. All prior runtime feature identities were retained with zero skips.
+
+Bootstrap passed. The trusted verifier passed documentation validation for 259 files and 643 local links and all 130 automation checks. The pinned Microsoft Container Registry image configuration returned `Forbidden` before local isolated execution. The hosted workflow provides isolated verification.
+
 ## Optional Unit operations before a required owned read
 
 Base `0c82fab53593c24359bab3eed3726025cc3614bb` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) keeps ordinary awaited resource operations legal before an actor wait. [#578](https://github.com/gajo357/dsharplang/pull/578) supports Unit statements whose selected branches all perform an operation on the same owned receiver. The landed CLI reports DS2047 for an ordinary optional operation with an omitted else branch followed by a required read of that receiver. The [lifetime](https://github.com/gajo357/dsharplang/issues/17), [async](https://github.com/gajo357/dsharplang/issues/41), [interface](https://github.com/gajo357/dsharplang/issues/43) and [default method](https://github.com/gajo357/dsharplang/issues/44) prerequisites are merged.
