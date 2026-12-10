@@ -1,5 +1,31 @@
 # Issue #244: scoped database resource for actors
 
+## Recover a missing application reply from a PostgreSQL operation record
+
+Base `e95021befa43d3065eddd23791d0dafdbb2cd5bf` on `main`. [#244](https://github.com/gajo357/dsharplang/issues/244) calls for repeat-safe writes and reconciliation by stable operation identity. [#491](https://github.com/gajo357/dsharplang/pull/491) exercises concurrent matching writes and conflicting identities. [#582](https://github.com/gajo357/dsharplang/pull/582) covers two particular commit failures. Here the client of a test operation receives no application reply, and a fresh borrower must recover the exact prior result if it was committed or apply the operation once if it was rolled back.
+
+1. Add a test-only case in `tests/postgres-business-features/PostgresReceiptRecoveryTests.cs` and record the evidence in the implementation status. Use the reviewed provider decision and locked optional setup [#483](https://github.com/gajo357/dsharplang/pull/483) and [#486](https://github.com/gajo357/dsharplang/pull/486) against a disposable PostgreSQL 17.12 instance and pinned Npgsql 11.0.0. Create and remove only tables owned by the test.
+2. Atomically record the test operation's stable ID, amount and resulting balance with its business update. Inject application-reply loss after a deliberately observed commit or rollback. Make a separate committed update before the retry to distinguish the stored operation result from the current balance. Recover using a separate data source, verify the matching identity and input, and verify repeated recovery produces a single effect and one stored result.
+3. Run `bash scripts/verify-postgres-business.sh` on the pinned disposable server with focused repetitions, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, the exact-base PostgreSQL isolated verifier and pilot where the pinned SDK image is accessible, and `git diff --check`. Use byte-verified external archives and preserve existing test identities and trust controls.
+
+| #244 requirement | Planned evidence |
+| --- | --- |
+| Recover a repeat-safe write by stable identity | After a lost application reply, recover the stored result for a committed ID or apply the rolled-back ID once. An intervening committed write verifies that a stored reply is independent of the latest balance. |
+| Preserve the atomic relationship between writes and evidence | The transaction commits its test update and receipt together. The rollback path leaves neither, and the final query verifies one receipt for each intended operation and the exact total. |
+| Keep borrow boundaries observable | A new data source uses a different PostgreSQL backend. Dispose each owned borrow and remove only the disposable test tables and server. |
+
+The injected interruption is at the application reply boundary after PostgreSQL has returned a known result. This slice provides serial recovery evidence for the test operation. Production unknown-commit reconciliation, actor binding and cross-store relay remain separate.
+
+### Application reply recovery verification
+
+The pinned PostgreSQL 17.12 and Npgsql 11.0.0 setup passed one baseline and 14 feature cases on a network-disabled disposable server through a private Unix socket and an unprivileged role. All 12 prior feature identities were retained. Each of the two new identities passed three further focused runs, and container removal was verified.
+
+A confirmed first commit left a receipt for balance 13. After an independent committed write changed the current balance to 18, serial recovery returned the stored 13 twice. A confirmed rollback left no update or receipt from the first attempt. After the independent write, serial recovery applied that missing operation once and returned 18 twice. Each run ended with two receipts and balance 18, observed from a PostgreSQL backend distinct from the initial caller's. The injected fault suppressed the application reply after the driver returned.
+
+Standalone compiler verification passed 18 baseline and 525 feature cases in partitions of 295 and 230. Runtime passed two baseline and 428 feature cases. All prior compiler and runtime identities were retained without skips.
+
+Bootstrap, whitespace checks, documentation validation for 259 files and 644 local links, and all 130 automation cases passed. The local full verifier, exact-base PostgreSQL verifier and proposed PostgreSQL pilot reached the pinned Microsoft SDK image pull and received `Forbidden` before isolated tests. Exact-head hosted isolation and real failure and clean pilots remain required.
+
 ## First-provider decision plan
 
 Base `b6d9caf523387ac7ba8f3d9261d25cfa4e3dc1da`. [#244](https://github.com/gajo357/dsharplang/issues/244) owns the database child of #77 and driver-specific choices. The shared resource boundary was reviewed and merged in #470; the separately reviewed #95 outbox/reconciliation design is now merged. #244 still requires provider setup under #10, lifetime enforcement #45, host binding #58 and real generated-D# provider evidence. #61/#69/#78 remain separate runtime/codec gates for an actual relay. No open #244 owner or PR was found at dispatch.
