@@ -635,6 +635,11 @@ A checked Unit statement may skip its operation through an omitted else branch
 or an explicit Unit match arm when another owned operation is guaranteed in the
 same scope. Generated tests exercise the skipped and active branches, a
 required later read, and cleanup-fault precedence before Invoke.
+A conditional branch can perform direct Unit operations on that same handle
+before returning its selected value. For Unit selections, an operation in each
+branch satisfies the requirement for an owned operation on every completing path.
+Generated tests cover ordering, missing-operation branches and failure before
+Invoke.
 A cleanup failure prevents the Invoke. Resource capture, a live scope across an
 actor wait, and arbitrary effectful locals remain rejected. Checked actor
 metadata identifies this body signature.

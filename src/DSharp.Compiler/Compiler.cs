@@ -4237,30 +4237,52 @@ public static class Binder
                 (bool Valid, bool AlwaysOperates) ReadSelection(BoundExpression value, ISet<string> available,
                     bool allowEmptyUnit = false)
                 {
-                    var hasOperation = false;
-                    var hasEmptyBranch = false;
-                    bool Leaf(BoundExpression expression, ISet<string> data)
+                    (bool Valid, bool HasOperation, bool AlwaysOperates) Branch(BoundBlock branch, ISet<string> data)
                     {
-                        if (allowEmptyUnit && expression is BoundUnit)
-                        {
-                            hasEmptyBranch = true;
-                            return true;
-                        }
-                        if (!DirectRead(expression, data)) return false;
-                        hasOperation = true;
-                        return true;
+                        if (!branch.CanComplete || !branch.EvaluateResult ||
+                            branch.Statements.Any(statement => statement is not BoundExpressionStatement action ||
+                                !DirectRead(action.Expression, data))) return default;
+
+                        var result = Selection(branch.Result, data);
+                        if (!result.Valid || branch.Statements.Count == 0) return result;
+
+                        // Each completing path has already executed the owned statements.
+                        return (true, true, true);
                     }
-                    bool Branch(BoundBlock branch, ISet<string> data) => branch.Statements.Count == 0 &&
-                        branch.CanComplete && branch.EvaluateResult && Selection(branch.Result, data);
-                    bool Selection(BoundExpression expression, ISet<string> data) => expression switch
+
+                    (bool Valid, bool HasOperation, bool AlwaysOperates) Selection(BoundExpression expression, ISet<string> data)
                     {
-                        BoundIf conditional => PureActorData(conditional.Condition, data) &&
-                            Branch(conditional.Then, data) && Branch(conditional.Else, data),
-                        BoundMatch match => ActorDataMatch(match, data, Selection),
-                        _ => Leaf(expression, data)
-                    };
-                    var valid = Selection(value, available) && hasOperation;
-                    return (valid, valid && !hasEmptyBranch);
+                        if (expression is BoundIf conditional)
+                        {
+                            if (!PureActorData(conditional.Condition, data)) return default;
+                            var whenTrue = Branch(conditional.Then, data);
+                            if (!whenTrue.Valid) return default;
+                            var whenFalse = Branch(conditional.Else, data);
+                            return whenFalse.Valid
+                                ? (true, whenTrue.HasOperation || whenFalse.HasOperation,
+                                    whenTrue.AlwaysOperates && whenFalse.AlwaysOperates)
+                                : default;
+                        }
+                        if (expression is BoundMatch match)
+                        {
+                            var hasOperation = false;
+                            var alwaysOperates = true;
+                            var valid = ActorDataMatch(match, data, (arm, armData) =>
+                            {
+                                var result = Selection(arm, armData);
+                                if (!result.Valid) return false;
+                                hasOperation |= result.HasOperation;
+                                alwaysOperates &= result.AlwaysOperates;
+                                return true;
+                            });
+                            return valid ? (true, hasOperation, alwaysOperates) : default;
+                        }
+                        if (allowEmptyUnit && expression is BoundUnit) return (true, false, false);
+                        return DirectRead(expression, data) ? (true, true, true) : default;
+                    }
+
+                    var result = Selection(value, available);
+                    return (result.Valid && result.HasOperation, result.Valid && result.AlwaysOperates);
                 }
                 var read = false;
                 foreach (var statement in owned.Body.Statements)
