@@ -1,5 +1,25 @@
 # Issue 45: Scoped resource lifetime
 
+## Match within a completed owned scope before Invoke
+
+This slice starts at `492ee621fe77f89f18de6687ede79a32858c78f5` on `main`. The exact tree rejects a final exhaustive match that selects an awaited operation on the same owned receiver with DS2047. [#45](https://github.com/gajo357/dsharplang/issues/45) requires ordinary scoped awaits to remain legal before a later actor wait. Adopted ownership and cleanup [#17](https://github.com/gajo357/dsharplang/issues/17), async [#41](https://github.com/gajo357/dsharplang/issues/41), existing interface/service [#43](https://github.com/gajo357/dsharplang/issues/43) and defaults [#44](https://github.com/gajo357/dsharplang/issues/44) are merged. The existing checked pure match rule and [conditional read slice](https://github.com/gajo357/dsharplang/pull/570) provide the data and completed-scope checks. No active PR or branch owns this slice.
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the checked pure data match rules for the scrutinee, arm patterns and guards. Accept a final match in a completed owned `using` scope only when every arm directly calls an operation on that same local handle and uses proven immutable arguments, including arm bindings. Preserve immediate-await and live-scope actor-call rejection, compiler emission and cleanup.
+2. Add `tests/features/MatchedOwnedReadTests.cs`. Execute selected literal and guarded arms and the fallback in generated code. Use the exact resource result and selected failure to verify that unselected operations have no effects. Check that read and cleanup failures prevent Invoke, including cleanup precedence. Reject arbitrary scrutinee or guard calls, arbitrary arm bodies, deferred reads and a live actor wait. Update `docs/features/DSharp_Implementation_Status.md` with the tested boundary.
+3. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, focused match and owned-scope features, and `git diff --check` in byte-verified external archives using SDK `11.0.100`. Preserve prior test identities and trusted checks.
+
+The receiver and wait rejections cover the #45 ownership criterion. Generated operations and failure tests cover ordinary awaits, release, cleanup precedence and positive/negative compiler evidence. Runtime transaction classification, production binding and #240 fixture migration remain pending. This slice leaves #45 open.
+
+### Matched read verification
+
+The exact starting tree rejected the owned-match form with DS2047 through the CLI. The candidate CLI accepted the same input. The candidate compiler executed all three arm selections in a generated host. The focused group passed six tests, including the new seven diagnostic cases and the existing conditional, pure match, actor resource, sequential read and Unit operation coverage.
+
+Standalone compiler verification passed 18 baseline and 519 feature cases in the 294-case and 225-case partitions. The baseline identities and all 518 prior feature identities were retained. The only new identity was the focused owned-match feature. No cases were skipped.
+
+Standalone runtime verification passed two baseline and 428 feature cases in the 290-case and 138-case partitions, retaining all 428 prior runtime feature identities. No cases were skipped.
+
+Bootstrap passed. The full verifier passed documentation validation for 259 files and 643 local links and all 130 automation checks. The pinned Microsoft Container Registry image pull returned `Forbidden` before local isolated execution. Hosted isolated checks and pilots run on the draft.
+
 ## Conditional owned reads before actor Invoke
 
 Base `6915afefd5714a7257f46ecd7bfd9fb03539e438` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) requires ordinary awaited operations to remain legal while an owned scope finishes before an actor wait. The exact base rejects a conditional result in that scope with DS2047 even when its condition reads immutable request data and either branch directly awaits an operation on the same owned receiver. The earlier completed-scope rules landed in [#419](https://github.com/gajo357/dsharplang/pull/419), [#420](https://github.com/gajo357/dsharplang/pull/420), and [#421](https://github.com/gajo357/dsharplang/pull/421). The approved ownership and async prerequisites [#17](https://github.com/gajo357/dsharplang/issues/17), [#41](https://github.com/gajo357/dsharplang/issues/41), [#43](https://github.com/gajo357/dsharplang/issues/43), and [#44](https://github.com/gajo357/dsharplang/issues/44) are merged. The two historical #45 branches belong to prior merged slices.
