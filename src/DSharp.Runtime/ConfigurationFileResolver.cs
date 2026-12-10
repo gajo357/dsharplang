@@ -1,0 +1,59 @@
+namespace DSharp.Runtime;
+
+internal readonly record struct ConfigurationJsonFile(string Path, bool Required);
+
+internal enum ConfigurationFileProblem { InvalidPath, Missing, AccessDenied, ReadFailed }
+
+internal readonly record struct ConfigurationResolutionError(
+    ConfigurationLayer? Layer, ConfigurationFileProblem? FileProblem, JsonScalarError? BindingError);
+
+internal static class ConfigurationFileResolver
+{
+    // File selection and authorization belong to the caller. A null descriptor
+    // omits the layer, and the mapped environment values are already JSON.
+    internal static (JsonScalarRecord? Snapshot, ConfigurationResolutionError? Error) Resolve(
+        JsonScalarRecordSchema schema, ConfigurationJsonFile? baseJson = null, ConfigurationJsonFile? environmentJson = null,
+        ReadOnlyMemory<byte>? defaults = null, ReadOnlyMemory<byte>? environmentValues = null)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+        var baseFailure = Read(baseJson, ConfigurationLayer.BaseJson, out var baseBytes);
+        if (baseFailure is not null) return (null, baseFailure);
+        var environmentFailure = Read(environmentJson, ConfigurationLayer.EnvironmentJson, out var environmentBytes);
+        if (environmentFailure is not null) return (null, environmentFailure);
+
+        var (binding, rejectedLayer) = ConfigurationLayerResolver.Resolve(schema, defaults, baseBytes, environmentBytes, environmentValues);
+        return binding.IsSuccess
+            ? (binding.Value, null)
+            : (null, new ConfigurationResolutionError(rejectedLayer, null, binding.Error));
+    }
+
+    private static ConfigurationResolutionError? Read(ConfigurationJsonFile? input, ConfigurationLayer layer,
+        out ReadOnlyMemory<byte>? bytes)
+    {
+        bytes = null;
+        if (input is not { } file) return null;
+        try
+        {
+            if (string.IsNullOrWhiteSpace(file.Path) || !Path.IsPathFullyQualified(file.Path))
+                return new(layer, ConfigurationFileProblem.InvalidPath, null);
+            bytes = File.ReadAllBytes(file.Path);
+            return null;
+        }
+        catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return file.Required ? new(layer, ConfigurationFileProblem.Missing, null) : null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return new(layer, ConfigurationFileProblem.AccessDenied, null);
+        }
+        catch (IOException)
+        {
+            return new(layer, ConfigurationFileProblem.ReadFailed, null);
+        }
+        catch (Exception error) when (error is ArgumentException or NotSupportedException)
+        {
+            return new(layer, ConfigurationFileProblem.InvalidPath, null);
+        }
+    }
+}
