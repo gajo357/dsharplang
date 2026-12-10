@@ -1,5 +1,29 @@
 # Issue 45: Scoped resource lifetime
 
+## Dependent reads through branch-local owned results
+
+Base `2fba67f2cdd92b3b381a4e08e90b89dea7b22e10` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) keeps ordinary scoped awaits legal before a later actor wait. [#577](https://github.com/gajo357/dsharplang/pull/577) permits binding a selected read in the surrounding scope. [#580](https://github.com/gajo357/dsharplang/pull/580) permits ordered Unit operations inside a selection branch. The exact landed CLI rejects with DS2047 when a branch needs a read result to choose and parameterize a later operation on the same handle. The lifetime, async, interface and default method prerequisites from [#17](https://github.com/gajo357/dsharplang/issues/17), [#41](https://github.com/gajo357/dsharplang/issues/41), [#43](https://github.com/gajo357/dsharplang/issues/43) and [#44](https://github.com/gajo357/dsharplang/issues/44) are merged.
+
+1. In `src/DSharp.Compiler/Compiler.cs`, allow an ordered immutable branch-local binding only when its initializer is a direct checked operation on the same owned receiver. Add the binding to that branch's proof after the operation is validated. Use the extended data in later operations and selectors within the branch. Keep ordinary await, cleanup, all-path and actor-wait obligations, and keep unrelated branch declarations rejected.
+2. Add `tests/features/BranchLocalOwnedReadTests.cs` and update the implementation status. Run generated paths in which a branch-local awaited read controls a nested selection and supplies an argument to a later read. Cover lexical isolation and ordering.
+3. Run baseline and candidate CLI checks, focused compiler tests, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, and `git diff --check` in byte-verified archives using SDK `11.0.100`. Verify the previous test identities and keep the trusted verifier unchanged.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Permit ordinary dependent awaited operations | Execute sibling branches and a nested selection using their branch-local read results before a single Invoke. |
+| Keep handles scoped and reject live waits | Reject unrelated or deferred initializers, a different owned receiver, escaped handles, invalid lexical references and live actor calls. |
+| Preserve cleanup and order | Verify that faults in the initializer, later read and cleanup stop Invoke. Verify cleanup-fault precedence. |
+
+Production transaction classification and service fixture migration remain outside this compiler slice.
+
+### Branch-local read verification
+
+The landed CLI rejected the exact fixture with DS2047 and the candidate CLI accepted it. All six focused tests passed. The generated host executed both sibling branches and both nested match paths, and verified one Invoke with each dependent result. Initializer and later-read faults prevented Invoke, and cleanup failure superseded a read fault. Seven rejected forms retained their DS2047, DS2041 or DS2007 diagnostics.
+
+Standalone compiler verification passed 18 baseline and 525 feature cases in partitions of 295 and 230. All 542 previous identities and one new focused identity were verified. Standalone runtime verification passed two baseline and 428 feature cases with every prior identity retained. Both suites reported zero skips.
+
+Bootstrap, whitespace checks and documentation validation for 259 files and 643 local links passed. The local trusted verifier passed all 130 automation checks and locked restore. Microsoft Container Registry returned `Forbidden` for the pinned image configuration before the local isolated compiler ran. The draft uses the existing hosted verifier.
+
 ## Ordered operations inside owned selection branches
 
 This slice starts at `0f5285dcf47a9708ee75291f6a89b56eb79e45cc` on `main`. The exact landed CLI reports DS2047 for two safe forms: a selected branch with an awaited Unit operation before its read, and a Unit selection whose branches each perform an owned operation before yielding `()`. [#576](https://github.com/gajo357/dsharplang/pull/576) checks nested selectors, and [#579](https://github.com/gajo357/dsharplang/pull/579) distinguishes optional Unit actions from an operation that is guaranteed before Invoke. Lifetime [#17](https://github.com/gajo357/dsharplang/issues/17), async [#41](https://github.com/gajo357/dsharplang/issues/41), and ordinary interfaces and defaults [#43](https://github.com/gajo357/dsharplang/issues/43) and [#44](https://github.com/gajo357/dsharplang/issues/44) are merged.

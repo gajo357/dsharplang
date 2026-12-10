@@ -640,6 +640,11 @@ before returning its selected value. For Unit selections, an operation in each
 branch satisfies the requirement for an owned operation on every completing path.
 Generated tests cover ordering, missing-operation branches and failure before
 Invoke.
+An immutable branch-local binding can hold the result of a direct operation on
+the same owned receiver. Generated tests use the value to select and feed later
+reads in that branch, exercise sibling lexical scopes, and verify that read and
+cleanup faults prevent Invoke. Other branch-local initializers retain their
+existing restrictions.
 A cleanup failure prevents the Invoke. Resource capture, a live scope across an
 actor wait, and arbitrary effectful locals remain rejected. Checked actor
 metadata identifies this body signature.
