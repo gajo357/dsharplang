@@ -271,6 +271,13 @@ any commit, observes the failed borrow and verifies a new usable backend sees no
 uncommitted row. This is a bounded broken-connection observation, not evidence
 for unknown-commit reconciliation, general quarantine or actor resource binding.
 
+Two PostgreSQL tests exercise failures during commit. A deferred foreign key
+rejects commit and both writes roll back before a new transaction succeeds. In
+the second case, the test observes commit waiting on a test-owned row lock,
+terminates that backend, and verifies that a replacement connection sees neither
+write. The observed rollback applies to the controlled interruption. Production
+commit reconciliation and actor resource binding remain open.
+
 The optional #484 PostgreSQL business setup has a separate, locked Npgsql test
 project. Controlled local tests use a disposable PostgreSQL server and an
 unprivileged role to check rollback, commit, pooled reopen, unique-constraint
