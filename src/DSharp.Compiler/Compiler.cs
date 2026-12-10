@@ -4239,15 +4239,22 @@ public static class Binder
                 {
                     (bool Valid, bool HasOperation, bool AlwaysOperates) Branch(BoundBlock branch, ISet<string> data)
                     {
-                        if (!branch.CanComplete || !branch.EvaluateResult ||
-                            branch.Statements.Any(statement => statement is not BoundExpressionStatement action ||
-                                !DirectRead(action.Expression, data))) return default;
+                        if (!branch.CanComplete || !branch.EvaluateResult) return default;
+                        if (branch.Statements.Count == 0) return Selection(branch.Result, data);
 
-                        var result = Selection(branch.Result, data);
-                        if (!result.Valid || branch.Statements.Count == 0) return result;
+                        var branchData = new HashSet<string>(data, StringComparer.Ordinal);
+                        foreach (var statement in branch.Statements)
+                        {
+                            if (statement is BoundExpressionStatement action && DirectRead(action.Expression, branchData))
+                                continue;
+                            if (statement is not BoundLetStatement local || local.Local.Expression is null ||
+                                !DataType(local.Local.Type) || !DirectRead(local.Local.Expression, branchData))
+                                return default;
+                            branchData.Add(local.Local.Name);
+                        }
 
                         // Each completing path has already executed the owned statements.
-                        return (true, true, true);
+                        return Selection(branch.Result, branchData).Valid ? (true, true, true) : default;
                     }
 
                     (bool Valid, bool HasOperation, bool AlwaysOperates) Selection(BoundExpression expression, ISet<string> data)
