@@ -1,5 +1,29 @@
 # Issue 45: Scoped resource lifetime
 
+## Optional Unit operations before a required owned read
+
+Base `0c82fab53593c24359bab3eed3726025cc3614bb` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) keeps ordinary awaited resource operations legal before an actor wait. [#578](https://github.com/gajo357/dsharplang/pull/578) supports Unit statements whose selected branches all perform an operation on the same owned receiver. The landed CLI reports DS2047 for an ordinary optional operation with an omitted else branch followed by a required read of that receiver. The [lifetime](https://github.com/gajo357/dsharplang/issues/17), [async](https://github.com/gajo357/dsharplang/issues/41), [interface](https://github.com/gajo357/dsharplang/issues/43) and [default method](https://github.com/gajo357/dsharplang/issues/44) prerequisites are merged.
+
+1. In `src/DSharp.Compiler/Compiler.cs`, let a checked Unit selection used as a statement contain empty Unit branches when another checked operation still guarantees an owned operation in the scope. Reuse the existing recursive selector, pure condition/scrutinee and guard rules, same receiver and immutable argument checks. Distinguish a selection with at least one real operation from one that has an operation on every branch, and keep the existing initializer and final-result rules.
+2. Add `tests/features/OptionalOwnedUnitTests.cs` and update the implementation status. Execute an omitted else branch and an exhaustive match with a Unit fallback, followed by a required read. The generated host verifies invocation and cleanup ordering.
+3. In byte-verified archives using SDK `11.0.100`, run baseline and candidate CLI checks, focused compiler tests, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, and `git diff --check`. Preserve the prior test identities and trusted verifier.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Keep ordinary awaited operations legal | Execute both active and skipped Unit branches before the required read and a single Invoke, including combinations with invalid inputs in skipped branches. |
+| Reject unrelated effects and live owned handles across actor waits | Reject unrelated calls, a different receiver, deferred resource operations and a live actor wait. Reject an all-empty selection and a scope with only optional operations. |
+| Preserve cleanup semantics | Verify a selected operation fault, required-read fault and cleanup fault stop dispatch. Verify cleanup supersedes an earlier in-scope fault. |
+
+Production transaction classification and the separate service fixture migration remain outside this slice.
+
+### Optional Unit verification
+
+The landed CLI rejected the exact fixture with DS2047 and the candidate CLI accepted it. The five focused cases passed. The generated host executed all four combinations of active and skipped operations. Separate faults prove each optional operation runs before the required read when selected. Read and cleanup faults stop Invoke, and cleanup failure supersedes an earlier optional-operation fault. Seven rejected forms retain DS2047 or DS2041, including a scope with only optional operations and an all-empty selection.
+
+Standalone compiler verification passed 18 baseline and 523 feature cases in partitions of 294 and 229. All 540 existing identities and one new focused identity were verified. Standalone runtime verification passed two baseline and 428 feature cases with every prior identity retained. Both suites reported zero skips.
+
+Bootstrap, whitespace checks and documentation validation for 259 files and 643 local links passed. The local trusted verifier passed all 130 automation checks and reached locked restore. Microsoft Container Registry returned `Forbidden` for the pinned image configuration before isolated compiler execution. The draft runs the unchanged hosted verifier.
+
 ## Selected Unit operations before a later owned read
 
 This slice starts at `8b6f8c3f1f73c65294b6f812baeaaea66358320d` on `main`. The exact landed CLI reports DS2047 for a Unit-valued statement whose conditional and exhaustive match choose direct, awaited operations on the same owned handle. [#421](https://github.com/gajo357/dsharplang/pull/421) established direct Unit resource statements. [#576](https://github.com/gajo357/dsharplang/pull/576) established composed selections, and [#577](https://github.com/gajo357/dsharplang/pull/577) reused the same check for immutable owned locals. Lifetime [#17](https://github.com/gajo357/dsharplang/issues/17), async [#41](https://github.com/gajo357/dsharplang/issues/41), and interface behavior [#43](https://github.com/gajo357/dsharplang/issues/43) and [#44](https://github.com/gajo357/dsharplang/issues/44) are merged.
