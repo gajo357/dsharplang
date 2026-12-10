@@ -4255,7 +4255,7 @@ public static class Binder
                     }
                     if (statement is not BoundLetStatement local || local.Local.Expression is null ||
                         !DataType(local.Local.Type)) return false;
-                    if (DirectRead(local.Local.Expression, scopeData)) read = true;
+                    if (ReadSelection(local.Local.Expression, scopeData)) read = true;
                     else if (!PureActorData(local.Local.Expression, scopeData)) return false;
                     scopeData.Add(local.Local.Name);
                 }
