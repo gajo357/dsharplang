@@ -23,7 +23,10 @@ JSON conversion. Tests cover precedence, absent keys, and redacted validation of
 ambiguous bindings and invalid values. An optional cross-field validator receives
 the completed typed record before the resolver returns it. Tests cover successful
 validation, rejection with a schema-owned path, and redacted validator failures.
-Source selection and startup integration remain pending.
+The process-source resolver reads only approved keys after checking the whole
+binding set. Tests cover real process values, absent and empty keys, and redacted
+read failures. Application source selection and startup integration remain
+pending.
 
 The #9 setup adds a managed runtime project and test-only manual clock and
 scripted randomness harness. #267 adds a typed dispatcher interface, route and
