@@ -1,5 +1,23 @@
 # Issue #74 — Layered configuration snapshot
 
+## Cross-field snapshot validation
+
+This slice starts at `1d1802864e105971acd75d12d0d89a17a91697de` on `main`. The [adopted DEC-07 decision](DEC-07.md#proposed-configuration-and-secret-resolution) requires whole-record and cross-field validation before snapshot publication. [Typed layers](https://github.com/gajo357/dsharplang/pull/569), [file acquisition](https://github.com/gajo357/dsharplang/pull/571) and [supplied environment mapping](https://github.com/gajo357/dsharplang/pull/572) are merged. [SET-02 #253](https://github.com/gajo357/dsharplang/pull/253) enables the package-free runtime and `tests/runtime-features/` on SDK `11.0.100`, `net11.0` and the existing locked test packages listed below.
+
+1. In `src/DSharp.Runtime/ConfigurationFileResolver.cs`, let a caller supply an internal domain validator that sees the complete immutable record once after successful typed binding. Forward it through `ConfigurationEnvironmentResolver`. Return the accepted snapshot or a typed, redacted diagnostic with a schema-owned field path or the record root. A throwing validator or invalid diagnostic index yields a generic failure without the callback's exception or input data.
+2. Add `tests/runtime-features/ConfigurationDomainTests.cs`. Prove the validator sees effective file and mapped environment values for AC1. Verify cross-field rejection and redaction for AC2, plus acceptance, failed resolution and callback failure without snapshot publication for AC3. Update implementation status with the tested boundary.
+3. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, focused `ConfigurationDomainTests` and `git diff --check` with byte-verified external archives. Preserve all prior tests and identities.
+
+The validator is supplied by trusted caller code and the diagnostic vocabulary is internal. Process environment capture, production registration and startup integration remain open.
+
+### Cross-field verification
+
+Standalone runtime verification passed two baseline and 425 feature cases across 290-case and 135-case partitions with zero skips. Reports measured 387,582 and 180,900 bytes. Validation retained all 422 prior identities, and all three focused domain tests passed.
+
+Standalone compiler verification passed 18 baseline and 518 feature cases in the 293-case and 225-case partitions with zero skips. All prior compiler test identities were retained.
+
+Bootstrap passed. The full verifier passed documentation validation for 259 files and 642 local links and all 130 automation checks. The pinned Microsoft Container Registry image pull returned `Forbidden` before local isolated execution. Hosted isolated checks and pilots run on the draft.
+
 ## Explicit environment key mapping
 
 This slice starts at `9fbbb2ca1ec4507b2d000423a2e1d8a24d277a9b` on `main`. The [adopted DEC-07 decision](DEC-07.md#proposed-configuration-and-secret-resolution) requires approved source keys, explicit invariant conversions and redacted failures. The [explicit file resolver](https://github.com/gajo357/dsharplang/pull/571) and [merged typed layer resolver](https://github.com/gajo357/dsharplang/pull/569) already handle file acquisition and immutable precedence. [SET-02 #253](https://github.com/gajo357/dsharplang/pull/253) enables `src/DSharp.Runtime/` and `tests/runtime-features/` with SDK `11.0.100`, `net11.0` and the locked test package versions listed below.

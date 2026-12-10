@@ -20,7 +20,8 @@ internal static class ConfigurationEnvironmentResolver
     internal static (JsonScalarRecord? Snapshot, ConfigurationResolutionError? Error) Resolve(
         JsonScalarRecordSchema schema, ReadOnlySpan<ConfigurationEnvironmentBinding> bindings,
         IEnumerable<KeyValuePair<string, string>> capturedValues, ConfigurationJsonFile? baseJson = null,
-        ConfigurationJsonFile? environmentJson = null, ReadOnlyMemory<byte>? defaults = null)
+        ConfigurationJsonFile? environmentJson = null, ReadOnlyMemory<byte>? defaults = null,
+        Func<JsonScalarRecord, ConfigurationDomainRejection?>? validateDomain = null)
     {
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(capturedValues);
@@ -52,7 +53,7 @@ internal static class ConfigurationEnvironmentResolver
         }
 
         var layer = fields.Count == 0 ? (ReadOnlyMemory<byte>?)null : JsonFieldValueCodec.Encode(JsonFieldValue.MapFromBuffer(fields));
-        return ConfigurationFileResolver.Resolve(schema, baseJson, environmentJson, defaults, layer);
+        return ConfigurationFileResolver.Resolve(schema, baseJson, environmentJson, defaults, layer, validateDomain);
 
         (JsonScalarRecord?, ConfigurationResolutionError?) Reject(ConfigurationEnvironmentProblem problem, int? field = null)
         {
