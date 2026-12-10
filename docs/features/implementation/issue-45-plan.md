@@ -1,5 +1,25 @@
 # Issue 45: Scoped resource lifetime
 
+## Selected Unit operations before a later owned read
+
+This slice starts at `8b6f8c3f1f73c65294b6f812baeaaea66358320d` on `main`. The exact landed CLI reports DS2047 for a Unit-valued statement whose conditional and exhaustive match choose direct, awaited operations on the same owned handle. [#421](https://github.com/gajo357/dsharplang/pull/421) established direct Unit resource statements. [#576](https://github.com/gajo357/dsharplang/pull/576) established composed selections, and [#577](https://github.com/gajo357/dsharplang/pull/577) reused the same check for immutable owned locals. Lifetime [#17](https://github.com/gajo357/dsharplang/issues/17), async [#41](https://github.com/gajo357/dsharplang/issues/41), and interface behavior [#43](https://github.com/gajo357/dsharplang/issues/43) and [#44](https://github.com/gajo357/dsharplang/issues/44) are merged.
+
+1. In `src/DSharp.Compiler/Compiler.cs`, apply the existing owned-operation selector check to a Unit-valued expression statement. Every leaf must be a direct operation on the original owned receiver, with immediate await for async calls and proven immutable arguments. Preserve binder Unit typing, statement-free selector branches, and the completed-scope boundary before Invoke.
+2. Add `tests/features/SelectedOwnedUnitTests.cs`. Execute the selected Unit operations, a later owned read, asynchronous cleanup and one Invoke in a generated host. Exercise unselected branches, selected operation failure, later read failure and cleanup precedence. Reject impure selectors, unrelated effects, a different owner, deferred calls, non-Unit statements and a live actor wait. Update the implementation status.
+3. In byte-verified external archives, run the baseline and candidate CLI checks, focused owned-operation tests, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, and `git diff --check` with SDK `11.0.100`. Preserve prior identities and trusted verification.
+
+Production transaction classification and the separately tracked service fixture migration remain open under #45.
+
+### Selected Unit operation verification
+
+The landed CLI rejected the exact source with DS2047. The candidate CLI accepted it. All four focused tests passed, including generated execution of three selected Unit branches, their later reads and a single Invoke per success. Six diagnostic cases and all operation, read and cleanup failure assertions passed.
+
+Standalone compiler verification passed 18 baseline and 522 feature cases in the 294-case and 228-case partitions with zero skips. All 539 prior identities were retained. The single addition matched the focused selected Unit case.
+
+Standalone runtime verification passed two baseline and 428 feature cases in the 290-case and 138-case partitions. All prior runtime feature identities were retained with zero skips.
+
+Bootstrap passed. The trusted verifier passed documentation validation for 259 files and 643 local links and all 130 automation checks. The pinned Microsoft Container Registry image configuration failed to download with `Forbidden` before local isolated execution. Hosted checks provide isolated verification.
+
 ## Sequential reads after a selected owned read
 
 Base `65246f0adc34701da63d3ede5ab5d4dde558b940` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) requires ordinary awaited operations to remain legal before an actor wait. [#420](https://github.com/gajo357/dsharplang/pull/420) established sequential reads with immutable local results, and [#576](https://github.com/gajo357/dsharplang/pull/576) landed checked if and match selections at the end of completed owned scopes. The exact base reports DS2047 when a local inside the same scope binds a selected read and its immutable result is used as the argument of a later awaited read. The applicable [lifetime](https://github.com/gajo357/dsharplang/issues/17), [async](https://github.com/gajo357/dsharplang/issues/41) and [interface/default](https://github.com/gajo357/dsharplang/issues/44) prerequisites are merged.

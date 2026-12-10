@@ -628,6 +628,9 @@ A local inside that scope can bind the immutable result of a checked selection
 and pass it to a later owned operation. Generated tests exercise three selections
 followed by a dependent read, along with selected-read, later-read and cleanup
 faults before dispatch.
+A Unit statement can also select an operation on that handle before a later
+read. Generated tests cover the conditional and match choices, skip unselected
+operations, and check that operation and cleanup faults prevent Invoke.
 A cleanup failure prevents the Invoke. Resource capture, a live scope across an
 actor wait, and arbitrary effectful locals remain rejected. Checked actor
 metadata identifies this body signature.
