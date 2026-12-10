@@ -45,7 +45,7 @@ public sealed class PostgresCommitEvidenceTests
                 var blockingBackend = await GetBackendIdAsync(observer, blocker);
                 await using (var lockParent = new NpgsqlCommand(
                     $"SELECT id FROM {tables.Parent} WHERE id = 1 FOR UPDATE", observer, blocker))
-                    Assert.Equal(1, await lockParent.ExecuteScalarAsync());
+                    Assert.Equal(1, Assert.IsType<int>(await lockParent.ExecuteScalarAsync()));
 
                 using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
                 var commit = transaction.CommitAsync(deadline.Token);
@@ -55,7 +55,7 @@ public sealed class PostgresCommitEvidenceTests
                     await using var terminate = new NpgsqlCommand(
                         "SELECT pg_terminate_backend(@target, 5000)", observer, blocker);
                     terminate.Parameters.AddWithValue("target", committingBackend);
-                    Assert.Equal(true, await terminate.ExecuteScalarAsync(deadline.Token));
+                    Assert.True(Assert.IsType<bool>(await terminate.ExecuteScalarAsync(deadline.Token)));
                     await Assert.ThrowsAnyAsync<NpgsqlException>(() => commit);
                 }
                 finally
@@ -81,6 +81,7 @@ public sealed class PostgresCommitEvidenceTests
         Task commit,
         CancellationToken cancellationToken)
     {
+        await using var refresh = new NpgsqlCommand("SELECT pg_stat_clear_snapshot()", observer, blocker);
         await using var waiting = new NpgsqlCommand("""
             SELECT EXISTS (
                 SELECT 1 FROM pg_stat_activity
@@ -90,8 +91,11 @@ public sealed class PostgresCommitEvidenceTests
             """, observer, blocker);
         waiting.Parameters.AddWithValue("target", committingBackend);
         waiting.Parameters.AddWithValue("blocker", blockingBackend);
-        while (!Assert.IsType<bool>(await waiting.ExecuteScalarAsync(cancellationToken)))
+        while (true)
         {
+            await refresh.ExecuteNonQueryAsync(cancellationToken);
+            if (Assert.IsType<bool>(await waiting.ExecuteScalarAsync(cancellationToken)))
+                return;
             Assert.False(commit.IsCompleted, "Commit completed before the server reported the owned row lock.");
             await Task.Delay(TimeSpan.FromMilliseconds(25), cancellationToken);
         }
