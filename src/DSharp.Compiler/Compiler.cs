@@ -4124,14 +4124,14 @@ public static class Binder
                         { Operator: "-", Operand: BoundInt or BoundInteger or BoundDecimal or BoundFloat32 or BoundFloat64 }),
                 _ => false
             };
-            bool PureActorMatch(BoundMatch match, ISet<string> allowed)
+            bool ActorDataMatch(BoundMatch match, ISet<string> allowed, Func<BoundExpression, ISet<string>, bool> acceptsArm)
             {
                 if (!DataType(match.ScrutineeType) || !DataType(match.Type) || !PureActorData(match.Scrutinee, allowed)) return false;
                 foreach (var arm in match.Arms)
                 {
                     var scope = new HashSet<string>(allowed, StringComparer.Ordinal);
                     if (!PureActorPattern(arm.Pattern, scope) ||
-                        (arm.Guard is not null && !PureActorData(arm.Guard, scope)) || !PureActorData(arm.Value, scope)) return false;
+                        (arm.Guard is not null && !PureActorData(arm.Guard, scope)) || !acceptsArm(arm.Value, scope)) return false;
                 }
                 return true;
             }
@@ -4162,7 +4162,7 @@ public static class Binder
                 BoundList list => DataType(list.Type) && list.Elements.All(element => PureActorData(element, allowed)),
                 BoundTuple tuple => DataType(tuple.Type) && tuple.Elements.All(element => PureActorData(element, allowed)),
                 BoundTupleItem item => PureActorData(item.Tuple, allowed),
-                BoundMatch match => PureActorMatch(match, allowed),
+                BoundMatch match => ActorDataMatch(match, allowed, PureActorData),
                 BoundMapSetFactory factory when factory.Operation is "map.empty" or "set.empty" or "set.from" =>
                     DataType(factory.Type) && factory.Arguments.All(argument => PureActorData(argument, allowed)),
                 BoundInterpolation interpolation => interpolation.Parts.All(part => part switch
@@ -4222,7 +4222,7 @@ public static class Binder
                 };
                 if (!acquisitionAllowed) return false;
                 var scopeData = new HashSet<string>(allowed, StringComparer.Ordinal);
-                bool DirectRead(BoundExpression value)
+                bool DirectRead(BoundExpression value, ISet<string> available)
                 {
                     var call = value switch
                     {
@@ -4232,29 +4232,30 @@ public static class Binder
                     };
                     return call is not null && call.Receiver is BoundReference receiver &&
                         receiver.Name == owned.Name && call.ReceiverType == owned.ResourceType &&
-                        call.Arguments.All(argument => PureActorData(argument, scopeData));
+                        call.Arguments.All(argument => PureActorData(argument, available));
                 }
                 bool DirectReadBranch(BoundBlock branch) => branch.Statements.Count == 0 &&
-                    branch.CanComplete && branch.EvaluateResult && DirectRead(branch.Result);
+                    branch.CanComplete && branch.EvaluateResult && DirectRead(branch.Result, scopeData);
                 var read = false;
                 foreach (var statement in owned.Body.Statements)
                 {
                     // The binder already requires expression statements to
                     // have Unit type and immediately awaits async operations.
-                    if (statement is BoundExpressionStatement action && DirectRead(action.Expression))
+                    if (statement is BoundExpressionStatement action && DirectRead(action.Expression, scopeData))
                     {
                         read = true;
                         continue;
                     }
                     if (statement is not BoundLetStatement local || local.Local.Expression is null ||
                         !DataType(local.Local.Type)) return false;
-                    if (DirectRead(local.Local.Expression)) read = true;
+                    if (DirectRead(local.Local.Expression, scopeData)) read = true;
                     else if (!PureActorData(local.Local.Expression, scopeData)) return false;
                     scopeData.Add(local.Local.Name);
                 }
-                if (DirectRead(owned.Body.Result)) return true;
+                if (DirectRead(owned.Body.Result, scopeData)) return true;
                 if (owned.Body.Result is BoundIf conditional && PureActorData(conditional.Condition, scopeData) &&
                     DirectReadBranch(conditional.Then) && DirectReadBranch(conditional.Else)) return true;
+                if (owned.Body.Result is BoundMatch match && ActorDataMatch(match, scopeData, DirectRead)) return true;
                 return read && PureActorData(owned.Body.Result, scopeData);
             }
             var directResourceAwait = false;

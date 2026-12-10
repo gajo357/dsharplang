@@ -616,6 +616,10 @@ The scope result can conditionally choose between two direct operations on the
 owned receiver. The condition uses proven immutable data, and each branch is a
 single operation. A generated host test verifies both choices, skips the
 unselected operation, and checks that operation and cleanup faults stop Invoke.
+The scope can also select a direct operation with an exhaustive match. The
+scrutinee, arm bindings, guards and operation arguments use proven immutable
+data. Generated tests cover literal, guarded and fallback arms, preserving the
+same receiver, immediate-await rule and cleanup-fault precedence.
 A cleanup failure prevents the Invoke. Resource capture, a live scope across an
 actor wait, and arbitrary effectful locals remain rejected. Checked actor
 metadata identifies this body signature.
