@@ -1,5 +1,23 @@
 # Issue #74 — Layered configuration snapshot
 
+## Approved process environment reads
+
+This slice starts at `5ce4505ded931429b133b14de5c1c403a8538f27` on `main`. The [adopted DEC-07 decision](DEC-07.md#proposed-configuration-and-secret-resolution) calls for explicit approved source keys and redacted validation. The merged [environment mapper](https://github.com/gajo357/dsharplang/pull/572) and [cross-field validator](https://github.com/gajo357/dsharplang/pull/573) supply typed precedence and validation. [SET-02 #253](https://github.com/gajo357/dsharplang/pull/253) enables `src/DSharp.Runtime/` and `tests/runtime-features/` on SDK `11.0.100`, `net11.0` and the existing locked test packages listed below.
+
+1. Add an internal process-source entry point in `src/DSharp.Runtime/ConfigurationEnvironmentResolver.cs`. Validate and retain the complete binding set before acquisition, including invalid process names and aliases under platform key matching. Read each approved key once, preserve empty values, and let absent values fall through to lower layers. Report acquisition failures by layer, category and schema-owned path. Reuse typed value mapping, file precedence and cross-field validation.
+2. Add `tests/runtime-features/ConfigurationProcessEnvironmentTests.cs`. Exercise a real process key and verify the fixed approved read set and empty/missing behavior for AC1, redacted source failures for AC2, and rejection of invalid or ambiguous definitions before acquisition or domain validation for AC3. Update implementation status with this tested boundary.
+3. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, focused `ConfigurationProcessEnvironmentTests` and `git diff --check` in byte-verified external archives. Validate prior test identities and preserve trusted verification.
+
+Callers choose approved keys and source files. Production application registration and startup admission remain open.
+
+### Process source verification
+
+Standalone runtime verification passed two baseline and 428 feature cases with zero skips. The feature partitions passed 290 and 138 cases, and their reports measured 383,522 and 183,030 bytes. The results parser confirmed all 425 prior feature identities and matched the three additions to the focused `ConfigurationProcessEnvironmentTests` run.
+
+Standalone compiler verification passed 18 baseline and all 518 feature cases in 293-case and 225-case partitions with zero skips. Verification matched all 536 prior compiler test identities.
+
+Bootstrap passed. The full trusted verifier passed documentation validation for 259 files and 643 local links and all 130 automation checks. The pinned Microsoft Container Registry image configuration failed to download with `Forbidden` before local isolated execution. Hosted checks provide isolated verification.
+
 ## Cross-field snapshot validation
 
 This slice starts at `1d1802864e105971acd75d12d0d89a17a91697de` on `main`. The [adopted DEC-07 decision](DEC-07.md#proposed-configuration-and-secret-resolution) requires whole-record and cross-field validation before snapshot publication. [Typed layers](https://github.com/gajo357/dsharplang/pull/569), [file acquisition](https://github.com/gajo357/dsharplang/pull/571) and [supplied environment mapping](https://github.com/gajo357/dsharplang/pull/572) are merged. [SET-02 #253](https://github.com/gajo357/dsharplang/pull/253) enables the package-free runtime and `tests/runtime-features/` on SDK `11.0.100`, `net11.0` and the existing locked test packages listed below.
