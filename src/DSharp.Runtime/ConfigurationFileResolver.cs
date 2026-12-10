@@ -5,7 +5,8 @@ internal readonly record struct ConfigurationJsonFile(string Path, bool Required
 internal enum ConfigurationFileProblem { InvalidPath, Missing, AccessDenied, ReadFailed }
 
 internal readonly record struct ConfigurationResolutionError(
-    ConfigurationLayer? Layer, ConfigurationFileProblem? FileProblem, JsonScalarError? BindingError);
+    ConfigurationLayer? Layer, ConfigurationFileProblem? FileProblem, JsonScalarError? BindingError,
+    ConfigurationEnvironmentError? EnvironmentError = null);
 
 internal static class ConfigurationFileResolver
 {
