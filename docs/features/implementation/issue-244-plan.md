@@ -10,6 +10,14 @@ Base `2cf19d134ef415a0c4eb54ee8f4860cf1d58d953` on `main`. [#244](https://github
 
 Run `bash scripts/verify-postgres-business.sh` on the network-disabled pinned PostgreSQL server with an unprivileged role and private Unix socket. Compare the exact base and candidate test identities, repeat each new case three times, and verify server cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, and `git diff --check` using byte-verified external archives. Require the trusted base `node .github/ai/verify-postgres-business.mjs <candidate> <reports>` and candidate `node .github/ai/postgres-business-pilot.mjs <reports>` to pass at the exact hosted head before merge.
 
+### Local outbox atomicity verification
+
+- Exact base and candidate runs passed against separate disposable PostgreSQL 17.12 servers on private Unix sockets. Baseline passed 1/1 on both revisions, and feature tests passed 14/14 on the base and 16/16 on the candidate. The reports preserved all prior identities, and both new test identities passed three additional runs. Both disposable servers were verified absent after cleanup.
+- A separate backend saw neither row before commit and read the original operation ID, submission ID and request after the writer released its connection. Reusing that submission ID for a different operation produced a unique-constraint violation. Rolling back removed the second invoice and preserved the original invoice and intent.
+- Standalone compiler verification passed 18/18 baseline and 525/525 features in two guarded partitions, preserving all prior identities. The final draft adds only plan and status documentation to the tested program and test files.
+- Standalone runtime verification passed 2/2 baseline and 428/428 features in two guarded partitions, preserving all prior identities.
+- Bootstrap passed, and the full verifier passed documentation validation for 259 files and 645 local links and all 130 automation cases. The local full verifier, isolated PostgreSQL verifier and candidate pilot reached the pinned Microsoft SDK image pull, which returned `Forbidden` before isolated tests. The pilot produced no success summary. Exact-head hosted verification remains required.
+
 ## Recover a missing application reply from a PostgreSQL operation record
 
 Base `e95021befa43d3065eddd23791d0dafdbb2cd5bf` on `main`. [#244](https://github.com/gajo357/dsharplang/issues/244) calls for repeat-safe writes and reconciliation by stable operation identity. [#491](https://github.com/gajo357/dsharplang/pull/491) exercises concurrent matching writes and conflicting identities. [#582](https://github.com/gajo357/dsharplang/pull/582) covers two particular commit failures. Here the client of a test operation receives no application reply, and a fresh borrower must recover the exact prior result if it was committed or apply the operation once if it was rolled back.
