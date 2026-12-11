@@ -284,6 +284,14 @@ stored result or applies the rolled-back operation once. A separate committed
 write makes the stored result distinguishable from the current balance. The
 injection occurs after the driver returns at the application reply boundary.
 
+Real PostgreSQL tests exercise the business-store outbox boundary. A separate
+backend sees neither an invoice nor its outbox intent before commit and reads
+both original identifiers and request data after the writer releases its
+connection. A conflicting submission ID rejects a second intent and the rollback
+removes the second invoice while preserving the original pair. These tests cover
+the provider transaction evidence described in OPS-05. Relay delivery and actor
+resource binding remain open.
+
 The optional #484 PostgreSQL business setup has a separate, locked Npgsql test
 project. Controlled local tests use a disposable PostgreSQL server and an
 unprivileged role to check rollback, commit, pooled reopen, unique-constraint
