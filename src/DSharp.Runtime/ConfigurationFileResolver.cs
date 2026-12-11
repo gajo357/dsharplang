@@ -1,10 +1,13 @@
+using System.Collections.Immutable;
+
 namespace DSharp.Runtime;
 
 internal readonly record struct ConfigurationJsonFile(string Path, bool Required);
 
 internal enum ConfigurationFileProblem { InvalidPath, Missing, AccessDenied, ReadFailed }
 
-internal readonly record struct ConfigurationDomainRejection(int? FieldIndex = null);
+internal readonly record struct ConfigurationDomainRejection(int? FieldIndex = null,
+    ImmutableArray<int> ChildFieldIndices = default);
 internal enum ConfigurationDomainProblem { Rejected, ValidatorFailed }
 internal readonly record struct ConfigurationDomainError(ConfigurationDomainProblem Problem, string Path);
 
@@ -44,10 +47,29 @@ internal static class ConfigurationFileResolver
         }
 
         if (rejection is null) return (candidate, null);
-        if (rejection.Value.FieldIndex is not { } index) return DomainFailure(ConfigurationDomainProblem.Rejected);
-        return (uint)index < (uint)candidate.Schema.Count
-            ? DomainFailure(ConfigurationDomainProblem.Rejected, candidate.Schema.PathAt(index))
-            : DomainFailure(ConfigurationDomainProblem.ValidatorFailed);
+        var path = ResolveDomainPath(candidate.Schema, rejection.Value);
+        return path is null
+            ? DomainFailure(ConfigurationDomainProblem.ValidatorFailed)
+            : DomainFailure(ConfigurationDomainProblem.Rejected, path);
+    }
+
+    private static string? ResolveDomainPath(JsonScalarRecordSchema schema, ConfigurationDomainRejection rejection)
+    {
+        var childIndices = rejection.ChildFieldIndices.AsSpan();
+        if (rejection.FieldIndex is not { } index) return childIndices.IsEmpty ? "$" : null;
+        if ((uint)index >= (uint)schema.Count) return null;
+
+        var path = schema.PathAt(index);
+        foreach (var childIndex in childIndices)
+        {
+            var field = schema.FieldAt(index);
+            if (field.Kind is not (JsonRecordFieldKind.Record or JsonRecordFieldKind.NullableRecord)) return null;
+            schema = field.NestedSchema!;
+            if ((uint)childIndex >= (uint)schema.Count) return null;
+            index = childIndex;
+            path += schema.PathAt(index)[1..];
+        }
+        return path;
     }
 
     private static (JsonScalarRecord?, ConfigurationResolutionError?) DomainFailure(ConfigurationDomainProblem problem, string path = "$") =>
