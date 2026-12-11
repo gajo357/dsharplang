@@ -306,6 +306,13 @@ crash durability or a production database configuration. The network-disabled
 verifier and real failure/clean pilot require exact-head hosted verification
 with the pinned SDK image; local image-pull limitations are recorded in the plan.
 
+Filesystem tests use an owned temporary directory to compare direct writes with
+staged replacement. A cancelled second write leaves the flushed prefix of a
+direct overwrite. Cancelling before the staged file is moved preserves the old
+destination and removes the stage. Repeating the replacement with identical bytes
+leaves one destination with the expected content. The production filesystem
+capability, confinement and generated actor integration remain open.
+
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That
 coordinator alone does not establish physical rollback, persistence or restart.
