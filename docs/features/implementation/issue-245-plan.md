@@ -1,5 +1,28 @@
 # Issue #245: scoped filesystem resource
 
+## Keep overlapping filesystem stages independently owned
+
+Base `9bde98ac8f6bafbf566d73872c570c393d2fc22d` on `main`. [#245](https://github.com/gajo357/dsharplang/issues/245) asks for independent filesystem ownership under concurrent calls and cleanup on failure or cancellation. [#586](https://github.com/gajo357/dsharplang/pull/586) verifies direct partial writes, single-writer cancellation before staged replacement and repeat-safe content. The [adopted #77 boundary](issue-77-decision.md#accepted-boundaries) and [merged runtime test setup](https://github.com/gajo357/dsharplang/pull/253) permit an independent BCL-only test slice in a disposable directory.
+
+1. Add `tests/runtime-features/FilesystemStageOwnershipTests.cs` and update the implementation status. Park one replacement at the prepared boundary and begin a second with its own stage in the same directory. Cancel the second after both prepared files are observable. Verify that the old destination and the first attempt's bytes survive until the first attempt publishes.
+2. Exercise a second attempt to acquire the exact stage name with exclusive creation while the first owns it. Verify that the failed acquisition leaves the first stage and old destination intact. The first attempt must still publish and leave only the completed destination. Arrange both overlaps at a deterministic test boundary and use only test-owned files.
+3. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, focused runtime repeats and `git diff --check` in byte-verified external archives. Compare exact prior test identities and run the exact-base isolated runtime verifier and proposed pilot where the pinned image is accessible.
+
+| #245 requirement | Planned evidence |
+| --- | --- |
+| Preserve independent operation ownership | Cancel one of two prepared stages and observe that only its stage is removed, while the destination stays unchanged until the other publishes. |
+| Clean up only an acquired stage | Competing exclusive acquisition fails and preserves the existing stage bytes. The owner completes the replacement and leaves no leftover staging files. |
+
+These cases cover overlapping staged operations in an owned directory. Production host binding, operation-time confinement, crash durability and arbitration between simultaneous publishes remain separate.
+
+### Overlapping stage verification
+
+Runtime passed two baseline and 432 feature cases in guarded partitions of 290 and 142. All 430 prior feature identities were retained, and both new identities passed three additional focused runs. The runtime temporary root was checked for leftovers from both fixtures.
+
+The tests observed both prepared stages and the original destination before cancellation. After cancellation, the second stage was gone and the first stage and destination retained their bytes. In the collision case, exclusive acquisition failed before the contender reached preparation, leaving the owner stage and old destination intact. In both cases the owner subsequently published and the directory held one file with the expected contents.
+
+Compiler verification passed 18 baseline and 525 feature cases in guarded partitions of 295 and 230, preserving all prior identities. Bootstrap, whitespace, documentation validation for 260 files and 648 local links, and all 130 automation checks passed. The local full verifier, exact-base runtime verifier and candidate pilot reached the pinned Microsoft SDK image pull and received `Forbidden` before isolated tests ran. Exact-head hosted verification and the real failure and clean pilots remain required.
+
 ## Direct write and staged replacement evidence
 
 Base `ec577f9cdbe9f9b7fd930d7b5d83b8826e28bb5d` on `main`. [#245](https://github.com/gajo357/dsharplang/issues/245) asks for real-filesystem evidence about partial writes and repeat-safe replacement. The [adopted #77 boundary](issue-77-decision.md#accepted-boundaries) distinguishes ordinary partial writes from deliberate replacement. This independently testable slice uses only the existing .NET file APIs. The [merged runtime test setup](https://github.com/gajo357/dsharplang/pull/253) provides `tests/DSharp.Runtime.Tests/`, additive `tests/runtime-features/`, SDK 11.0.100 and `net11.0`. Its locked test graph already includes Microsoft.NET.Test.Sdk 17.14.1, xunit 2.9.3 and xunit.runner.visualstudio 3.1.5. No optional package or project setup is needed for these test fixtures.

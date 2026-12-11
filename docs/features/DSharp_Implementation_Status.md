@@ -313,6 +313,11 @@ destination and removes the stage. Repeating the replacement with identical byte
 leaves one destination with the expected content. The production filesystem
 capability, confinement and generated actor integration remain open.
 
+With two overlapping staged replacements in a test-owned directory, cancelling
+one removes its stage and preserves the other stage and the old destination.
+A second attempt to acquire the same stage name also leaves the owner's bytes
+intact. The owner can then publish, leaving one destination and no staging file.
+
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That
 coordinator alone does not establish physical rollback, persistence or restart.
