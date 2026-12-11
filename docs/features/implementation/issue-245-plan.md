@@ -1,5 +1,30 @@
 # Issue #245: scoped filesystem resource
 
+## Release an exclusive filesystem reader when a scoped attempt exits
+
+Base `3672653ebef7083adc1a566226d76edaa7326af5` on `main`. [#245](https://github.com/gajo357/dsharplang/issues/245) requires releasing real handles across success, error and cancellation. [#590](https://github.com/gajo357/dsharplang/pull/590) covers complete and truncated reads in a standalone filesystem fixture. This slice exercises the merged [owned attempt scope](https://github.com/gajo357/dsharplang/pull/409) and [phase-aware observation](https://github.com/gajo357/dsharplang/pull/413) with a real stream. The [#77 resource boundary](issue-77-decision.md#accepted-boundaries) and [#253 runtime test setup](https://github.com/gajo357/dsharplang/pull/253) provide the reviewed contract and test entry point.
+
+1. Add `tests/runtime-features/FilesystemAttemptLifetimeTests.cs`. Configure the existing `ScopedAttemptExecutor.ObserveOwned` path to acquire an exclusive stream on a file created inside a private test directory. After reading a prefix, check that a competing exclusive open fails while the handler owns its stream.
+2. In one case inject a handler fault. In another cancel after the prefix before the next read. Verify the observer records the expected handler exception and no result, setup fault or cleanup fault.
+3. Run a fresh scoped attempt in each case. Require it to reopen the same file exclusively and return the complete immutable bytes. Confirm exclusive access is possible after the successful observation is returned. Record the result in the implementation status.
+
+| #245 requirement | Planned evidence |
+| --- | --- |
+| Scope a real handle to its owning attempt | The active handler can read the prefix. An overlapping exclusive open fails. |
+| Release the handle on error, cancellation and success | The expected failure has a handler phase and no result. A fresh scoped attempt reopens and reads the file, and a final exclusive open succeeds after the successful observation. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare prior test identities and repeat both focused cases three times. Attempt `node .github/ai/verify-runtime.mjs <candidate> <reports>` from the exact trusted base and `node .github/ai/runtime-pilot.mjs <reports>` from the candidate. Require exact-head hosted isolation and real failure and recovery evidence before merge.
+
+The cancellation boundary is between two reads. Actual interruption of pending kernel I/O, production typed provider binding, operation-time confinement, durable retry and generated D# integration remain open.
+
+### Scoped attempt verification
+
+- In both cases the handler read the expected prefix, then a competing exclusive reader was refused. The executor recorded the original injected fault or the cancellation exception with its matching token in the handler phase. Neither case returned a result or reported setup or cleanup faults.
+- Each fresh attempt reopened the file exclusively and returned the complete immutable payload. An exclusive open after its successful observation also worked. The private temporary root contained no leftover fixture directories.
+- Standalone runtime verification passed 2 baseline and 439 feature cases in guarded partitions of 290 and 149, preserving all 437 prior feature identities. Both new cases passed three focused repeats.
+- Standalone compiler verification passed 18 baseline and 525 feature cases in guarded partitions of 295 and 230, preserving all prior identities.
+- Bootstrap, whitespace, documentation validation for 260 files and 652 local links, and all 130 automation checks passed. The local full verifier, exact-base runtime verifier and proposed failure and recovery pilot stopped at the pinned Microsoft SDK image pull with `Forbidden` before isolated execution. Exact-head hosted isolation and real pilot evidence remain required.
+
 ## Keep completed filesystem reads independent of the file and buffer
 
 Base `884eb17cdc2e7e9e8bc8a803e0ff999c7aae3c98` on `main`. [#245](https://github.com/gajo357/dsharplang/issues/245) requires immutable results and cleanup after read errors. [#589](https://github.com/gajo357/dsharplang/pull/589) establishes the observed open-reader behavior across staged replacement. This independent slice tests the result of a completed read and the failure of a read interrupted by in-place truncation. It uses a test-owned directory, the adopted [#77 resource boundary](issue-77-decision.md#accepted-boundaries) and the existing [#253 runtime test setup](https://github.com/gajo357/dsharplang/pull/253). The pinned framework already provides `System.Collections.Immutable`.
