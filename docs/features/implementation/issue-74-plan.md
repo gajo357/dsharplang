@@ -10,6 +10,13 @@ Base `4b92d461510e5615b3f3571b15892cb18dad050a` on `main`. [#74](https://github.
 
 Use byte-verified external archives and the pinned SDK for `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check`. Preserve all prior tests, compare guarded report identities and repeat the focused cases three times. Attempt `node .github/ai/verify-runtime.mjs <candidate> <reports>` from the trusted base and `node .github/ai/runtime-pilot.mjs <reports>` from the candidate, retaining exact-head hosted checks and real failure and recovery evidence before merge.
 
+### Nested domain validation verification
+
+- Standalone runtime verification passed 2/2 baseline and 444/444 features in guarded partitions of 290 and 154, preserving all 442 prior feature identities. Both new identities passed three additional focused runs.
+- The nested validator used the combined defaults and environment values. An invalid range returned only the declared leaf path. A valid range returned the complete effective snapshot. Seven invalid selectors, including a scalar or record array traversal, returned only the generic root failure.
+- Standalone compiler verification passed 18/18 baseline and 525/525 feature tests in guarded partitions of 295 and 230. All prior identities were retained. The final draft changes only plan and status documentation after the tested archives.
+- Bootstrap and full-verifier documentation validation passed for 260 files and 655 local links, along with all 130 automation checks. The full verifier, exact-base runtime verifier and candidate runtime pilot reached the pinned Microsoft SDK image pull and received `Forbidden` before isolated tests. The pilot produced no success evidence. Exact-head hosted verification remains required.
+
 ## Approved process environment reads
 
 This slice starts at `5ce4505ded931429b133b14de5c1c403a8538f27` on `main`. The [adopted DEC-07 decision](DEC-07.md#proposed-configuration-and-secret-resolution) calls for explicit approved source keys and redacted validation. The merged [environment mapper](https://github.com/gajo357/dsharplang/pull/572) and [cross-field validator](https://github.com/gajo357/dsharplang/pull/573) supply typed precedence and validation. [SET-02 #253](https://github.com/gajo357/dsharplang/pull/253) enables `src/DSharp.Runtime/` and `tests/runtime-features/` on SDK `11.0.100`, `net11.0` and the existing locked test packages listed below.

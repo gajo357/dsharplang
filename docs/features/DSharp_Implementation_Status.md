@@ -22,7 +22,9 @@ environment binding maps captured keys to declared fields with literal text or
 JSON conversion. Tests cover precedence, absent keys, and redacted validation of
 ambiguous bindings and invalid values. An optional cross-field validator receives
 the completed typed record before the resolver returns it. Tests cover successful
-validation, rejection with a schema-owned path, and redacted validator failures.
+validation, rejection with a schema-owned path through nested records, and
+redacted validator failures. An invalid selector reports only the generic root
+failure.
 The process-source resolver reads only approved keys after checking the whole
 binding set. Tests cover real process values, absent and empty keys, and redacted
 read failures. Application source selection and startup integration remain
