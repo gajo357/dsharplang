@@ -1,5 +1,30 @@
 # Issue #245: scoped filesystem resource
 
+## Repeat a completed filesystem replacement after a volatile actor fault
+
+Base `56cbb17f059032a804a48cc460d47995a3626fef` on `main`. [#245](https://github.com/gajo357/dsharplang/issues/245) calls for repeat-safe writes under actor retry. [#586](https://github.com/gajo357/dsharplang/pull/586) checks standalone staged replacement, and [#592](https://github.com/gajo357/dsharplang/pull/592) uses a fresh claim after setup fails. This slice retries the same invocation through the merged [volatile fault rescheduling](https://github.com/gajo357/dsharplang/commit/8b3ab3c9a2d7b2ec977f710658275512ac40f711), [normal completion](https://github.com/gajo357/dsharplang/commit/f4348a595317fed99f6e5b49b4da50f91126b5eb), and [owned execution](https://github.com/gajo357/dsharplang/pull/409). The [#77 resource boundary](issue-77-decision.md#accepted-boundaries) and [#253 test setup](https://github.com/gajo357/dsharplang/pull/253) cover this disposable filesystem fixture.
+
+1. Add `tests/runtime-features/FilesystemAttemptRetryTests.cs`. Admit one invocation with a fixed replacement payload. A claimed attempt acquires its own staging stream, writes and closes it, and replaces a file in the same test-owned directory. Inject a handler fault after the move, before the volatile store records a completion.
+2. Observe the real file and missing completion. Explicitly reschedule the fault and reclaim the same invocation with a fresh attempt and token. Stage the admitted payload again. Check that the retry publishes and returns the expected byte count, while the final directory still has one file with the expected full bytes.
+3. Confirm that completing with the previous attempt is rejected and that normal completion records the current attempt. Record this scoped evidence in the implementation status.
+
+| #245 requirement | Planned evidence |
+| --- | --- |
+| Exercise a repeat-safe write after actor retry | Two claimed attempts physically publish the same admitted bytes to the same path. After the first handler faults and the invocation is rescheduled, replay leaves one complete file. |
+| Release owned resources and retain an immutable result | Each staging stream belongs to the attempt. No stage remains, and the retry records a byte count as its result. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare prior test identities and repeat the new case three times. Attempt `node .github/ai/verify-runtime.mjs <candidate> <reports>` from the trusted base and `node .github/ai/runtime-pilot.mjs <reports>` from the candidate. Require exact-head hosted isolation and real failure and recovery evidence before merge.
+
+The fixture uses one supplied path and one replacement payload. Production typed binding, operation-time confinement, durable crash recovery and behavior under conflicting writes remain open. Leave #245 open.
+
+### Volatile write retry verification
+
+- The first attempt moved its closed stage into place, then returned a handler fault. The replacement bytes were visible and the volatile store still held a running invocation with no completion. Fault rescheduling retained the invocation and its prior attempt identity.
+- A fresh claim under the same invocation moved a new stage containing the same admitted bytes. Both publications were observed. Only the complete destination remained, and the private test root had no leftover fixture directory after cleanup. The old claim could not complete. The new claim recorded the byte count.
+- Standalone runtime verification passed 2 baseline and 442 feature cases in guarded partitions of 290 and 152. All 441 prior feature identities were retained, and the new case passed three focused repeats.
+- Standalone compiler verification passed 18 baseline and 525 feature cases in guarded partitions of 295 and 230, preserving all prior identities.
+- Bootstrap, whitespace, documentation validation for 260 files and 654 local links, and all 130 automation checks passed. The local full verifier, exact-base runtime verifier and failure and clean pilot reached the pinned SDK image pull and got `Forbidden` before isolated execution. Exact-head hosted verification and real pilot evidence remain required.
+
 ## Release real files when a claimed attempt only partially sets up
 
 Base `ebde6429981dd6ab8db90f74d2c5164b0624c6cc` on `main`. [#245](https://github.com/gajo357/dsharplang/issues/245) requires releasing acquired files on error and cancellation while preserving independent owners. [#591](https://github.com/gajo357/dsharplang/pull/591) checks a single exclusive reader on handler exits. This slice uses the existing [phase-aware claimed attempt](https://github.com/gajo357/dsharplang/pull/413) and [owned scope](https://github.com/gajo357/dsharplang/pull/409) to check real files before actor construction. The [#77 resource decision](issue-77-decision.md#accepted-boundaries) and [#253 runtime setup](https://github.com/gajo357/dsharplang/pull/253) cover this fixture.

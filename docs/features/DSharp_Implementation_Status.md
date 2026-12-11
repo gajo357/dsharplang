@@ -346,6 +346,12 @@ reader releases the first owned handle and leaves an external reader usable.
 Neither case runs the actor or handler. A fresh claim acquires both readers,
 reads their values and releases them in reverse acquisition order.
 
+In a test-owned directory, a volatile claimed attempt publishes a staged
+replacement and then faults before recording completion. Explicit rescheduling
+reclaims the same invocation with a fresh attempt. It repeats the replacement
+with the admitted bytes, leaves one complete file and records the result under
+the new attempt identity.
+
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That
 coordinator alone does not establish physical rollback, persistence or restart.
