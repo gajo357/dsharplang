@@ -10,6 +10,13 @@ Base `884eb17cdc2e7e9e8bc8a803e0ff999c7aae3c98` on `main`. [#245](https://github
 
 Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives with SDK 11.0.100. Compare all prior guarded report identities and repeat both new tests three times. Attempt `node .github/ai/verify-runtime.mjs <candidate> <reports>` from the trusted base and `node .github/ai/runtime-pilot.mjs <reports>` from the candidate. Require exact-head hosted runtime verification and its real failure and recovery pilot before merge. Preserve existing tests, dependencies and guards.
 
+### Filesystem read-result verification
+
+- Standalone runtime verification passed 2/2 baseline and 437/437 feature tests in guarded partitions of 290 and 147. All 435 previous test identities were retained. Both new tests passed three additional focused runs, and the test-owned directories were absent after cleanup.
+- The first immutable result kept the original bytes after the same file and scratch buffer were reused to read different bytes. Truncation after the first read caused premature EOF without a returned value. The exclusive repair writer reopened the path, and retry returned the complete restored contents.
+- Standalone compiler verification passed 18/18 baseline and 525/525 feature tests in guarded partitions of 295 and 230. All prior identities were retained. The final draft changes only plan and status documentation after the tested archives.
+- Bootstrap and full-verifier documentation validation passed for 260 files and 651 local links, along with all 130 automation cases. The full verifier, exact-base runtime verifier and candidate runtime pilot reached the pinned Microsoft SDK image pull and received `Forbidden` before isolated tests. The pilot produced no success evidence. Exact-head hosted verification remains required.
+
 ## Keep a filesystem reader open across staged replacement
 
 Base `ba9bf8e64e52c2d0b36ae726ec7fc96d0000d132` on `main`. [#245](https://github.com/gajo357/dsharplang/issues/245) calls for real-filesystem evidence of concurrent access and scoped handles. The [adopted #77 resource boundary](issue-77-decision.md#accepted-boundaries) and [merged runtime test setup](https://github.com/gajo357/dsharplang/pull/253) support a BCL-only fixture. Earlier tests observe independent reads at separate stages, and [#588](https://github.com/gajo357/dsharplang/pull/588) covers failed publication. This slice holds a reader open while a complete replacement becomes visible at the path.
