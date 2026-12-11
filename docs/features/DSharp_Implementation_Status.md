@@ -340,6 +340,12 @@ test-owned directory. The active attempt blocks a conflicting open. A handler
 fault or cancellation between reads leaves no result and releases the handle.
 A later attempt reads the complete immutable bytes, then releases its reader.
 
+The volatile claimed-attempt fixture also checks cleanup before actor
+construction. A sharing error or cancellation during acquisition of a second
+reader releases the first owned handle and leaves an external reader usable.
+Neither case runs the actor or handler. A fresh claim acquires both readers,
+reads their values and releases them in reverse acquisition order.
+
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That
 coordinator alone does not establish physical rollback, persistence or restart.
