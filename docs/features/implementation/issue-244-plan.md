@@ -1,5 +1,29 @@
 # Issue #244: scoped database resource for actors
 
+## Resolve contention on one PostgreSQL outbox submission ID
+
+Base `00faf98b27907a6cabcc452326a18871b50af0dd` on `main`. [#244](https://github.com/gajo357/dsharplang/issues/244) requires evidence for competing invocations, repeat-safe writes and the business-store outbox boundary. [#491](https://github.com/gajo357/dsharplang/pull/491) exercises overlapping matching business identities. [#584](https://github.com/gajo357/dsharplang/pull/584) verifies a committed outbox pair and a sequential conflicting insert. This slice observes concurrent PostgreSQL writers contending for one outbox submission ID and resolves the wait after the first writer commits or rolls back.
+
+1. Add `tests/postgres-business-features/PostgresOutboxContentionTests.cs` and update the implementation status. Use the real pinned provider and disposable server from [#483](https://github.com/gajo357/dsharplang/pull/483) and [#486](https://github.com/gajo357/dsharplang/pull/486), following the business-store boundary in [OPS-05](OPS-05.md). Both transactions use separate borrows. An independent connection observes the wait between those exact test backend IDs before allowing the first transaction to complete.
+2. Exercise both outcomes. A first commit makes its pair visible and the waiting conflicting insert fails with a uniqueness error. A first rollback releases the key to the waiter, whose pair stays private until it commits. After either outcome, verify the single complete winning pair including the operation ID, submission ID, amount and request. Use bounded waits and remove only test-owned tables and servers.
+3. Run `bash scripts/verify-postgres-business.sh` and focused repetitions on the pinned disposable server, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, the exact-base PostgreSQL verifier and proposed pilot where the pinned image is accessible, and `git diff --check`. Use byte-verified external archives and preserve prior test identities and trust controls.
+
+| #244 requirement | Planned evidence |
+| --- | --- |
+| Keep overlapping transactions separate | Observe the server-reported wait between two separate borrowed backends. The independent observer sees no uncommitted pair. |
+| Resolve a stable identity conflict without a duplicate effect | Confirm one complete pair after owner commit and conflict rollback. Verify that owner rollback lets the waiter commit the only visible pair. |
+| Respect the business-store boundary | Test table ownership, distinct connections and cleanup are explicit. Both records are committed within one PostgreSQL transaction. |
+
+The tests exercise controlled overlapping driver transactions. Actor host binding, RuntimeStore admission and relay delivery remain separate.
+
+### Outbox contention verification
+
+Pinned PostgreSQL 17.12 and Npgsql 11.0.0 passed one baseline and 18 feature cases with no skips. All 16 prior identities were retained, and both new outcomes passed three additional focused runs. The network-disabled disposable server used a private Unix socket and an unprivileged role. Its removal was verified.
+
+An independent backend observed the waiting insert blocked by the exact owner backend and saw neither uncommitted pair. After the owner committed, the waiter received the PostgreSQL uniqueness error and rolled its invoice back. After the owner rolled back, the waiter inserted its intent and the observer still saw no pair until the waiter committed. Both tests verified the winning operation ID, submission ID, amount and request, with one invoice and one intent visible.
+
+The standalone compiler passed 18 baseline and 525 feature cases in partitions of 295 and 230. Runtime passed two baseline and 428 feature cases. Every prior compiler and runtime identity was retained. Bootstrap, whitespace, documentation validation for 259 files and 646 local links, and all 130 automation checks passed. The local full verifier, exact-base PostgreSQL verifier and proposed pilot reached the pinned Microsoft SDK image pull and received `Forbidden` before isolated execution. Exact-head hosted verification and its real failure and clean pilots remain required.
+
 ## Record a PostgreSQL business change and outbox intent atomically
 
 Base `2cf19d134ef415a0c4eb54ee8f4860cf1d58d953` on `main`. [#244](https://github.com/gajo357/dsharplang/issues/244) owns the first scoped business-database provider and its repeat-safe write evidence. The adopted [OPS-05 design](OPS-05.md#evidence-and-implementation-handoff) calls for real-provider proof that a business change and uniquely identified application-owned outbox intent commit together and roll back together. [#583](https://github.com/gajo357/dsharplang/pull/583) exercises recovery of a stored business result. This slice tests the separate business-store intent boundary using [#486](https://github.com/gajo357/dsharplang/pull/486), with Npgsql 11.0.0, PostgreSQL 17.12, and SDK 11.0.100.
