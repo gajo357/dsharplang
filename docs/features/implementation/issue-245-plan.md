@@ -1,5 +1,22 @@
 # Issue #245: scoped filesystem resource
 
+## Release real files when a claimed attempt only partially sets up
+
+Base `ebde6429981dd6ab8db90f74d2c5164b0624c6cc` on `main`. [#245](https://github.com/gajo357/dsharplang/issues/245) requires releasing acquired files on error and cancellation while preserving independent owners. [#591](https://github.com/gajo357/dsharplang/pull/591) checks a single exclusive reader on handler exits. This slice uses the existing [phase-aware claimed attempt](https://github.com/gajo357/dsharplang/pull/413) and [owned scope](https://github.com/gajo357/dsharplang/pull/409) to check real files before actor construction. The [#77 resource decision](issue-77-decision.md#accepted-boundaries) and [#253 runtime setup](https://github.com/gajo357/dsharplang/pull/253) cover this fixture.
+
+1. Add `tests/runtime-features/FilesystemScopeSetupTests.cs`. Use the volatile claim path and two files in an owned temporary directory. Acquire the first exclusively, then attempt to acquire the second while an external fixture reader already holds it. The second open must fail with its actual sharing exception.
+2. Exercise cancellation while the second acquisition awaits a token in a controlled fixture gate, with the first file still exclusively owned. In both cases record the setup exception, await cleanup of only the acquired first reader and verify that no actor factory or handler runs. Verify the external reader is still usable and exclusive.
+3. After the external reader closes, use a fresh volatile claim to acquire both, read the expected values, and release both in reverse acquisition order. Verify both paths can be reopened. Map these cases to setup failure isolation and release of acquired resources. Host binding, operation-time confinement, pending kernel I/O and durable retry remain open, and #245 stays open.
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` on SDK 11.0.100 in byte-verified external archives. Preserve all tests, compare guarded test identities and repeat the two focused cases three times. Attempt `node .github/ai/verify-runtime.mjs <candidate> <reports>` from the trusted base and `node .github/ai/runtime-pilot.mjs <reports>` from a candidate archive. Require exact-head hosted verification and real failure and recovery evidence before merge.
+
+### Partial setup verification
+
+- Standalone runtime verification passed 2/2 baseline and 441/441 features in guarded partitions of 290 and 151, preserving all 439 prior feature identities. The two new identities passed three additional focused runs, and the test-owned directories were absent after cleanup.
+- A real sharing error or cancellation at the second acquisition gate was recorded in setup. Only the first file was released, the external reader stayed exclusive and usable, and neither the factory nor the handler ran. A fresh volatile claim returned the expected two values, released both readers in reverse order and left both paths available for exclusive opens.
+- Standalone compiler verification passed 18/18 baseline and 525/525 feature tests in guarded partitions of 295 and 230. All prior identities were retained. The final draft changes only plan and status documentation after the tested archives.
+- Bootstrap and full-verifier documentation validation passed for 260 files and 653 local links, along with all 130 automation checks. The full verifier, exact-base runtime verifier and candidate runtime pilot reached the pinned Microsoft SDK image pull and received `Forbidden` before isolated tests. The pilot produced no success evidence. Exact-head hosted verification remains required.
+
 ## Release an exclusive filesystem reader when a scoped attempt exits
 
 Base `3672653ebef7083adc1a566226d76edaa7326af5` on `main`. [#245](https://github.com/gajo357/dsharplang/issues/245) requires releasing real handles across success, error and cancellation. [#590](https://github.com/gajo357/dsharplang/pull/590) covers complete and truncated reads in a standalone filesystem fixture. This slice exercises the merged [owned attempt scope](https://github.com/gajo357/dsharplang/pull/409) and [phase-aware observation](https://github.com/gajo357/dsharplang/pull/413) with a real stream. The [#77 resource boundary](issue-77-decision.md#accepted-boundaries) and [#253 runtime test setup](https://github.com/gajo357/dsharplang/pull/253) provide the reviewed contract and test entry point.
