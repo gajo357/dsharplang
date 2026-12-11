@@ -27,8 +27,10 @@ redacted validator failures. An invalid selector reports only the generic root
 failure.
 The process-source resolver reads only approved keys after checking the whole
 binding set. Tests cover real process values, absent and empty keys, and redacted
-read failures. Application source selection and startup integration remain
-pending.
+read failures. Approved keys can also target declared nested record fields.
+Sibling overrides merge with settings from lower layers. Invalid and overlapping
+bindings fail before process reads, and nested value diagnostics show only the
+declared path. Application source selection and startup integration remain pending.
 
 The #9 setup adds a managed runtime project and test-only manual clock and
 scripted randomness harness. #267 adds a typed dispatcher interface, route and
