@@ -318,6 +318,12 @@ one removes its stage and preserves the other stage and the old destination.
 A second attempt to acquire the same stage name also leaves the owner's bytes
 intact. The owner can then publish, leaving one destination and no staging file.
 
+Two further filesystem tests observe move failures after a stage is fully
+written and closed. A no-overwrite move preserves the already published file.
+An overwrite move targeting a directory leaves that directory and its child
+intact. Both failures remove the owned stage, and retrying after correcting the
+directory destination publishes the original replacement bytes.
+
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That
 coordinator alone does not establish physical rollback, persistence or restart.

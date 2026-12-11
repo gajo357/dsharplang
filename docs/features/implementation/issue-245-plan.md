@@ -10,6 +10,13 @@ Base `273c60b613d6721583b5a501c17c114385ab42b9` on `main`. [#245](https://github
 
 Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare all prior test identities with guarded reports and repeat both new runtime tests three times. Attempt `node .github/ai/verify-runtime.mjs <candidate> <reports>` from the exact trusted base and `node .github/ai/runtime-pilot.mjs <reports>` from a candidate archive. Require exact-head hosted runtime verification and the real failure/clean pilot before merge. Preserve prior tests and trusted guards.
 
+### Publication failure verification
+
+- Standalone runtime verification passed 2/2 baseline and 434/434 feature tests in guarded partitions of 290 and 144. All 432 prior feature identities were preserved. Both new identities passed three additional focused runs, and the owned test directories were absent after cleanup.
+- The no-overwrite destination conflict occurred after both stages had been prepared and the competing operation published. Only the winning file remained. The overwrite move to the test-owned directory failed after preparation, preserved the directory and child bytes, and removed the stage. Correcting that destination allowed the same payload to publish on retry.
+- Standalone compiler verification passed 18/18 baseline and 525/525 feature tests in two guarded partitions, preserving all prior identities. The final draft changes only plan and status documentation after the tested archives.
+- Bootstrap and full-verifier documentation validation passed for 260 files and 649 local links, along with all 130 automation checks. The local full verifier, exact-base runtime verifier and candidate runtime pilot reached the pinned Microsoft SDK image pull, which returned `Forbidden` before isolated tests. The pilot produced no success proof. Exact-head hosted verification remains required.
+
 ## Keep overlapping filesystem stages independently owned
 
 Base `9bde98ac8f6bafbf566d73872c570c393d2fc22d` on `main`. [#245](https://github.com/gajo357/dsharplang/issues/245) asks for independent filesystem ownership under concurrent calls and cleanup on failure or cancellation. [#586](https://github.com/gajo357/dsharplang/pull/586) verifies direct partial writes, single-writer cancellation before staged replacement and repeat-safe content. The [adopted #77 boundary](issue-77-decision.md#accepted-boundaries) and [merged runtime test setup](https://github.com/gajo357/dsharplang/pull/253) permit an independent BCL-only test slice in a disposable directory.
