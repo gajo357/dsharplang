@@ -329,6 +329,12 @@ finish reading the original file after a same-directory replacement. A new
 reader sees the complete replacement while the original handle is still open.
 Both handles are disposed and the test directory is emptied.
 
+Two filesystem fixtures test immutable read results and cleanup after a short
+read. A completed result keeps its bytes after the file and scratch buffer are
+reused. In-place truncation between two reads causes premature EOF and returns
+no partial value. An exclusive writer can then restore the file, and a retry
+reads its complete contents.
+
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That
 coordinator alone does not establish physical rollback, persistence or restart.
