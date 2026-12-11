@@ -324,6 +324,11 @@ An overwrite move targeting a directory leaves that directory and its child
 intact. Both failures remove the owned stage, and retrying after correcting the
 directory destination publishes the original replacement bytes.
 
+On the tested filesystem, a reader opened with read and delete sharing can
+finish reading the original file after a same-directory replacement. A new
+reader sees the complete replacement while the original handle is still open.
+Both handles are disposed and the test directory is emptied.
+
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That
 coordinator alone does not establish physical rollback, persistence or restart.
