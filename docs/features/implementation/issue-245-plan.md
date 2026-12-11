@@ -1,5 +1,29 @@
 # Issue #245: scoped filesystem resource
 
+## Keep a filesystem reader open across staged replacement
+
+Base `ba9bf8e64e52c2d0b36ae726ec7fc96d0000d132` on `main`. [#245](https://github.com/gajo357/dsharplang/issues/245) calls for real-filesystem evidence of concurrent access and scoped handles. The [adopted #77 resource boundary](issue-77-decision.md#accepted-boundaries) and [merged runtime test setup](https://github.com/gajo357/dsharplang/pull/253) support a BCL-only fixture. Earlier tests observe independent reads at separate stages, and [#588](https://github.com/gajo357/dsharplang/pull/588) covers failed publication. This slice holds a reader open while a complete replacement becomes visible at the path.
+
+1. Add `tests/runtime-features/FilesystemReplacementReaderTests.cs`. In a test-owned directory, open the original file with read and delete sharing and read a known prefix without stream read-ahead. Completely write and close a stage in the same directory, then replace the destination while the original reader remains open.
+2. A reader opened after publication must return the entire replacement. The original reader must return the remaining original bytes and reach EOF at the original length. Dispose both readers, remove the destination and verify that no staging file remains. Record the observed behavior in the implementation status.
+3. If Windows refuses the move with a sharing or access error, verify that both files remain intact and both readers see the original bytes. Retry after closing the readers and require the complete replacement. Linux must complete the move with the original handle open.
+
+| #245 requirement | Planned evidence |
+| --- | --- |
+| Concurrent access to scoped streams | An existing reader and a later opener each see the complete contents associated with their own handle while both handles are open. |
+| Release acquired resources | The shared readers are scoped to the fixture, dispose on each exit and leave a clean test-owned directory. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives with SDK 11.0.100. Compare prior test identities and repeat the focused runtime case three times. Use the exact-base `node .github/ai/verify-runtime.mjs <candidate> <reports>` and proposed `node .github/ai/runtime-pilot.mjs <reports>` with the pinned image. Require exact-head hosted base and proposed verification and the real failure and clean pilots before merge.
+
+The observations apply to the tested filesystem, explicit sharing mode and same-directory move. The Windows fallback follows the [documented open-handle behavior](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/ns-ntifs-_file_rename_information). Operation-time confinement, platform and crash guarantees, typed host binding, generated D# ownership and actor retry remain open.
+
+### Open reader verification
+
+- On Linux, the original reader finished the original contents after replacement, and the later reader reached EOF after the complete replacement while both handles were open. The fixture removed the destination after both handles closed and verified that the directory was empty. The Windows-only sharing-refusal branch follows the linked documentation and was unexercised locally.
+- Standalone runtime verification passed 2 baseline and 435 feature cases in guarded partitions of 290 and 145. The results retained all 434 prior feature identities. The new test passed three dedicated repeats, and the private temporary root had no fixture directories left behind.
+- Standalone compiler verification passed 18 baseline and 525 feature cases in guarded partitions of 295 and 230, preserving all prior identities.
+- Bootstrap, whitespace checks, documentation validation for 260 files and 650 local links, and all 130 automation checks passed. The full verifier, exact-base runtime verifier and candidate pilot reached the pinned Microsoft SDK image pull and got `Forbidden` before isolated execution. Exact-head hosted verification and the real failure and clean pilots remain required.
+
 ## Clean up a prepared filesystem stage after publication fails
 
 Base `273c60b613d6721583b5a501c17c114385ab42b9` on `main`. [#245](https://github.com/gajo357/dsharplang/issues/245) requires real-filesystem evidence for releasing acquired resources on errors and for repeat-safe or explicitly reconciled writes. [#586](https://github.com/gajo357/dsharplang/pull/586) covers cancellation before a move and [#587](https://github.com/gajo357/dsharplang/pull/587) covers stage ownership and failed acquisition. This slice tests actual move failures after exclusive acquisition, complete staging and stream disposal, using the adopted [#77 resource boundary](issue-77-decision.md#accepted-boundaries) and [#253 test setup](https://github.com/gajo357/dsharplang/pull/253).
