@@ -292,6 +292,11 @@ removes the second invoice while preserving the original pair. These tests cover
 the provider transaction evidence described in OPS-05. Relay delivery and actor
 resource binding remain open.
 
+An independent PostgreSQL backend also observes a waiter blocked on a submission
+ID. The owner's commit rejects the waiter with a uniqueness error. The owner's
+rollback lets the waiter commit its own pair. Both paths leave one complete
+invoice and intent with the winning request.
+
 The optional #484 PostgreSQL business setup has a separate, locked Npgsql test
 project. Controlled local tests use a disposable PostgreSQL server and an
 unprivileged role to check rollback, commit, pooled reopen, unique-constraint
