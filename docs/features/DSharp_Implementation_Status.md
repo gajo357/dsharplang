@@ -335,6 +335,11 @@ reused. In-place truncation between two reads causes premature EOF and returns
 no partial value. An exclusive writer can then restore the file, and a retry
 reads its complete contents.
 
+The internal owned-attempt executor also scopes a real exclusive reader in a
+test-owned directory. The active attempt blocks a conflicting open. A handler
+fault or cancellation between reads leaves no result and releases the handle.
+A later attempt reads the complete immutable bytes, then releases its reader.
+
 #60 first added an internal schema-version migration coordinator over a
 caller-supplied connection, tested with a deterministic fake provider. That
 coordinator alone does not establish physical rollback, persistence or restart.
