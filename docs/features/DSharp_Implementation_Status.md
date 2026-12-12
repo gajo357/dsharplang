@@ -320,6 +320,11 @@ Another pinned PostgreSQL fixture verifies session cleanup across normal pool
 return. On the same backend, the next borrower sees the configured application
 name and no temporary table from the previous borrow.
 
+On application fault or cancellation after completed SQL, disposing an
+uncommitted PostgreSQL transaction releases its row lock and restores the
+original value while the owning connection is still open. A fresh borrow of
+the same backend also sees the restored value.
+
 The optional #484 PostgreSQL business setup has a separate, locked Npgsql test
 project. Controlled local tests use a disposable PostgreSQL server and an
 unprivileged role to check rollback, commit, pooled reopen, unique-constraint

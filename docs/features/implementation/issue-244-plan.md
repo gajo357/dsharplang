@@ -1,5 +1,31 @@
 # Issue #244: scoped database resource for actors
 
+## Roll back uncommitted PostgreSQL changes when an application scope unwinds
+
+Base `a986c94a867c91c3fac6c66e7e921ee4c5caee82` on `main`. [#244](https://github.com/gajo357/dsharplang/issues/244) requires releasing transactions after failures and cancellations. The [adopted resource decision](issue-77-decision.md#accepted-boundaries), [selected driver](https://github.com/gajo357/dsharplang/pull/483) and [pinned provider setup](https://github.com/gajo357/dsharplang/pull/486) provide the current test boundary. [#492](https://github.com/gajo357/dsharplang/pull/492) verifies explicit rollback after a failed or canceled database command. This slice exercises disposing an uncommitted transaction after completed SQL, when application control flow faults or observes cancellation.
+
+1. Add `tests/postgres-business-features/PostgresTransactionDisposalTests.cs`. Change a test-owned row in a transaction. Before unwinding, verify that the owning connection sees the new value and that a separate backend immediately receives a lock conflict on the same row.
+2. Trigger either a distinct application fault or caller-token cancellation after the SQL has finished. Allow `await using` to dispose the transaction while leaving its connection open. Verify the original outcome reaches the caller and an independent connection can immediately acquire the row and see its original value.
+3. Reborrow from the same one-slot data source. Verify the backend is still usable and the uncommitted change is absent. Use a disposable server, bounded operations and test-owned tables. Update the implementation status.
+
+| #244 requirement | Planned evidence |
+| --- | --- |
+| Dispose a transaction on fault or cancellation | Both application exit paths unwind the uncommitted transaction, restore the original value and release a lock while the borrowed connection remains open. |
+| Return a safe connection to the pool | A fresh borrower gets the same backend and reads the restored value. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, `bash scripts/verify-postgres-business.sh` on exact base and candidate, and `git diff --check` on SDK 11.0.100 in byte-verified external archives. Compare guarded report identities, repeat both PostgreSQL cases three times, and confirm removal of both owned servers. Attempt the trusted exact-base PostgreSQL verifier and candidate failure and recovery pilot. Require exact-head hosted isolation and genuine pilot outcomes before merge.
+
+The scope is application cancellation between completed database operations. Interrupting pending driver I/O, production host registration, generated D# ownership and crash recovery remain open.
+
+### PostgreSQL transaction disposal verification
+
+- The owning transaction observed its changed value. A different backend received a lock conflict on the test row while the change was pending. The injected fault or caller-token cancellation reached the caller after transaction disposal.
+- The independent backend then locked the row and read its original value while the owning connection remained open. A fresh one-slot pool borrow reused the same backend and returned the original value.
+- Pinned PostgreSQL 17.12 and Npgsql 11.0.0 passed 1 baseline and 21 feature cases on exact base, and 1 baseline and 23 feature cases on the candidate. All 21 prior feature identities were retained. Both new cases passed three additional runs. Both disposable server containers were removed and verified absent.
+- Standalone runtime verification passed 2 baseline and 458 feature cases in guarded partitions of 290 and 168, preserving all prior identities.
+- Standalone compiler verification passed 18 baseline and 525 feature cases in guarded partitions of 295 and 230, preserving all prior identities.
+- Bootstrap, whitespace, documentation validation for 260 files and 662 local links, and all 130 automation checks passed. The local full verifier, exact-base PostgreSQL verifier and candidate failure and recovery pilot received `Forbidden` at the pinned SDK image pull before isolated execution. Exact-head hosted isolation and genuine pilot outcomes remain required.
+
 ## Verify session reset when reusing a PostgreSQL backend
 
 Base `adc0873e77852f18eb00a1a780d423376a66a0bb` on `main`. [#244](https://github.com/gajo357/dsharplang/issues/244) and the [adopted resource decision](issue-77-decision.md#accepted-boundaries) require a borrowed connection to be safe for its next scope. The merged [provider decision](https://github.com/gajo357/dsharplang/pull/483) and [optional test setup](https://github.com/gajo357/dsharplang/pull/486) pin Npgsql 11.0.0 and a disposable PostgreSQL 17.12 server. [#600](https://github.com/gajo357/dsharplang/pull/600) verifies completed reader and transaction cleanup. This slice independently checks session state that can outlive a transaction.
