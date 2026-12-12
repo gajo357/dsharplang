@@ -1,5 +1,20 @@
 # Issue #74 — Layered configuration snapshot
 
+## Validate typed captured overrides before advancing the source
+
+Base `dd64a68831b9fd19c47280415cf733b7e250f3ba` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 configuration decision](DEC-07.md#proposed-configuration-and-secret-resolution) require typed redacted errors for invalid present values. [#607](https://github.com/gajo357/dsharplang/pull/607) supplies registered host captures, and [#612](https://github.com/gajo357/dsharplang/pull/612) supplies the per-value schema overlay for process inputs. A supplied enumerator can still advance after a typed-invalid first value, and an unrelated subsequent failure can replace its schema diagnostic. [#253](https://github.com/gajo357/dsharplang/pull/253) enables the managed runtime and additive tests on SDK 11.0.100.
+
+1. In `src/DSharp.Runtime/ConfigurationEnvironmentResolver.cs`, apply the existing schema overlay to each captured value before requesting another entry. Preserve redacted source failures, enumerator disposal, caller cancellation, and complete-record validation after layer resolution.
+2. Add `tests/runtime-features/ConfigurationCapturedOverrideTests.cs` and update implementation status. Exercise registered captures. Production host registration and admission remain open.
+
+| #74 acceptance | Planned evidence |
+| --- | --- |
+| AC1 | A valid captured partial record merges with the required sibling from defaults and a later valid key applies. |
+| AC2 | A wrong scalar type and unknown nested member return their binding error and redacted path. A later enumerator advance designed to throw stays uncalled. |
+| AC3 | Invalid input fails without a snapshot or domain validation and disposes its enumerator once. If disposal cancels the caller token, the resolver observes that token before returning. |
+
+Run the two invalid cases on exact main with only the new test file overlaid. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives. Compare prior guarded identities, repeat all focused cases three times and attempt the exact-base isolated runtime verifier and candidate failure and recovery pilot. Require all five exact-head hosted jobs and genuine isolated pilot evidence before merge.
+
 ## Validate typed process overrides before reading the next approved key
 
 Base `2fdd6605bf97d446cf70d42fe126529bc6867c19` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 configuration decision](DEC-07.md#proposed-configuration-and-secret-resolution) require invalid present values to fail with typed redacted diagnostics. [#611](https://github.com/gajo357/dsharplang/pull/611) checks the environment value's format before the next process read, while [#569](https://github.com/gajo357/dsharplang/pull/569) checks schema compatibility during layer resolution. A syntactically valid override with an invalid field type, numeric range, or member can still trigger a later process read that masks the original schema error. [#595](https://github.com/gajo357/dsharplang/pull/595) provides declared nested targets and [#253](https://github.com/gajo357/dsharplang/pull/253) enables package-free runtime and additive tests on .NET SDK 11.0.100.
