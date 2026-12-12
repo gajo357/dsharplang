@@ -97,7 +97,10 @@ The [#68 reference operation](implementation/issue-68-plan.md) atomically record
 an unexpired owner's normal completion with targeted Dispatch follow-ups in the
 same application and in-memory store. Tests cover claimable follow-ups, exact
 retained identities, rollback on a later admission conflict, competing commits,
-and lease and cancellation precedence. Its capability is scoped to the targeted
+and lease and cancellation precedence. Reusing the completing invocation as a
+follow-up rejects the whole batch. A corrected batch can admit follow-ups to the
+same target with distinct submission and invocation identities.
+Its capability is scoped to the targeted
 in-process operation. Crash recovery and durable completion remain open.
 The volatile reference can retain eligible work as explicitly blocked when a
 host reports its pinned implementation unavailable or incompatible. Versioned

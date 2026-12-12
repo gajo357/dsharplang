@@ -48,7 +48,12 @@ internal sealed partial class VolatileTargetedStore
                 if (accepted.Kind == TargetedAcceptKind.Existing && accepted.Record is { } existing &&
                     existing.InvocationId == followUp.InvocationId &&
                     string.Equals(existing.SelectedImplementation, followUp.SelectedImplementation, StringComparison.Ordinal))
+                {
+                    // The completing invocation cannot satisfy its own follow-up.
+                    if (existing.InvocationId == current.Invocation.InvocationId)
+                        return new(AttemptTransitionStatus.FollowUpIdentityCollision, current);
                     continue;
+                }
 
                 var status = accepted.Kind == TargetedAcceptKind.InvocationIdCollision
                     ? AttemptTransitionStatus.FollowUpIdentityCollision
