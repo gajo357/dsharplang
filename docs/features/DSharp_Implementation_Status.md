@@ -325,6 +325,10 @@ uncommitted PostgreSQL transaction releases its row lock and restores the
 original value while the owning connection is still open. A fresh borrow of
 the same backend also sees the restored value.
 
+Canceling a queued PostgreSQL pool acquisition leaves the active transaction
+usable and the other borrower waiting. After the owner commits and returns the
+connection, the other borrower receives that backend and reads the committed row.
+
 The optional #484 PostgreSQL business setup has a separate, locked Npgsql test
 project. Controlled local tests use a disposable PostgreSQL server and an
 unprivileged role to check rollback, commit, pooled reopen, unique-constraint
