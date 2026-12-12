@@ -15,6 +15,14 @@ Base `dd64a68831b9fd19c47280415cf733b7e250f3ba` on `main`. [#74](https://github.
 
 Run the two invalid cases on exact main with only the new test file overlaid. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives. Compare prior guarded identities, repeat all focused cases three times and attempt the exact-base isolated runtime verifier and candidate failure and recovery pilot. Require all five exact-head hosted jobs and genuine isolated pilot evidence before merge.
 
+### Captured override verification
+
+- Exact main with the two additive invalid-value cases returned `ReadFailed` from a later advance in both tests. The candidate returned the initial type or unknown-member error with its redacted path, called disposal once, and skipped any later advance or validation.
+- Cancellation during disposal raised with the caller's token. A valid partial captured record retained its required sibling from defaults and merged with the next captured key.
+- Standalone runtime verification passed 2 baseline and 487 feature cases in guarded partitions of 290 and 197, retaining all 483 prior feature identities. The four new cases passed three additional runs.
+- Standalone compiler verification passed 18 baseline and 525 feature cases in guarded partitions of 295 and 230, retaining all prior identities.
+- Bootstrap, whitespace, documentation validation for 260 files and 673 local links, and all 130 trusted automation cases passed. The full verifier, exact-base runtime verifier and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted isolation and genuine pilot outcomes remain required.
+
 ## Validate typed process overrides before reading the next approved key
 
 Base `2fdd6605bf97d446cf70d42fe126529bc6867c19` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 configuration decision](DEC-07.md#proposed-configuration-and-secret-resolution) require invalid present values to fail with typed redacted diagnostics. [#611](https://github.com/gajo357/dsharplang/pull/611) checks the environment value's format before the next process read, while [#569](https://github.com/gajo357/dsharplang/pull/569) checks schema compatibility during layer resolution. A syntactically valid override with an invalid field type, numeric range, or member can still trigger a later process read that masks the original schema error. [#595](https://github.com/gajo357/dsharplang/pull/595) provides declared nested targets and [#253](https://github.com/gajo357/dsharplang/pull/253) enables package-free runtime and additive tests on .NET SDK 11.0.100.
