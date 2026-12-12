@@ -49,6 +49,8 @@ oversized files before parsing, and fallback when an optional file is absent.
 Bounded file acquisition observes cancellation around each synchronous read
 and its EOF probe. Tests cover stopping further reads and withholding bytes
 when the caller cancels during a read.
+Explicit JSON files accept one leading UTF-8 byte order mark. The raw byte
+limit includes it. Defaults and supplied environment JSON retain strict decoding.
 Production host registration and startup admission remain pending.
 
 The #9 setup adds a managed runtime project and test-only manual clock and
