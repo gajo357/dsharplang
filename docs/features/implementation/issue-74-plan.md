@@ -15,6 +15,14 @@ Base `bdc71034e251f510daf069a660e5e9823907a106` on `main`. [#74](https://github.
 
 Run the two invalid cases on exact main with only the additive test file overlaid. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives. Compare prior guarded identities, repeat all focused tests three times and attempt exact-base isolated runtime verification and the candidate failure and recovery pilot. Require exact-head hosted isolation and genuine pilot evidence at review.
 
+### Process value decoding verification
+
+- Exact main with only the additive tests returned `ReadFailed` for the later approved key in both malformed-value cases. The absent-key success control passed.
+- The candidate returned redacted `InvalidValue` at the earlier approved field for malformed JSON and invalid literal text. Both failures skipped the next reader call and domain validation and returned no snapshot. The absent-key case retained its default and applied the next valid override.
+- Standalone runtime verification passed 2 baseline and 479 feature cases in guarded partitions of 290 and 189. All 476 prior identities remained, and the three new cases passed three further runs.
+- Standalone compiler verification passed 18 baseline and 525 feature cases in guarded partitions of 295 and 230. All prior identities remained.
+- Bootstrap, whitespace, documentation validation for 260 files and 671 local links, and all 130 trusted automation checks passed. The full verifier, isolated exact-base runtime verifier and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted isolation and genuine pilot outcomes remain required.
+
 ## Validate selected file declarations before reading configuration sources
 
 Base `6fde6a66ec095daaf0769ab8a5d1debe61cd3b8a` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 configuration decision](DEC-07.md#proposed-configuration-and-secret-resolution) require explicit permitted file descriptors and redacted failures. The merged [file resolver](https://github.com/gajo357/dsharplang/pull/571), [file limits](https://github.com/gajo357/dsharplang/pull/599), and [registered captures](https://github.com/gajo357/dsharplang/pull/607) supply the existing paths. Process lookup and supplied enumeration currently run before either file declaration is checked. A malformed selected declaration can therefore trigger unnecessary source access or have its error masked by acquisition failure.
