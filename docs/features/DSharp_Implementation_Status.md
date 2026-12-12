@@ -22,6 +22,8 @@ environment binding maps captured keys to declared fields with literal text or
 JSON conversion. Tests cover precedence, absent keys, and redacted validation of
 ambiguous bindings and invalid values. Capture enumeration or disposal failures
 report a redacted environment acquisition error before a snapshot can return.
+A typed error in a captured override stops enumeration and disposes the
+enumerator. A valid partial override can merge with required lower-layer fields.
 An optional cross-field validator receives
 the completed typed record before the resolver returns it. Tests cover successful
 validation, rejection with a schema-owned path through nested records, and
