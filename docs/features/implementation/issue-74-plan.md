@@ -1,5 +1,20 @@
 # Issue #74 — Layered configuration snapshot
 
+## Decode each approved process value before reading the next
+
+Base `bdc71034e251f510daf069a660e5e9823907a106` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 configuration decision](DEC-07.md#proposed-configuration-and-secret-resolution) require invalid present values to fail with redacted diagnostics. The merged [approved process lookup](https://github.com/gajo357/dsharplang/pull/574) collects all raw values before decoding them. A later process read can mask an earlier malformed JSON or text value. The merged [declaration preflight](https://github.com/gajo357/dsharplang/pull/610) checks the selected file descriptors and binding declarations before source reads. [#253](https://github.com/gajo357/dsharplang/pull/253) enables managed runtime and additive tests on SDK 11.0.100.
+
+1. In `src/DSharp.Runtime/ConfigurationEnvironmentResolver.cs`, decode each present process value as it is read and stop at a decoding failure. Reuse the captured-input conversion and staging logic. Preserve redacted reader failures, including the bound field path, and observe caller cancellation before returning.
+2. Add `tests/runtime-features/ConfigurationProcessValueDecodingTests.cs` and update implementation status. File and typed layer resolution still follow environment acquisition, with schema compatibility and domain validation applied to the staged values. Production host admission remains open.
+
+| #74 acceptance | Planned evidence |
+| --- | --- |
+| AC1 | An absent approved key leaves its default in place while a later valid key overrides its field. |
+| AC2 | Malformed JSON and invalid UTF-16 in literal text identify the first field with the redacted `InvalidValue` result. A later callback designed to throw remains uncalled. |
+| AC3 | Neither invalid case returns a snapshot or runs validation. Existing capture, declaration, cancellation and precedence tests remain in the guarded suite. |
+
+Run the two invalid cases on exact main with only the additive test file overlaid. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives. Compare prior guarded identities, repeat all focused tests three times and attempt exact-base isolated runtime verification and the candidate failure and recovery pilot. Require exact-head hosted isolation and genuine pilot evidence at review.
+
 ## Validate selected file declarations before reading configuration sources
 
 Base `6fde6a66ec095daaf0769ab8a5d1debe61cd3b8a` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 configuration decision](DEC-07.md#proposed-configuration-and-secret-resolution) require explicit permitted file descriptors and redacted failures. The merged [file resolver](https://github.com/gajo357/dsharplang/pull/571), [file limits](https://github.com/gajo357/dsharplang/pull/599), and [registered captures](https://github.com/gajo357/dsharplang/pull/607) supply the existing paths. Process lookup and supplied enumeration currently run before either file declaration is checked. A malformed selected declaration can therefore trigger unnecessary source access or have its error masked by acquisition failure.
