@@ -152,7 +152,7 @@ internal static class ConfigurationEnvironmentResolver
             var value = Decode(raw, binding.Format, binding.Names.Length);
             if (value is null)
                 return EnvironmentFailure(ConfigurationEnvironmentProblem.InvalidValue, binding.Path);
-            if (processReader is not null && ConfigurationLayerResolver.ValidateOverride(
+            if (ConfigurationLayerResolver.ValidateOverride(
                 binding.ParentSchema, binding.Names[^1], value, binding.ParentPath) is { } error)
                 return new(ConfigurationLayer.EnvironmentValues, null, error);
             fields.Add(binding.Names, value);
