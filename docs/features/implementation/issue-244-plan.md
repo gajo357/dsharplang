@@ -1,5 +1,32 @@
 # Issue #244: scoped database resource for actors
 
+## Release a partially consumed PostgreSQL reader before returning a borrow
+
+Base `8904187e478329c39933f6bd01b8751e61f05b96` on `main`. [#244](https://github.com/gajo357/dsharplang/issues/244) requires scoped readers and transactions using the selected provider. The merged [PostgreSQL/Npgsql decision](https://github.com/gajo357/dsharplang/pull/483) and [pinned optional setup](https://github.com/gajo357/dsharplang/pull/486) provide a real Npgsql 11.0.0 and PostgreSQL 17.12 test boundary. [#492](https://github.com/gajo357/dsharplang/pull/492) already verifies pool reuse after a command fault or cancellation. This slice exercises an active reader with unread rows and a later result set.
+
+1. Add `tests/postgres-business-features/PostgresReaderLifetimeTests.cs`. Borrow a connection from a one-slot pool, insert a row in a transaction, and read only the first row of a two-result batch using sequential access. Start a second borrow and observe that it remains pending while the first borrow owns the reader and transaction.
+2. Dispose the reader and its batch, then execute another command on the same transaction. In separate cases commit or roll back the test-owned write. Verify the second borrow remains pending until the first connection is released.
+3. Require the waiter to reuse the same backend and observe the expected committed or rolled back result through a clean query. Use a private test-owned PostgreSQL instance and table, bound all operations and clean up the owned resources. Update the implementation status.
+
+| #244 requirement | Planned evidence |
+| --- | --- |
+| Scope each borrowed connection, reader and transaction | A second borrower waits while the first owns the partially consumed reader and until the first connection closes. |
+| Complete several awaited operations in one transaction | A query after reader disposal sees the first write in the same transaction before the commit or rollback. |
+| Release resources on successful or rolled back work | A new borrower queries on the returned backend and sees one committed row or zero rows after rollback. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, `bash scripts/verify-postgres-business.sh` on the exact base and candidate, and `git diff --check` with SDK 11.0.100 in byte-verified external archives. Compare prior guarded report identities. Repeat both focused PostgreSQL cases three times and verify owned server removal. Attempt the trusted base PostgreSQL verifier and candidate failure and recovery pilot with the unchanged isolation and image pins. Require exact-head hosted proof for merge.
+
+The scope is driver evidence for a caller that abandons a reader before consuming the remaining results. Production provider binding, generated D# ownership, host registration and durability remain open.
+
+### PostgreSQL reader lifetime verification
+
+- Both cases consumed only the first row of the first result. The waiting borrow remained pending while the reader was open and after the transaction ended. Disposing the reader and batch allowed a new query in the original transaction before commit or rollback.
+- The waiter received the same backend after the first connection closed. Its query reported a count of one after commit and zero after rollback, with a single result row and no extra result set.
+- Pinned PostgreSQL 17.12 and Npgsql 11.0.0 passed 1 baseline and 18 features on the exact base and 1 baseline and 20 features on the candidate. All 18 prior feature identities were retained, both new cases passed three additional runs, and both disposable server containers were removed. The servers used private local sockets and an unprivileged test role.
+- Standalone runtime verification passed 2 baseline and 458 feature cases in guarded partitions of 290 and 168. All prior test identities remained.
+- Standalone compiler verification passed 18 baseline and 525 feature cases in guarded partitions of 295 and 230. All prior test identities remained.
+- Bootstrap, whitespace, documentation validation for 260 files and 660 local links, and all 130 automation checks passed. The local full verifier, exact-base isolated PostgreSQL verifier and candidate failure and recovery pilot received `Forbidden` during the pinned SDK image pull before isolated execution. Exact-head hosted isolation and genuine pilot outcomes remain required.
+
 ## Resolve contention on one PostgreSQL outbox submission ID
 
 Base `00faf98b27907a6cabcc452326a18871b50af0dd` on `main`. [#244](https://github.com/gajo357/dsharplang/issues/244) requires evidence for competing invocations, repeat-safe writes and the business-store outbox boundary. [#491](https://github.com/gajo357/dsharplang/pull/491) exercises overlapping matching business identities. [#584](https://github.com/gajo357/dsharplang/pull/584) verifies a committed outbox pair and a sequential conflicting insert. This slice observes concurrent PostgreSQL writers contending for one outbox submission ID and resolves the wait after the first writer commits or rolls back.
