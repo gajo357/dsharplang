@@ -29,11 +29,11 @@ internal static class ConfigurationEnvironmentResolver
         JsonScalarRecordSchema schema, ReadOnlySpan<ConfigurationEnvironmentBinding> bindings,
         IEnumerable<KeyValuePair<string, string>> capturedValues, ConfigurationJsonFile? baseJson = null,
         ConfigurationJsonFile? environmentJson = null, ReadOnlyMemory<byte>? defaults = null,
-        Func<JsonScalarRecord, ConfigurationDomainRejection?>? validateDomain = null)
+        Func<JsonScalarRecord, ConfigurationDomainRejection?>? validateDomain = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(capturedValues);
-        return ResolveSource(schema, bindings, capturedValues, null, baseJson, environmentJson, defaults, validateDomain, default);
+        return ResolveSource(schema, bindings, capturedValues, null, baseJson, environmentJson, defaults, validateDomain, cancellationToken);
     }
 
     internal static (JsonScalarRecord? Snapshot, ConfigurationResolutionError? Error) ResolveProcess(
@@ -102,33 +102,53 @@ internal static class ConfigurationEnvironmentResolver
 
         var fields = new CapturedFields();
         var capturedPaths = new HashSet<string>(StringComparer.Ordinal);
+        ConfigurationResolutionError? failure;
         try
         {
-            foreach (var (key, raw) in capturedValues)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (key is null || !bySourceKey.TryGetValue(key, out var binding))
-                    return Reject(ConfigurationEnvironmentProblem.UnknownKey);
-                if (!capturedPaths.Add(binding.Path))
-                    return Reject(ConfigurationEnvironmentProblem.DuplicateKey, binding.Path);
-                var value = Decode(raw, binding.Format, binding.Names.Length);
-                if (value is null)
-                    return Reject(ConfigurationEnvironmentProblem.InvalidValue, binding.Path);
-                fields.Add(binding.Names, value);
-            }
+            failure = CaptureFields();
         }
         catch (Exception error) when (processReader is null && error is not OutOfMemoryException)
         {
             // The caller's enumerator can fail with sensitive data at any stage, including disposal.
+            cancellationToken.ThrowIfCancellationRequested();
             return Reject(ConfigurationEnvironmentProblem.ReadFailed);
         }
+        cancellationToken.ThrowIfCancellationRequested();
+        if (failure is not null) return (null, failure);
 
         var layer = capturedPaths.Count == 0 ? (ReadOnlyMemory<byte>?)null : JsonFieldValueCodec.Encode(fields.ToValue());
         return ConfigurationFileResolver.Resolve(schema, baseJson, environmentJson, defaults, layer, validateDomain,
             cancellationToken);
 
+        ConfigurationResolutionError? CaptureFields()
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            using var capture = capturedValues.GetEnumerator();
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var available = capture.MoveNext();
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!available) return null;
+
+                var (key, raw) = capture.Current;
+                cancellationToken.ThrowIfCancellationRequested();
+                if (key is null || !bySourceKey.TryGetValue(key, out var binding))
+                    return EnvironmentFailure(ConfigurationEnvironmentProblem.UnknownKey);
+                if (!capturedPaths.Add(binding.Path))
+                    return EnvironmentFailure(ConfigurationEnvironmentProblem.DuplicateKey, binding.Path);
+                var value = Decode(raw, binding.Format, binding.Names.Length);
+                if (value is null)
+                    return EnvironmentFailure(ConfigurationEnvironmentProblem.InvalidValue, binding.Path);
+                fields.Add(binding.Names, value);
+            }
+        }
+
         static (JsonScalarRecord?, ConfigurationResolutionError?) Reject(ConfigurationEnvironmentProblem problem, string path = "$") =>
-            (null, new(ConfigurationLayer.EnvironmentValues, null, null, new(problem, path)));
+            (null, EnvironmentFailure(problem, path));
+
+        static ConfigurationResolutionError EnvironmentFailure(ConfigurationEnvironmentProblem problem, string path = "$") =>
+            new(ConfigurationLayer.EnvironmentValues, null, null, new(problem, path));
     }
 
     private static BindingTarget? ResolveTarget(JsonScalarRecordSchema schema, ConfigurationEnvironmentBinding binding)
