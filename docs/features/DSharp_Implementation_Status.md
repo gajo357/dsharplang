@@ -316,6 +316,9 @@ The PostgreSQL reader fixture disposes a sequential reader with rows and another
 result set still unread. A following command succeeds within the original
 transaction. In commit and rollback cases, a waiting borrower receives the same
 backend only after the first borrow closes and sees the corresponding row count.
+Another pinned PostgreSQL fixture verifies session cleanup across normal pool
+return. On the same backend, the next borrower sees the configured application
+name and no temporary table from the previous borrow.
 
 The optional #484 PostgreSQL business setup has a separate, locked Npgsql test
 project. Controlled local tests use a disposable PostgreSQL server and an

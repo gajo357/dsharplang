@@ -1,5 +1,28 @@
 # Issue #244: scoped database resource for actors
 
+## Verify session reset when reusing a PostgreSQL backend
+
+Base `adc0873e77852f18eb00a1a780d423376a66a0bb` on `main`. [#244](https://github.com/gajo357/dsharplang/issues/244) and the [adopted resource decision](issue-77-decision.md#accepted-boundaries) require a borrowed connection to be safe for its next scope. The merged [provider decision](https://github.com/gajo357/dsharplang/pull/483) and [optional test setup](https://github.com/gajo357/dsharplang/pull/486) pin Npgsql 11.0.0 and a disposable PostgreSQL 17.12 server. [#600](https://github.com/gajo357/dsharplang/pull/600) verifies completed reader and transaction cleanup. This slice independently checks session state that can outlive a transaction.
+
+1. Add `tests/postgres-business-features/PostgresSessionResetTests.cs`. On a disposable test-owned server, use one pooled backend and set the first borrower's session application name and temporary table. Read both values back before the borrow closes.
+2. Reopen the one-slot pool. Verify the same backend reports the pool's configured application name and no longer has the first borrower's temporary table. Dispose both borrows and the data source. Update the implementation status.
+
+| #244 acceptance | Planned evidence |
+| --- | --- |
+| Isolate borrowed connection state | The owner observes its actual session setting and a row in its temporary table. The same backend exposes the original setting and no temporary table after normal return. |
+| Release resources back to the pool | A subsequent borrow executes a fresh query, and the test disposes the data source and verifies removal of its disposable server. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, `bash scripts/verify-postgres-business.sh` on exact base and candidate, and `git diff --check` on SDK 11.0.100 in byte-verified external archives. Compare guarded report identities. Repeat the focused PostgreSQL test three times and verify server cleanup. Attempt the trusted exact-base PostgreSQL verifier and candidate failure and recovery pilot. Exact-head hosted isolation and real failure and recovery outcomes remain required before merge.
+
+Production host and actor registration, generated D# lifetime enforcement and durable work remain separate. This verifies the pinned test data source's configured session settings and temporary table behavior.
+
+### Pooled session reset verification
+
+- The first borrower read its changed session application name and a row in its temporary table after the setup batch completed. The next borrower received the same backend, and its first query returned the configured application name and confirmed the table was absent.
+- Pinned PostgreSQL 17.12 and Npgsql 11.0.0 passed 1 baseline and 20 feature cases on the exact base, and 1 baseline and 21 on the candidate. The candidate retained all 20 prior feature identities. The new case passed three focused repeats. Both test-owned server containers were removed and verified absent.
+- Standalone runtime verification passed 2 baseline and 458 feature cases in guarded partitions. Standalone compiler verification passed 18 baseline and 525 feature cases in guarded partitions. Both retained all prior test identities.
+- Bootstrap, whitespace checks, documentation validation for 260 files and 661 local links, and all 130 automation checks passed. The full verifier, exact-base isolated PostgreSQL verifier and candidate failure and recovery pilot received `Forbidden` while pulling the pinned SDK image before isolated execution. Exact-head hosted checks and both real pilot outcomes remain required.
+
 ## Release a partially consumed PostgreSQL reader before returning a borrow
 
 Base `8904187e478329c39933f6bd01b8751e61f05b96` on `main`. [#244](https://github.com/gajo357/dsharplang/issues/244) requires scoped readers and transactions using the selected provider. The merged [PostgreSQL/Npgsql decision](https://github.com/gajo357/dsharplang/pull/483) and [pinned optional setup](https://github.com/gajo357/dsharplang/pull/486) provide a real Npgsql 11.0.0 and PostgreSQL 17.12 test boundary. [#492](https://github.com/gajo357/dsharplang/pull/492) already verifies pool reuse after a command fault or cancellation. This slice exercises an active reader with unread rows and a later result set.
