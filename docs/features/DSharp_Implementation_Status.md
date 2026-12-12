@@ -20,7 +20,9 @@ missing optional sources and return redacted errors for missing required files,
 unreadable sources and invalid contents without yielding a snapshot. An explicit
 environment binding maps captured keys to declared fields with literal text or
 JSON conversion. Tests cover precedence, absent keys, and redacted validation of
-ambiguous bindings and invalid values. An optional cross-field validator receives
+ambiguous bindings and invalid values. Capture enumeration or disposal failures
+report a redacted environment acquisition error before a snapshot can return.
+An optional cross-field validator receives
 the completed typed record before the resolver returns it. Tests cover successful
 validation, rejection with a schema-owned path through nested records, and
 redacted validator failures. An invalid selector reports only the generic root

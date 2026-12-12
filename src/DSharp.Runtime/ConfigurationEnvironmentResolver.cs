@@ -102,17 +102,25 @@ internal static class ConfigurationEnvironmentResolver
 
         var fields = new CapturedFields();
         var capturedPaths = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var (key, raw) in capturedValues)
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (key is null || !bySourceKey.TryGetValue(key, out var binding))
-                return Reject(ConfigurationEnvironmentProblem.UnknownKey);
-            if (!capturedPaths.Add(binding.Path))
-                return Reject(ConfigurationEnvironmentProblem.DuplicateKey, binding.Path);
-            var value = Decode(raw, binding.Format, binding.Names.Length);
-            if (value is null)
-                return Reject(ConfigurationEnvironmentProblem.InvalidValue, binding.Path);
-            fields.Add(binding.Names, value);
+            foreach (var (key, raw) in capturedValues)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (key is null || !bySourceKey.TryGetValue(key, out var binding))
+                    return Reject(ConfigurationEnvironmentProblem.UnknownKey);
+                if (!capturedPaths.Add(binding.Path))
+                    return Reject(ConfigurationEnvironmentProblem.DuplicateKey, binding.Path);
+                var value = Decode(raw, binding.Format, binding.Names.Length);
+                if (value is null)
+                    return Reject(ConfigurationEnvironmentProblem.InvalidValue, binding.Path);
+                fields.Add(binding.Names, value);
+            }
+        }
+        catch (Exception error) when (processReader is null && error is not OutOfMemoryException)
+        {
+            // The caller's enumerator can fail with sensitive data at any stage, including disposal.
+            return Reject(ConfigurationEnvironmentProblem.ReadFailed);
         }
 
         var layer = capturedPaths.Count == 0 ? (ReadOnlyMemory<byte>?)null : JsonFieldValueCodec.Encode(fields.ToValue());
