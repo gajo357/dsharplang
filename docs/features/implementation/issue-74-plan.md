@@ -1,5 +1,21 @@
 # Issue #74 — Layered configuration snapshot
 
+## Capture immutable configuration registrations
+
+Base `6abb9ca2548fc140493c3e817ede1f0283ee5b72` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and [DEC-07](DEC-07.md#proposed-configuration-and-secret-resolution) require code-based configuration registration and an immutable typed snapshot. The merged [nested environment bindings](https://github.com/gajo357/dsharplang/pull/595) and [profile selection](https://github.com/gajo357/dsharplang/pull/596) already resolve caller-provided inputs. Those inputs must stay fixed between registration and resolution, even if the caller later reuses its declaration arrays or defaults buffer. [#253](https://github.com/gajo357/dsharplang/pull/253) enables the package-free runtime and additive tests on SDK 11.0.100.
+
+1. Add an internal configuration registration under `src/DSharp.Runtime/` that takes ownership of the schema, base-file descriptor and validator reference, and copies the profile and approved-key descriptors and optional default bytes. Creating a registration does not read or validate sources.
+2. Resolve an explicit profile on demand with the existing environment/file pipeline. Keep profile, source and validator error types and redaction. The caller supplies the process reader at resolution time.
+3. Add focused tests in `tests/runtime-features/ConfigurationRegistrationTests.cs` and update implementation status. Host-owned registries that consume configuration and production startup admission remain separate.
+
+| #74 acceptance | Planned evidence |
+| --- | --- |
+| AC1 | Resolve a captured registration through real base and profile files and a controlled process reader. Check that changes to the original declarations and defaults cannot alter the effective settings. |
+| AC2 | Missing required and invalid present default inputs propagate the existing typed, redacted errors and return no snapshot. |
+| AC3 | Create two independent registrations around reused input buffers. Verify that registrations take a snapshot without reading sources and keep their own defaults and source policies. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` on SDK 11.0.100 in byte-verified external archives. Compare prior test identities, repeat the focused tests three times, and exercise the trusted exact-base runtime verifier and candidate failure and recovery pilot. Require exact-head hosted checks and real isolated pilot evidence before merge.
+
 ## Select a declared configuration profile before reading sources
 
 Base `a1228c5a2594cebbc4331f1b0c79bdc8ea22732f` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) requires explicit typed source selection and redacted failures. The [adopted DEC-07 configuration rules](DEC-07.md#proposed-configuration-and-secret-resolution) make the environment name and permitted file locations caller inputs. The merged [explicit file resolver](https://github.com/gajo357/dsharplang/pull/571), [approved process reads](https://github.com/gajo357/dsharplang/pull/574), and [nested environment bindings](https://github.com/gajo357/dsharplang/pull/595) supply the actual resolution path. [#253](https://github.com/gajo357/dsharplang/pull/253) enables the runtime and additive test files.
