@@ -33,26 +33,27 @@ internal static class ConfigurationEnvironmentResolver
     {
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(capturedValues);
-        return ResolveSource(schema, bindings, capturedValues, null, baseJson, environmentJson, defaults, validateDomain);
+        return ResolveSource(schema, bindings, capturedValues, null, baseJson, environmentJson, defaults, validateDomain, default);
     }
 
     internal static (JsonScalarRecord? Snapshot, ConfigurationResolutionError? Error) ResolveProcess(
         JsonScalarRecordSchema schema, ReadOnlySpan<ConfigurationEnvironmentBinding> bindings,
         ConfigurationJsonFile? baseJson = null, ConfigurationJsonFile? environmentJson = null,
         ReadOnlyMemory<byte>? defaults = null, Func<JsonScalarRecord, ConfigurationDomainRejection?>? validateDomain = null,
-        Func<string, string?>? readVariable = null)
+        Func<string, string?>? readVariable = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(schema);
         return ResolveSource(schema, bindings, [], readVariable ?? Environment.GetEnvironmentVariable,
-            baseJson, environmentJson, defaults, validateDomain);
+            baseJson, environmentJson, defaults, validateDomain, cancellationToken);
     }
 
     private static (JsonScalarRecord? Snapshot, ConfigurationResolutionError? Error) ResolveSource(
         JsonScalarRecordSchema schema, ReadOnlySpan<ConfigurationEnvironmentBinding> bindings,
         IEnumerable<KeyValuePair<string, string>> capturedValues, Func<string, string?>? processReader,
         ConfigurationJsonFile? baseJson, ConfigurationJsonFile? environmentJson, ReadOnlyMemory<byte>? defaults,
-        Func<JsonScalarRecord, ConfigurationDomainRejection?>? validateDomain)
+        Func<JsonScalarRecord, ConfigurationDomainRejection?>? validateDomain, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         // Windows process variable names are case-insensitive. Supplied captures
         // use exact keys on all platforms.
         var comparer = processReader is not null && OperatingSystem.IsWindows()
@@ -85,12 +86,15 @@ internal static class ConfigurationEnvironmentResolver
             var values = new List<KeyValuePair<string, string>>();
             foreach (var (key, binding) in bySourceKey)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 string? value;
                 try { value = processReader(key); }
                 catch (Exception)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     return Reject(ConfigurationEnvironmentProblem.ReadFailed, binding.Path);
                 }
+                cancellationToken.ThrowIfCancellationRequested();
                 if (value is not null) values.Add(new(key, value));
             }
             capturedValues = values;
@@ -100,6 +104,7 @@ internal static class ConfigurationEnvironmentResolver
         var capturedPaths = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (key, raw) in capturedValues)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (key is null || !bySourceKey.TryGetValue(key, out var binding))
                 return Reject(ConfigurationEnvironmentProblem.UnknownKey);
             if (!capturedPaths.Add(binding.Path))
@@ -111,7 +116,8 @@ internal static class ConfigurationEnvironmentResolver
         }
 
         var layer = capturedPaths.Count == 0 ? (ReadOnlyMemory<byte>?)null : JsonFieldValueCodec.Encode(fields.ToValue());
-        return ConfigurationFileResolver.Resolve(schema, baseJson, environmentJson, defaults, layer, validateDomain);
+        return ConfigurationFileResolver.Resolve(schema, baseJson, environmentJson, defaults, layer, validateDomain,
+            cancellationToken);
 
         static (JsonScalarRecord?, ConfigurationResolutionError?) Reject(ConfigurationEnvironmentProblem problem, string path = "$") =>
             (null, new(ConfigurationLayer.EnvironmentValues, null, null, new(problem, path)));

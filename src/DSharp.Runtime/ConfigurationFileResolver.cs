@@ -23,30 +23,36 @@ internal static class ConfigurationFileResolver
     internal static (JsonScalarRecord? Snapshot, ConfigurationResolutionError? Error) Resolve(
         JsonScalarRecordSchema schema, ConfigurationJsonFile? baseJson = null, ConfigurationJsonFile? environmentJson = null,
         ReadOnlyMemory<byte>? defaults = null, ReadOnlyMemory<byte>? environmentValues = null,
-        Func<JsonScalarRecord, ConfigurationDomainRejection?>? validateDomain = null)
+        Func<JsonScalarRecord, ConfigurationDomainRejection?>? validateDomain = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(schema);
+        cancellationToken.ThrowIfCancellationRequested();
         var baseFailure = Read(baseJson, ConfigurationLayer.BaseJson, out var baseBytes);
+        cancellationToken.ThrowIfCancellationRequested();
         if (baseFailure is not null) return (null, baseFailure);
         var environmentFailure = Read(environmentJson, ConfigurationLayer.EnvironmentJson, out var environmentBytes);
+        cancellationToken.ThrowIfCancellationRequested();
         if (environmentFailure is not null) return (null, environmentFailure);
 
         var (binding, rejectedLayer) = ConfigurationLayerResolver.Resolve(schema, defaults, baseBytes, environmentBytes, environmentValues);
+        cancellationToken.ThrowIfCancellationRequested();
         if (!binding.IsSuccess) return (null, new ConfigurationResolutionError(rejectedLayer, null, binding.Error));
-        return validateDomain is null ? (binding.Value, null) : ValidateDomain(binding.Value, validateDomain);
+        return validateDomain is null ? (binding.Value, null) : ValidateDomain(binding.Value, validateDomain, cancellationToken);
     }
 
     private static (JsonScalarRecord?, ConfigurationResolutionError?) ValidateDomain(JsonScalarRecord candidate,
-        Func<JsonScalarRecord, ConfigurationDomainRejection?> validate)
+        Func<JsonScalarRecord, ConfigurationDomainRejection?> validate, CancellationToken cancellationToken)
     {
         ConfigurationDomainRejection? rejection;
         try { rejection = validate(candidate); }
         catch (Exception)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             // Caller exceptions can contain settings values and stay out of diagnostics.
             return DomainFailure(ConfigurationDomainProblem.ValidatorFailed);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         if (rejection is null) return (candidate, null);
         var path = ResolveDomainPath(candidate.Schema, rejection.Value);
         return path is null
