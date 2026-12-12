@@ -1,5 +1,28 @@
 # Issue #244: scoped database resource for actors
 
+## Cancel a partially consumed PostgreSQL reader
+
+Base `40b77e0a09eee7f07afa86b934ecdac76a160acf` on `main`. [#244](https://github.com/gajo357/dsharplang/issues/244) and the [adopted resource decision](issue-77-decision.md#accepted-boundaries) require cleanup after cancellation and safe connection reuse. The [merged provider decision](https://github.com/gajo357/dsharplang/pull/483) and [locked test setup](https://github.com/gajo357/dsharplang/pull/486) provide Npgsql 11.0.0 and a disposable PostgreSQL 17.12 server. [#492](https://github.com/gajo357/dsharplang/pull/492) covers active command cancellation, [#600](https://github.com/gajo357/dsharplang/pull/600) covers normal reader disposal, and [#603](https://github.com/gajo357/dsharplang/pull/603) covers cancellation before acquiring a connection. This slice checks cancellation during a read after a result is already available.
+
+1. Add `tests/postgres-business-features/PostgresReaderCancellationTests.cs`. Stage an uncommitted change on the owner's row. A separate connection locks another test-owned row. Read the first field of a two-result batch, then attempt to advance to and read the second result. An independent connection verifies that the exact reader backend is blocked by the fixture's lock holder before cancellation.
+2. Await the canceled read and dispose the reader and its batch before rolling back the owner. Return the connection and verify a new borrow receives the same backend with the original committed value. Bound the waits, dispose all borrows, and remove only resources owned by the test. Update implementation status.
+
+| #244 acceptance | Planned evidence |
+| --- | --- |
+| Scope the reader and transaction | The first field is available, and the exact backend is blocked during the subsequent read. The operation completes as canceled before reader and transaction cleanup. |
+| Release resources on cancellation | After rollback and return, the same backend serves a fresh query with the original value. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, `bash scripts/verify-postgres-business.sh` on exact base and candidate, and `git diff --check` on SDK 11.0.100 in byte-verified external archives. Compare guarded report identities, repeat the focused case three times, and verify owned server cleanup. Attempt the trusted exact-base PostgreSQL verifier and candidate failure and recovery pilot. Exact-head hosted isolation and real pilot outcomes remain required.
+
+Production host binding, generated D# ownership and durable execution remain open.
+
+### PostgreSQL reader cancellation verification
+
+- The reader consumed the first field and remained pending while its exact backend waited on the fixture's other connection. The read completed as canceled. After the reader and batch were disposed and the owner rolled back, a new borrow used the same backend and returned the original committed value.
+- Pinned PostgreSQL 17.12 and Npgsql 11.0.0 passed 1 baseline and 24 feature cases on the exact base, and 1 baseline and 25 on the candidate. The candidate retained all 24 prior feature identities. The new case passed three focused repeats, and both test-owned servers were removed and verified absent.
+- Standalone runtime passed 2 baseline and 461 feature cases. Standalone compiler passed 18 baseline and 525 feature cases. Both retained all prior test identities in guarded reports.
+- Bootstrap, whitespace and documentation validation for 260 files and 665 local links passed. The initial full verifier hit the inventory example's 170-second subprocess timeout. All 130 unchanged trusted automation checks passed on rerun with `--test-concurrency=2`. The separately invoked trusted compiler verifier, exact-base isolated PostgreSQL verifier and candidate failure and recovery pilot received `Forbidden` while pulling the pinned SDK image before isolation. Exact-head hosted checks and both real pilot outcomes remain required.
+
 ## Cancel a waiting PostgreSQL pool acquisition
 
 Base `6f393247caf2dfddd27ab3988c57753136d55e9c` on `main`. [#244](https://github.com/gajo357/dsharplang/issues/244) and the [adopted resource decision](issue-77-decision.md#accepted-boundaries) require isolated borrowed connections and cleanup on cancellation. The merged [provider decision](https://github.com/gajo357/dsharplang/pull/483) and [optional setup](https://github.com/gajo357/dsharplang/pull/486) provide the locked Npgsql 11.0.0 project and disposable PostgreSQL 17.12 server. [#492](https://github.com/gajo357/dsharplang/pull/492) tests cancellation of an active SQL command and [#602](https://github.com/gajo357/dsharplang/pull/602) tests transaction disposal during application cancellation. This slice exercises cancellation before acquiring a pool slot.

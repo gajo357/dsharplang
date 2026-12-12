@@ -331,6 +331,9 @@ the same backend also sees the restored value.
 Canceling a queued PostgreSQL pool acquisition leaves the active transaction
 usable and the other borrower waiting. After the owner commits and returns the
 connection, the other borrower receives that backend and reads the committed row.
+A separate PostgreSQL fixture cancels a partially consumed reader while its
+backend waits on a test-owned row lock. After reader disposal and transaction
+rollback, the same pooled backend reads the original committed value.
 
 The optional #484 PostgreSQL business setup has a separate, locked Npgsql test
 project. Controlled local tests use a disposable PostgreSQL server and an
