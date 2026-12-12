@@ -85,9 +85,11 @@ internal static class ConfigurationEnvironmentResolver
         var invalidFile = ConfigurationFileResolver.ValidateDeclarations(baseJson, environmentJson);
         if (invalidFile is not null) return (null, invalidFile);
 
+        var fields = new CapturedFields();
+        var capturedPaths = new HashSet<string>(StringComparer.Ordinal);
+        ConfigurationResolutionError? failure = null;
         if (processReader is not null)
         {
-            var values = new List<KeyValuePair<string, string>>();
             foreach (var (key, binding) in bySourceKey)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -99,23 +101,20 @@ internal static class ConfigurationEnvironmentResolver
                     return Reject(ConfigurationEnvironmentProblem.ReadFailed, binding.Path);
                 }
                 cancellationToken.ThrowIfCancellationRequested();
-                if (value is not null) values.Add(new(key, value));
+                if (value is null) continue;
+                failure = CaptureValue(value, binding);
+                if (failure is not null) break;
             }
-            capturedValues = values;
         }
-
-        var fields = new CapturedFields();
-        var capturedPaths = new HashSet<string>(StringComparer.Ordinal);
-        ConfigurationResolutionError? failure;
-        try
+        else
         {
-            failure = CaptureFields();
-        }
-        catch (Exception error) when (processReader is null && error is not OutOfMemoryException)
-        {
-            // The caller's enumerator can fail with sensitive data at any stage, including disposal.
-            cancellationToken.ThrowIfCancellationRequested();
-            return Reject(ConfigurationEnvironmentProblem.ReadFailed);
+            try { failure = CaptureFields(); }
+            catch (Exception error) when (error is not OutOfMemoryException)
+            {
+                // The caller's enumerator can fail with sensitive data at any stage, including disposal.
+                cancellationToken.ThrowIfCancellationRequested();
+                return Reject(ConfigurationEnvironmentProblem.ReadFailed);
+            }
         }
         cancellationToken.ThrowIfCancellationRequested();
         if (failure is not null) return (null, failure);
@@ -139,13 +138,20 @@ internal static class ConfigurationEnvironmentResolver
                 cancellationToken.ThrowIfCancellationRequested();
                 if (key is null || !bySourceKey.TryGetValue(key, out var binding))
                     return EnvironmentFailure(ConfigurationEnvironmentProblem.UnknownKey);
-                if (!capturedPaths.Add(binding.Path))
-                    return EnvironmentFailure(ConfigurationEnvironmentProblem.DuplicateKey, binding.Path);
-                var value = Decode(raw, binding.Format, binding.Names.Length);
-                if (value is null)
-                    return EnvironmentFailure(ConfigurationEnvironmentProblem.InvalidValue, binding.Path);
-                fields.Add(binding.Names, value);
+                var invalid = CaptureValue(raw, binding);
+                if (invalid is not null) return invalid;
             }
+        }
+
+        ConfigurationResolutionError? CaptureValue(string raw, BindingTarget binding)
+        {
+            if (!capturedPaths.Add(binding.Path))
+                return EnvironmentFailure(ConfigurationEnvironmentProblem.DuplicateKey, binding.Path);
+            var value = Decode(raw, binding.Format, binding.Names.Length);
+            if (value is null)
+                return EnvironmentFailure(ConfigurationEnvironmentProblem.InvalidValue, binding.Path);
+            fields.Add(binding.Names, value);
+            return null;
         }
 
         static (JsonScalarRecord?, ConfigurationResolutionError?) Reject(ConfigurationEnvironmentProblem problem, string path = "$") =>
