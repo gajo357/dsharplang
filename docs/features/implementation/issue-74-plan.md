@@ -1,5 +1,20 @@
 # Issue #74 — Layered configuration snapshot
 
+## Read UTF-8 configuration files with a leading byte order mark
+
+Base `bd949cf84c1168200f511394d5b88831abf8d1ea` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 configuration decision](DEC-07.md#proposed-configuration-and-secret-resolution) require explicit JSON file sources and redacted failures. The merged [file resolver](https://github.com/gajo357/dsharplang/pull/571) forwards the entire file to the strict JSON codec, so valid settings written with a UTF-8 byte order mark fail at the file boundary. [RFC 8259 §8.1](https://www.rfc-editor.org/rfc/rfc8259#section-8.1) permits readers to ignore a leading mark for interoperability. The merged [file limit](https://github.com/gajo357/dsharplang/pull/599) applies to all on-disk bytes. [#253](https://github.com/gajo357/dsharplang/pull/253) enables the package-free runtime and additive tests on SDK 11.0.100.
+
+1. In `src/DSharp.Runtime/ConfigurationFileResolver.cs`, skip one complete leading UTF-8 mark after the file read and existing byte-limit check. Apply this to explicit base and profile file sources. Keep the unmodified shared JSON codec for the remaining bytes and for non-file inputs. Preserve cancellation, redaction and missing-source handling.
+2. Add `tests/runtime-features/ConfigurationFilePreambleTests.cs` with real files in disposable directories and update implementation status. Production host registration and startup admission remain open.
+
+| #74 acceptance | Planned evidence |
+| --- | --- |
+| AC1 | Resolve marked base and profile files through a registration. The base contributes its own field, the selected profile overrides a conflicting field, and the raw file byte limit accepts an exact-length file. |
+| AC2 | Count the mark toward the byte limit. Reject a second or misplaced mark, an incomplete prefix, and a UTF-16 file with redacted JSON errors. |
+| AC3 | An invalid present optional file prevents a snapshot and domain validation. Marked caller-supplied JSON defaults and environment values preserve their strict decoding behavior. |
+
+Run the positive test on the exact base with only the additive tests overlaid. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives. Preserve prior guarded test identities and repeat the focused cases three times. Attempt the isolated exact-base runtime verifier and candidate failure and recovery pilot. Require exact-head hosted isolation and both real pilot outcomes before merge.
+
 ## Resolve captured environment values through a registered profile
 
 Base `453db42978ce62f8d129e77b946bd065c135f571` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 configuration decision](DEC-07.md#proposed-configuration-and-secret-resolution) require explicit source selection, typed precedence, and redacted failures. [Registered profiles](https://github.com/gajo357/dsharplang/pull/596), [immutable registration](https://github.com/gajo357/dsharplang/pull/597), and [redacted explicit captures](https://github.com/gajo357/dsharplang/pull/606) are merged. The registration currently accepts only process-based acquisition even when its host already has the captured values. [#253](https://github.com/gajo357/dsharplang/pull/253) enables the package-free runtime and additive tests on SDK 11.0.100.
