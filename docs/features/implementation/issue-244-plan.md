@@ -16,6 +16,13 @@ Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/v
 
 Production host registration, generated D# ownership and durable execution remain separate.
 
+### Pool-acquisition cancellation verification
+
+- Two requests waited while the one-slot pool's owner held a transaction. The first task finished as canceled. The other stayed pending while the owner queried and committed. After the owner returned the connection, the remaining request received the same backend and read the committed row.
+- Pinned PostgreSQL 17.12 and Npgsql 11.0.0 passed 1 baseline and 23 feature cases on the exact base, and 1 baseline and 24 on the candidate. The candidate retained all 23 prior feature identities. The new case passed three focused repeats, and both test-owned server containers were removed and verified absent.
+- Standalone runtime passed 2 baseline and 458 feature cases. Standalone compiler passed 18 baseline and 525 feature cases. Both retained all prior test identities in guarded reports.
+- Bootstrap, whitespace checks, documentation validation for 260 files and 663 local links, and all 130 automation tests passed. The full verifier, exact-base isolated PostgreSQL verifier and candidate failure and recovery pilot received `Forbidden` while pulling the pinned SDK image before isolation. Exact-head hosted checks and real failure and recovery results remain required.
+
 ## Roll back uncommitted PostgreSQL changes when an application scope unwinds
 
 Base `a986c94a867c91c3fac6c66e7e921ee4c5caee82` on `main`. [#244](https://github.com/gajo357/dsharplang/issues/244) requires releasing transactions after failures and cancellations. The [adopted resource decision](issue-77-decision.md#accepted-boundaries), [selected driver](https://github.com/gajo357/dsharplang/pull/483) and [pinned provider setup](https://github.com/gajo357/dsharplang/pull/486) provide the current test boundary. [#492](https://github.com/gajo357/dsharplang/pull/492) verifies explicit rollback after a failed or canceled database command. This slice exercises disposing an uncommitted transaction after completed SQL, when application control flow faults or observes cancellation.
