@@ -16,6 +16,14 @@ Base `6abb9ca2548fc140493c3e817ede1f0283ee5b72` on `main`. [#74](https://github.
 
 Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` on SDK 11.0.100 in byte-verified external archives. Compare prior test identities, repeat the focused tests three times, and exercise the trusted exact-base runtime verifier and candidate failure and recovery pilot. Require exact-head hosted checks and real isolated pilot evidence before merge.
 
+### Configuration registration verification
+
+- A registration captured its declared profile file, approved process key, defaults and validator before source resolution. Reusing and clearing the original declaration arrays and overwriting both default buffers did not change the two registrations. Their eventual resolutions returned independent settings from their own inputs.
+- The existing typed resolver rejected a missing required profile file and explicitly empty default bytes without a snapshot. Absent defaults remained distinguishable from an empty present source.
+- Standalone runtime verification passed 2 baseline and 452 feature cases in guarded partitions. All 450 prior feature identities were retained. Both new tests passed three additional runs and left no fixture directories.
+- Standalone compiler verification passed 18 baseline and 525 feature cases in guarded partitions, preserving all prior identities.
+- Bootstrap, whitespace, documentation validation for 260 files and 658 local links, and all 130 automation tests passed. The local full verifier, exact-base runtime verifier and candidate failure and recovery pilot received `Forbidden` while pulling the pinned SDK image before isolated tests. Exact-head hosted isolation and real failure and recovery evidence remain required.
+
 ## Select a declared configuration profile before reading sources
 
 Base `a1228c5a2594cebbc4331f1b0c79bdc8ea22732f` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) requires explicit typed source selection and redacted failures. The [adopted DEC-07 configuration rules](DEC-07.md#proposed-configuration-and-secret-resolution) make the environment name and permitted file locations caller inputs. The merged [explicit file resolver](https://github.com/gajo357/dsharplang/pull/571), [approved process reads](https://github.com/gajo357/dsharplang/pull/574), and [nested environment bindings](https://github.com/gajo357/dsharplang/pull/595) supply the actual resolution path. [#253](https://github.com/gajo357/dsharplang/pull/253) enables the runtime and additive test files.
