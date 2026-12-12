@@ -1,5 +1,28 @@
 # Issue #74 — Layered configuration snapshot
 
+## Redact failures from an explicitly captured environment
+
+Base `52fe84916e9b6ca8fb34977810bc3e73508fa8c4` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 configuration decision](DEC-07.md#proposed-configuration-and-secret-resolution) require redacted source failures and publication only after successful binding. The merged [captured environment resolver](https://github.com/gajo357/dsharplang/pull/572) accepts a caller-supplied sequence. Its enumerator can throw during acquisition, iteration, value access or disposal. The merged [process environment resolver](https://github.com/gajo357/dsharplang/pull/574) already defines a redacted acquisition error. [#253](https://github.com/gajo357/dsharplang/pull/253) enables the runtime and additive tests with SDK 11.0.100.
+
+1. In `src/DSharp.Runtime/ConfigurationEnvironmentResolver.cs`, apply the existing environment acquisition error to exceptions from supplied captures. Use the root path because a failing enumerator may not identify a known schema field. Keep validation of the binding declarations ahead of capture and preserve the existing process-reader and source precedence behavior.
+2. Add controlled enumerators to `tests/runtime-features/ConfigurationCaptureFailureTests.cs` and update implementation status. Keep host registration and production startup admission outside this slice.
+
+| #74 acceptance | Planned evidence |
+| --- | --- |
+| AC1 | The existing full runtime suite keeps covered precedence, exact source keys and approved process reads. |
+| AC2 | Exceptions from enumerator acquisition, advancement, current-value access and disposal yield the environment layer, `ReadFailed` and `$` with values and exception text redacted. |
+| AC3 | Even after a valid captured value, a failing source returns no snapshot, runs no domain callback and calls disposal on its acquired enumerator. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives. Compare prior guarded test identities and repeat all four focused cases three times. Attempt the trusted exact-base runtime verifier and the candidate runtime failure and recovery pilot. Require all five exact-head hosted checks and actual isolated pilot evidence before merge.
+
+### Captured environment failure verification
+
+- On the exact base with only the four new tests added, all four failed with the controlled raw `IOException`. The tests exercised enumerator acquisition, advancement after a valid value, current-value access and disposal after a valid value.
+- The candidate returned only the environment layer, `ReadFailed` and the root path in all four cases. It returned no snapshot even with valid fallback settings, ran no domain validation, and called disposal once for each acquired enumerator.
+- Standalone runtime verification passed 2 baseline and 465 feature cases in guarded partitions of 290 and 175. All 461 prior feature identities remained. Each of the four new cases passed three further runs.
+- Standalone compiler verification passed 18 baseline and 525 feature cases in guarded partitions of 295 and 230. All prior test identities remained.
+- Bootstrap, whitespace, documentation validation for 260 files and 666 local links, and all 130 trusted automation checks passed. The full verifier, exact-base isolated runtime verifier and candidate runtime pilot received `Forbidden` while pulling the pinned SDK image before isolation. Exact-head hosted isolation and both actual pilot outcomes remain required.
+
 ## Observe cancellation during bounded configuration file reads
 
 Base `c96f65b7ac395e29d09b69ceb1f79ed2e6b86e99` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 startup decision](DEC-07.md#proposed-dependency-graph-and-startup) require cancellation to stop further acquisition before a validated configuration snapshot can be published. The merged [configuration checkpoints](https://github.com/gajo357/dsharplang/pull/598) observe the token between sources. The merged [file read limit](https://github.com/gajo357/dsharplang/pull/599) introduced multiple synchronous reads inside a source and a separate EOF probe. [#253](https://github.com/gajo357/dsharplang/pull/253) supplies the package-free runtime and its additive test suite on SDK 11.0.100.
