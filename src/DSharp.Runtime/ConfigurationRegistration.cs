@@ -22,6 +22,11 @@ internal sealed class ConfigurationRegistration
         this.validateDomain = validateDomain;
     }
 
+    internal (JsonScalarRecord? Snapshot, ConfigurationResolutionError? Error) ResolveCaptured(
+        string? profileName, IEnumerable<KeyValuePair<string, string>> capturedValues, CancellationToken cancellationToken = default) =>
+        ConfigurationProfileResolver.ResolveCaptured(schema, profileName, profiles, bindings, capturedValues, baseJson, defaults,
+            validateDomain, cancellationToken);
+
     internal (JsonScalarRecord? Snapshot, ConfigurationResolutionError? Error) ResolveProcess(
         string? profileName, Func<string, string?>? readVariable = null, CancellationToken cancellationToken = default) =>
         ConfigurationProfileResolver.ResolveProcess(schema, profileName, profiles, bindings, baseJson, defaults,

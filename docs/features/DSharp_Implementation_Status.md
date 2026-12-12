@@ -40,7 +40,10 @@ default bytes before source resolution. Tests cover caller mutation, independent
 registrations and preserved file and default errors. Caller cancellation is
 observed between configuration source reads and around validation. Tests cover
 early cancellation, stopping later process reads and withholding a snapshot
-after cancellation during validation. Callers can set a byte limit on a selected
+after cancellation during validation. A registered profile can also resolve a
+caller-supplied environment capture without consulting process values. A caller
+cancellation during capture disposes the enumerator and withholds the snapshot.
+Callers can set a byte limit on a selected
 configuration file. Tests cover the exact UTF-8 boundary, redacted rejection of
 oversized files before parsing, and fallback when an optional file is absent.
 Bounded file acquisition observes cancellation around each synchronous read
