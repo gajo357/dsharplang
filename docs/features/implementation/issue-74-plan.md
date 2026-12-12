@@ -1,5 +1,29 @@
 # Issue #74 — Layered configuration snapshot
 
+## Bind approved environment keys to nested configuration fields
+
+Base `7e47c4b5b4ebf130cba58d7da72c724959174671` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) requires explicitly typed sources and redacted diagnostics. The [adopted DEC-07 configuration rules](DEC-07.md#proposed-configuration-and-secret-resolution) specify recursive settings merges and reject ambiguous bindings. The merged [environment mapper](https://github.com/gajo357/dsharplang/pull/572), [approved process reads](https://github.com/gajo357/dsharplang/pull/574) and [nested domain diagnostics](https://github.com/gajo357/dsharplang/pull/594) provide the existing internal entry points. [#253](https://github.com/gajo357/dsharplang/pull/253) enables the package-free runtime and additive tests.
+
+1. Extend `ConfigurationEnvironmentBinding` in `src/DSharp.Runtime/ConfigurationEnvironmentResolver.cs` with immutable child schema indices. Validate the complete field path before reading any approved process key. Traverse declared records and nullable records. Keep existing top-level bindings, whole-collection values and exact process key semantics.
+2. Reject duplicate targets, duplicate source keys and bindings to both a record and its descendant. Render diagnostics from declared schema names, and reject invalid selectors at the root. Build a nested environment layer from present inputs and use the existing typed merge and domain validation. Apply the existing JSON depth limit to the complete layer, including objects added along a binding path.
+3. Add `tests/runtime-features/ConfigurationNestedEnvironmentTests.cs` and update implementation status. Cover both supplied-value and process entry points through controlled inputs. Leave public configuration names, collection-element selectors, production host registration and startup admission open.
+
+| #74 acceptance | Planned evidence |
+| --- | --- |
+| AC1 | Two approved keys independently override sibling nested fields, while an absent key preserves the lower-layer field. A nested domain validator sees the effective values. |
+| AC2 | Invalid values and duplicate captures report only a declared path. Unknown selectors and keys return root diagnostics. |
+| AC3 | Invalid and overlapping registrations fail before process reads. Malformed typed values and values beyond the existing JSON depth limit return no snapshot. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` on SDK 11.0.100 in byte-verified external archives. Compare prior test identities and repeat the focused tests three times. Attempt `node .github/ai/verify-runtime.mjs <candidate> <reports>` from the exact trusted base and `node .github/ai/runtime-pilot.mjs <reports>` from the candidate. Require exact-head hosted isolation and real failure and recovery evidence before merge.
+
+### Nested environment binding verification
+
+- Two approved process keys overrode sibling fields in a nested nullable record. The absent third key preserved the environment-specific JSON value. The resolver preserved the base JSON value in a neighboring field and ran domain validation once on the final snapshot.
+- Ten invalid or overlapping registration examples produced redacted diagnostics before any process reads. Malformed values, a type mismatch, duplicate input and a process read failure exposed only known schema paths. An unknown source key produced a root diagnostic. A value that reached 64 containers after adding its declared path decoded successfully, while one more container produced a redacted value error.
+- Standalone runtime verification passed 2 baseline and 447 feature cases in guarded partitions of 290 and 157. All 444 prior feature identities were retained. The three new cases passed three additional focused runs, with no fixture directories remaining.
+- Standalone compiler verification passed 18 baseline and 525 feature cases in guarded partitions of 295 and 230, preserving all prior identities.
+- Bootstrap, whitespace checks, documentation validation for 260 files and 656 local links, and all 130 automation checks passed. The local full verifier, exact-base runtime verifier and proposed failure and recovery pilot reached the pinned SDK image pull and got `Forbidden` before isolated execution. Hosted exact-head isolation and both real pilot outcomes remain required.
+
 ## Report nested paths for configuration domain validation
 
 Base `4b92d461510e5615b3f3571b15892cb18dad050a` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) requires paths for invalid settings and redaction of values. The adopted [DEC-07 configuration decision](DEC-07.md#proposed-configuration-and-secret-resolution) covers nested validation errors. The merged [typed layers](https://github.com/gajo357/dsharplang/pull/569) and [domain validator](https://github.com/gajo357/dsharplang/pull/573) bind nested records and validate their effective values, but the callback can currently identify only the root or a top-level field. [#253](https://github.com/gajo357/dsharplang/pull/253) supplies the package-free runtime and additive test paths on SDK 11.0.100.

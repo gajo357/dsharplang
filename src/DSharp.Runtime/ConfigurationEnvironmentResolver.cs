@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text;
 
 namespace DSharp.Runtime;
@@ -7,13 +8,20 @@ internal enum ConfigurationEnvironmentFormat { Text, Json }
 internal enum ConfigurationEnvironmentProblem { InvalidBinding, AmbiguousBinding, UnknownKey, DuplicateKey, InvalidValue, ReadFailed }
 
 internal readonly record struct ConfigurationEnvironmentBinding(
-    string SourceKey, string FieldName, ConfigurationEnvironmentFormat Format);
+    string SourceKey, string FieldName, ConfigurationEnvironmentFormat Format,
+    ImmutableArray<int> ChildFieldIndices = default);
 
 internal readonly record struct ConfigurationEnvironmentError(ConfigurationEnvironmentProblem Problem, string Path);
 
 internal static class ConfigurationEnvironmentResolver
 {
+    private const int MaximumJsonDepth = 64;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
+
+    private sealed record BindingTarget(string[] Names, string[] Paths, ConfigurationEnvironmentFormat Format)
+    {
+        internal string Path => Paths[^1];
+    }
 
     // The caller supplies only the keys captured for this configuration. An
     // absent key supplies no value, while a present value must decode as chosen.
@@ -49,17 +57,27 @@ internal static class ConfigurationEnvironmentResolver
         // use exact keys on all platforms.
         var comparer = processReader is not null && OperatingSystem.IsWindows()
             ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
-        var bySourceKey = new Dictionary<string, (int Field, ConfigurationEnvironmentFormat Format)>(comparer);
-        var registeredFields = new HashSet<int>();
+        var bySourceKey = new Dictionary<string, BindingTarget>(comparer);
+        var registeredPaths = new HashSet<string>(StringComparer.Ordinal);
+        var ancestorPaths = new HashSet<string>(StringComparer.Ordinal);
         foreach (var binding in bindings)
         {
-            if (binding.FieldName is null || !schema.TryFind(binding.FieldName, out var field))
+            var target = ResolveTarget(schema, binding);
+            if (target is null)
                 return Reject(ConfigurationEnvironmentProblem.InvalidBinding);
             if (string.IsNullOrEmpty(binding.SourceKey) || !Enum.IsDefined(binding.Format) ||
                 (processReader is not null && !IsProcessKey(binding.SourceKey)))
-                return Reject(ConfigurationEnvironmentProblem.InvalidBinding, field);
-            if (!bySourceKey.TryAdd(binding.SourceKey, (field, binding.Format)) || !registeredFields.Add(field))
-                return Reject(ConfigurationEnvironmentProblem.AmbiguousBinding, field);
+                return Reject(ConfigurationEnvironmentProblem.InvalidBinding, target.Path);
+            if (!bySourceKey.TryAdd(binding.SourceKey, target) || ancestorPaths.Contains(target.Path) ||
+                !registeredPaths.Add(target.Path))
+                return Reject(ConfigurationEnvironmentProblem.AmbiguousBinding, target.Path);
+
+            foreach (var ancestor in target.Paths.AsSpan(..^1))
+            {
+                if (registeredPaths.Contains(ancestor))
+                    return Reject(ConfigurationEnvironmentProblem.AmbiguousBinding, target.Path);
+                ancestorPaths.Add(ancestor);
+            }
         }
 
         if (processReader is not null)
@@ -71,34 +89,84 @@ internal static class ConfigurationEnvironmentResolver
                 try { value = processReader(key); }
                 catch (Exception)
                 {
-                    return Reject(ConfigurationEnvironmentProblem.ReadFailed, binding.Field);
+                    return Reject(ConfigurationEnvironmentProblem.ReadFailed, binding.Path);
                 }
                 if (value is not null) values.Add(new(key, value));
             }
             capturedValues = values;
         }
 
-        var fields = new List<KeyValuePair<string, JsonFieldValue>>();
-        var capturedFields = new HashSet<int>();
+        var fields = new CapturedFields();
+        var capturedPaths = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (key, raw) in capturedValues)
         {
             if (key is null || !bySourceKey.TryGetValue(key, out var binding))
                 return Reject(ConfigurationEnvironmentProblem.UnknownKey);
-            if (!capturedFields.Add(binding.Field))
-                return Reject(ConfigurationEnvironmentProblem.DuplicateKey, binding.Field);
-            var value = Decode(raw, binding.Format);
+            if (!capturedPaths.Add(binding.Path))
+                return Reject(ConfigurationEnvironmentProblem.DuplicateKey, binding.Path);
+            var value = Decode(raw, binding.Format, binding.Names.Length);
             if (value is null)
-                return Reject(ConfigurationEnvironmentProblem.InvalidValue, binding.Field);
-            fields.Add(new(schema.FieldAt(binding.Field).Name, value));
+                return Reject(ConfigurationEnvironmentProblem.InvalidValue, binding.Path);
+            fields.Add(binding.Names, value);
         }
 
-        var layer = fields.Count == 0 ? (ReadOnlyMemory<byte>?)null : JsonFieldValueCodec.Encode(JsonFieldValue.MapFromBuffer(fields));
+        var layer = capturedPaths.Count == 0 ? (ReadOnlyMemory<byte>?)null : JsonFieldValueCodec.Encode(fields.ToValue());
         return ConfigurationFileResolver.Resolve(schema, baseJson, environmentJson, defaults, layer, validateDomain);
 
-        (JsonScalarRecord?, ConfigurationResolutionError?) Reject(ConfigurationEnvironmentProblem problem, int? field = null)
+        static (JsonScalarRecord?, ConfigurationResolutionError?) Reject(ConfigurationEnvironmentProblem problem, string path = "$") =>
+            (null, new(ConfigurationLayer.EnvironmentValues, null, null, new(problem, path)));
+    }
+
+    private static BindingTarget? ResolveTarget(JsonScalarRecordSchema schema, ConfigurationEnvironmentBinding binding)
+    {
+        if (binding.FieldName is null || !schema.TryFind(binding.FieldName, out var index)) return null;
+        var childIndices = binding.ChildFieldIndices.AsSpan();
+        if (childIndices.Length >= MaximumJsonDepth) return null;
+
+        var names = new string[childIndices.Length + 1];
+        var paths = new string[names.Length];
+        var path = "$";
+        for (var depth = 0; depth < names.Length; depth++)
         {
-            var path = field is { } index ? schema.PathAt(index) : "$";
-            return (null, new(ConfigurationLayer.EnvironmentValues, null, null, new(problem, path)));
+            if ((uint)index >= (uint)schema.Count) return null;
+            var field = schema.FieldAt(index);
+            names[depth] = field.Name;
+            path += schema.PathAt(index)[1..];
+            paths[depth] = path;
+            if (depth == childIndices.Length) break;
+            if (field.Kind is not (JsonRecordFieldKind.Record or JsonRecordFieldKind.NullableRecord)) return null;
+            schema = field.NestedSchema!;
+            index = childIndices[depth];
+        }
+        return new(names, paths, binding.Format);
+    }
+
+    private sealed class CapturedFields
+    {
+        private readonly Dictionary<string, CapturedFields> children = new(StringComparer.Ordinal);
+        private JsonFieldValue? value;
+
+        internal void Add(ReadOnlySpan<string> names, JsonFieldValue fieldValue)
+        {
+            var node = this;
+            foreach (var name in names)
+            {
+                if (!node.children.TryGetValue(name, out var child))
+                {
+                    child = new();
+                    node.children.Add(name, child);
+                }
+                node = child;
+            }
+            node.value = fieldValue;
+        }
+
+        internal JsonFieldValue ToValue()
+        {
+            if (value is not null) return value;
+            var fields = new List<KeyValuePair<string, JsonFieldValue>>(children.Count);
+            foreach (var (name, child) in children) fields.Add(new(name, child.ToValue()));
+            return JsonFieldValue.MapFromBuffer(fields);
         }
     }
 
@@ -110,14 +178,13 @@ internal static class ConfigurationEnvironmentResolver
         return true;
     }
 
-    private static JsonFieldValue? Decode(string raw, ConfigurationEnvironmentFormat format)
+    private static JsonFieldValue? Decode(string raw, ConfigurationEnvironmentFormat format, int containingObjects)
     {
         try
         {
             if (format == ConfigurationEnvironmentFormat.Text) return JsonFieldValue.String(raw);
             var json = JsonFieldValueCodec.Decode(StrictUtf8.GetBytes(raw));
-            // The environment layer adds a containing object to an individual value.
-            return json.IsSuccess && json.Value.Depth < 64 ? json.Value : null;
+            return json.IsSuccess && json.Value.Depth <= MaximumJsonDepth - containingObjects ? json.Value : null;
         }
         catch (ArgumentException)
         {
