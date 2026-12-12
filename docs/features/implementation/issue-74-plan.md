@@ -16,6 +16,14 @@ Base `453db42978ce62f8d129e77b946bd065c135f571` on `main`. [#74](https://github.
 
 Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` on SDK 11.0.100 in byte-verified external archives. Compare guarded report identities and repeat the focused tests three times. Attempt the trusted exact-base runtime verifier and the proposed failure and recovery pilot. Require exact-head hosted isolation and real pilot outcomes before merge.
 
+### Registered environment capture verification
+
+- Real base and selected profile files supplied settings beneath caller-captured values. When the capture omitted an approved key, the selected file supplied its value even though the process defined the same key.
+- Unknown profiles acquired no enumerator. Unknown captured keys returned the redacted environment error without running validation. Cancellation during capture advancement skipped value access and validation, disposed once, and raised with the original caller token even when disposal threw.
+- Standalone runtime verification passed 2 baseline and 468 feature cases in guarded partitions of 290 and 178. All 465 prior identities remained. Each of the three new cases passed three more runs, and their fixture directories were removed.
+- Standalone compiler verification passed 18 baseline and 525 feature cases in guarded partitions of 295 and 230. All prior identities remained.
+- Bootstrap, whitespace and documentation validation passed for 260 files and 667 local links. One inventory child timed out during the full verifier. All 130 unchanged exact-base automation tests passed on rerun with `node --test --test-concurrency=2`. The exact-base isolated compiler and runtime checks and candidate failure and recovery pilot all received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted isolation and both real pilot outcomes remain required.
+
 ## Redact failures from an explicitly captured environment
 
 Base `52fe84916e9b6ca8fb34977810bc3e73508fa8c4` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 configuration decision](DEC-07.md#proposed-configuration-and-secret-resolution) require redacted source failures and publication only after successful binding. The merged [captured environment resolver](https://github.com/gajo357/dsharplang/pull/572) accepts a caller-supplied sequence. Its enumerator can throw during acquisition, iteration, value access or disposal. The merged [process environment resolver](https://github.com/gajo357/dsharplang/pull/574) already defines a redacted acquisition error. [#253](https://github.com/gajo357/dsharplang/pull/253) enables the runtime and additive tests with SDK 11.0.100.
