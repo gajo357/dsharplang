@@ -1,5 +1,27 @@
 # Issue #68 — Atomic completion with in-memory follow-ups
 
+## Reject the completing invocation as its own follow-up
+
+Base `394fa5c6626eafb79f6c1cd3eddee8574a174665` on `main`. [#68](https://github.com/gajo357/dsharplang/issues/68) and the [DEC-04 atomicity contract](DEC-04.md#atomicity-and-provider-capabilities) require a follow-up identity conflict to leave the original completion and all staged admissions uncommitted. The [merged in-memory implementation](https://github.com/gajo357/dsharplang/pull/568) can reuse a separately accepted exact request. When the current invocation was accepted through Dispatch, an exact reference to its own submission and invocation also takes that reuse path. That allows the owner to commit without a separately accepted follow-up for that entry.
+
+1. In `src/DSharp.Runtime/VolatileCompletionFollowUps.cs`, refuse reuse of the current invocation as an existing follow-up after the normal completion fence. Use the existing identity collision result and rollback path. Keep exact reuse for independent invocations and allow follow-ups with the same target and distinct identities.
+2. Add a regression under `tests/runtime-features/VolatileFollowUpIdentityTests.cs` and update implementation status. [#253](https://github.com/gajo357/dsharplang/pull/253) enables the package-free runtime and additive tests on SDK 11.0.100. [#560](https://github.com/gajo357/dsharplang/pull/560) records the durable outcome plan. This slice covers the existing in-memory operation. Durable outcome transactions, restart recovery and host integration remain open.
+
+| #68 acceptance | Planned evidence |
+| --- | --- |
+| AC1 | Decline the current Dispatch's exact invocation identity, while a new submission and invocation to the same target can be admitted and claimed. |
+| AC2 | Put the alias after a valid follow-up. Verify the parent and earlier staged record remain uncommitted. Reuse the staged key and ID in a corrected retry. |
+| AC3 | Run the existing fenced, stale-attempt, competing-batch and cancellation tests. |
+
+Run the focused regression against the exact base with only the new test added. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives. Compare prior guarded test identities, repeat the focused case three times, and attempt the trusted exact-base runtime verifier and candidate failure and recovery pilot. Require all five exact-head hosted checks and actual isolated pilot evidence before merge.
+
+### Follow-up identity verification
+
+- The exact base with only the new test added returned `Applied` for the alias. The candidate returned `FollowUpIdentityCollision` and retained the running owner and original submission. The earlier staged follow-up was absent, and the corrected retry reused its key and invocation ID, committed the completion and admitted independently claimable work for the same target.
+- Standalone runtime verification passed 2 baseline and 469 feature cases in guarded partitions of 290 and 179. All 468 prior identities remained, including the ordinary completion, conflict, stale-owner and cancellation cases. The new regression passed three additional runs.
+- Standalone compiler verification passed 18 baseline and 525 feature cases in guarded partitions of 295 and 230. All prior identities remained.
+- Bootstrap, whitespace, documentation validation for 260 files and 668 local links, and all 130 trusted automation checks passed. The full verifier, exact-base runtime verifier and candidate runtime pilot received `Forbidden` while pulling the pinned SDK image before isolation. Exact-head hosted isolation and both actual pilot outcomes remain required.
+
 ## Scope and baseline
 
 [RUN-13 #68](https://github.com/gajo357/dsharplang/issues/68) starts from `3677bd7914386525e84059b7c495407cd2514aa4` on `main`. The issue had no review comments, and live GitHub showed no open PR or existing issue branch. [RUN-08 #63](https://github.com/gajo357/dsharplang/issues/63) was owner-closed after its [planning PR #560](https://github.com/gajo357/dsharplang/pull/560). The merged main branch supplies fenced **volatile** completion. The [#63 plan](issue-63-plan.md) leaves durable claims and outcome persistence pending. The [DEC-04 atomicity section](DEC-04.md#atomicity-and-provider-capabilities) defines the same-store invariant.
