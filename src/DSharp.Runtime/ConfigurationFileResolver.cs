@@ -93,18 +93,23 @@ internal static class ConfigurationFileResolver
                 return new(layer, ConfigurationFileProblem.InvalidPath, null);
             if (file.MaximumBytes is <= 0)
                 return new(layer, ConfigurationFileProblem.InvalidSizeLimit, null);
+            byte[] content;
             if (file.MaximumBytes is { } limit)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 using var stream = new FileStream(file.Path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 1);
-                var content = ReadBounded(stream, limit, cancellationToken);
-                if (content is null) return new(layer, ConfigurationFileProblem.SizeLimitExceeded, null);
-                bytes = content;
+                var bounded = ReadBounded(stream, limit, cancellationToken);
+                if (bounded is null) return new(layer, ConfigurationFileProblem.SizeLimitExceeded, null);
+                content = bounded;
             }
             else
             {
-                bytes = File.ReadAllBytes(file.Path);
+                content = File.ReadAllBytes(file.Path);
             }
+
+            // Count every on-disk byte before skipping the optional UTF-8 file marker.
+            var preamble = "\uFEFF"u8;
+            bytes = content.AsMemory(content.AsSpan().StartsWith(preamble) ? preamble.Length : 0);
             return null;
         }
         catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException)
