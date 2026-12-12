@@ -41,6 +41,9 @@ early cancellation, stopping later process reads and withholding a snapshot
 after cancellation during validation. Callers can set a byte limit on a selected
 configuration file. Tests cover the exact UTF-8 boundary, redacted rejection of
 oversized files before parsing, and fallback when an optional file is absent.
+Bounded file acquisition observes cancellation around each synchronous read
+and its EOF probe. Tests cover stopping further reads and withholding bytes
+when the caller cancels during a read.
 Production host registration and startup admission remain pending.
 
 The #9 setup adds a managed runtime project and test-only manual clock and
