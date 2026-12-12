@@ -1,5 +1,28 @@
 # Issue #74 — Layered configuration snapshot
 
+## Observe cancellation during bounded configuration file reads
+
+Base `c96f65b7ac395e29d09b69ceb1f79ed2e6b86e99` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 startup decision](DEC-07.md#proposed-dependency-graph-and-startup) require cancellation to stop further acquisition before a validated configuration snapshot can be published. The merged [configuration checkpoints](https://github.com/gajo357/dsharplang/pull/598) observe the token between sources. The merged [file read limit](https://github.com/gajo357/dsharplang/pull/599) introduced multiple synchronous reads inside a source and a separate EOF probe. [#253](https://github.com/gajo357/dsharplang/pull/253) supplies the package-free runtime and its additive test suite on SDK 11.0.100.
+
+1. Pass the existing caller token through the file resolver to the bounded read. Observe cancellation before opening the selected file and around each read and EOF probe. The resolver owns and disposes its file handle. A synchronous read can run until the operating system returns it.
+2. Preserve the byte limit, single EOF probe, typed redacted file failures, and default read behavior for a descriptor without a limit. Keep production host admission and registration outside this slice.
+3. Add controlled stream cases to `tests/runtime-features/ConfigurationFileCancellationTests.cs` and update the implementation status. Keep real-file limit, precedence, and publication tests in the full suite.
+
+| #74 acceptance | Planned evidence |
+| --- | --- |
+| AC1 | Cancellation during a chunk raises with the caller's token and stops any later chunk. |
+| AC2 | Cancellation as the limit is reached skips the EOF probe. Cancellation during the probe raises with the caller's token before its result can be returned. |
+| AC3 | Existing real-file exact-limit, overflow, optional-file, and redaction behavior stays covered. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives. Compare all prior guarded test identities, repeat the three focused cases three times, and attempt the exact-base isolated runtime verifier and the candidate runtime failure and recovery pilot. Require all five exact-head hosted jobs and actual isolated pilot evidence before merge.
+
+### Bounded read cancellation verification
+
+- Controlled streams recorded one chunk and no later read when cancellation arrived with a nonfinal chunk, and no probe when cancellation arrived with the last permitted chunk. Cancellation inside the single EOF probe raised before bytes could return. Each case observed the original caller token.
+- Standalone runtime verification passed 2 baseline and 461 feature cases in guarded partitions of 290 and 171. All 458 prior identities were retained. The three new cases passed three additional runs. Existing real-file exact UTF-8 boundary, overflow, optional-file, and redaction cases passed in the full suite.
+- Standalone compiler verification passed 18 baseline and 525 feature cases in guarded partitions of 295 and 230. All prior identities were retained.
+- Bootstrap, whitespace, documentation validation for 260 files and 664 local links, and all 130 automation checks passed. The full verifier, exact-base runtime verifier and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolated tests. Exact-head hosted isolation and both actual pilot outcomes remain required.
+
 ## Bound selected configuration file reads
 
 Base `a4a18db9a40a815f61c3a4637d414bd7ba8bec22` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and [DEC-07](DEC-07.md#proposed-configuration-and-secret-resolution) require explicit file sources, typed redacted failures and a validated snapshot. [File loading](https://github.com/gajo357/dsharplang/pull/571), [profile selection](https://github.com/gajo357/dsharplang/pull/596) and [cancellation checkpoints](https://github.com/gajo357/dsharplang/pull/598) are merged. The source descriptor currently reads an entire file before checking its contents. A caller can opt into a size limit in the existing file descriptor. [#253](https://github.com/gajo357/dsharplang/pull/253) enables the package-free runtime and additive tests on SDK 11.0.100.

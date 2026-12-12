@@ -27,10 +27,10 @@ internal static class ConfigurationFileResolver
     {
         ArgumentNullException.ThrowIfNull(schema);
         cancellationToken.ThrowIfCancellationRequested();
-        var baseFailure = Read(baseJson, ConfigurationLayer.BaseJson, out var baseBytes);
+        var baseFailure = Read(baseJson, ConfigurationLayer.BaseJson, cancellationToken, out var baseBytes);
         cancellationToken.ThrowIfCancellationRequested();
         if (baseFailure is not null) return (null, baseFailure);
-        var environmentFailure = Read(environmentJson, ConfigurationLayer.EnvironmentJson, out var environmentBytes);
+        var environmentFailure = Read(environmentJson, ConfigurationLayer.EnvironmentJson, cancellationToken, out var environmentBytes);
         cancellationToken.ThrowIfCancellationRequested();
         if (environmentFailure is not null) return (null, environmentFailure);
 
@@ -83,7 +83,7 @@ internal static class ConfigurationFileResolver
         (null, new ConfigurationResolutionError(null, null, null, DomainError: new(problem, path)));
 
     private static ConfigurationResolutionError? Read(ConfigurationJsonFile? input, ConfigurationLayer layer,
-        out ReadOnlyMemory<byte>? bytes)
+        CancellationToken cancellationToken, out ReadOnlyMemory<byte>? bytes)
     {
         bytes = null;
         if (input is not { } file) return null;
@@ -95,7 +95,9 @@ internal static class ConfigurationFileResolver
                 return new(layer, ConfigurationFileProblem.InvalidSizeLimit, null);
             if (file.MaximumBytes is { } limit)
             {
-                var content = ReadBounded(file.Path, limit);
+                cancellationToken.ThrowIfCancellationRequested();
+                using var stream = new FileStream(file.Path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 1);
+                var content = ReadBounded(stream, limit, cancellationToken);
                 if (content is null) return new(layer, ConfigurationFileProblem.SizeLimitExceeded, null);
                 bytes = content;
             }
@@ -123,21 +125,29 @@ internal static class ConfigurationFileResolver
         }
     }
 
-    private static byte[]? ReadBounded(string path, int limit)
+    internal static byte[]? ReadBounded(Stream stream, int limit, CancellationToken cancellationToken)
     {
-        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 1);
         Span<byte> chunk = stackalloc byte[4096];
         using var content = new MemoryStream(Math.Min(limit, chunk.Length));
         var remaining = limit;
         while (remaining > 0)
         {
-            var read = file.Read(chunk[..Math.Min(remaining, chunk.Length)]);
+            cancellationToken.ThrowIfCancellationRequested();
+            var read = stream.Read(chunk[..Math.Min(remaining, chunk.Length)]);
+            cancellationToken.ThrowIfCancellationRequested();
             if (read == 0) break;
             content.Write(chunk[..read]);
             remaining -= read;
         }
 
         // One probe distinguishes EOF at the limit from an oversized source.
-        return remaining == 0 && file.ReadByte() != -1 ? null : content.ToArray();
+        if (remaining == 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var hasMore = stream.ReadByte() != -1;
+            cancellationToken.ThrowIfCancellationRequested();
+            if (hasMore) return null;
+        }
+        return content.ToArray();
     }
 }
