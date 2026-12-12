@@ -1,5 +1,30 @@
 # Issue #74 — Layered configuration snapshot
 
+## Validate typed process overrides before reading the next approved key
+
+Base `2fdd6605bf97d446cf70d42fe126529bc6867c19` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 configuration decision](DEC-07.md#proposed-configuration-and-secret-resolution) require invalid present values to fail with typed redacted diagnostics. [#611](https://github.com/gajo357/dsharplang/pull/611) checks the environment value's format before the next process read, while [#569](https://github.com/gajo357/dsharplang/pull/569) checks schema compatibility during layer resolution. A syntactically valid override with an invalid field type, numeric range, or member can still trigger a later process read that masks the original schema error. [#595](https://github.com/gajo357/dsharplang/pull/595) provides declared nested targets and [#253](https://github.com/gajo357/dsharplang/pull/253) enables package-free runtime and additive tests on .NET SDK 11.0.100.
+
+1. In `src/DSharp.Runtime/ConfigurationEnvironmentResolver.cs`, retain the containing schema for each checked target. Read process keys from the existing validated snapshot and validate each decoded value with the layer overlay before requesting the next key. Return the existing environment layer binding error at its redacted schema path. Keep supplied captures on their existing path and preserve cancellation.
+2. In `src/DSharp.Runtime/ConfigurationLayerResolver.cs`, reuse the current overlay rules for a single declared override. Validate only supplied members of a record; evaluate required fields against the final layered snapshot. Production host registration and startup admission remain open.
+3. Add `tests/runtime-features/ConfigurationProcessOverrideTests.cs` and update implementation status.
+
+| #74 acceptance | Planned evidence |
+| --- | --- |
+| AC1 | A partial record override merges with required fields from defaults, and a later valid key still applies. |
+| AC2 | A top-level type mismatch, nested numeric range error and unknown nested member retain their binding code and redacted schema path. |
+| AC3 | Each invalid override stops later source lookup and domain validation and returns no snapshot. Existing supplied capture, source precedence and cancellation coverage stays in the guarded suite. |
+
+Run the three regression cases on exact main with only the new tests overlaid. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives. Compare prior identities, repeat all focused cases three times, and attempt exact-base isolated runtime verification and the candidate failure and recovery pilot. Require all five exact-head hosted jobs and genuine isolated pilot evidence before merge.
+
+### Process override verification
+
+- On exact main with only the new tests added, the later lookup's `ReadFailed` masked the earlier type mismatch, nested integer overflow, and unknown record member. The valid partial-record control passed.
+- The candidate returned the earlier binding code and schema path for each of the three invalid values. It skipped the later lookup and domain validation and returned no snapshot. The valid override retained a required string from defaults and applied the next approved key.
+- The existing mutation regression passed with the validated binding snapshot. Changes to the caller's array during a reader callback did not change the approved lookup set.
+- Standalone runtime verification passed 2 baseline and 483 feature cases in guarded partitions of 290 and 193. All 479 prior feature identities remained. Each of the four new cases passed three additional runs.
+- Standalone compiler verification passed 18 baseline and 525 feature cases in guarded partitions of 295 and 230. All prior test identities remained.
+- Bootstrap, whitespace, documentation validation for 260 files and 672 local links, and all 130 trusted automation checks passed. The full verifier, exact-base isolated runtime verifier and candidate runtime pilot received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted isolation and both actual pilot outcomes remain required.
+
 ## Decode each approved process value before reading the next
 
 Base `bdc71034e251f510daf069a660e5e9823907a106` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 configuration decision](DEC-07.md#proposed-configuration-and-secret-resolution) require invalid present values to fail with redacted diagnostics. The merged [approved process lookup](https://github.com/gajo357/dsharplang/pull/574) collects all raw values before decoding them. A later process read can mask an earlier malformed JSON or text value. The merged [declaration preflight](https://github.com/gajo357/dsharplang/pull/610) checks the selected file descriptors and binding declarations before source reads. [#253](https://github.com/gajo357/dsharplang/pull/253) enables managed runtime and additive tests on SDK 11.0.100.

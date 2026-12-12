@@ -30,8 +30,9 @@ failure.
 The process-source resolver reads only approved keys after checking the whole
 binding set. Tests cover real process values, absent and empty keys, and redacted
 read failures. It decodes each present value before looking up the next key.
-Malformed JSON or invalid literal text stops further reads. Approved keys can
-also target declared nested record fields.
+Malformed JSON, invalid literal text, or a typed override error stops further
+reads. Partial record overrides can receive required fields from lower layers.
+Approved keys can also target declared nested record fields.
 Sibling overrides merge with settings from lower layers. Invalid and overlapping
 bindings fail before process reads, and nested value diagnostics show only the
 declared path. An internal profile resolver selects a caller-declared environment

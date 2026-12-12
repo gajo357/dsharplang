@@ -18,9 +18,11 @@ internal static class ConfigurationEnvironmentResolver
     private const int MaximumJsonDepth = 64;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
-    private sealed record BindingTarget(string[] Names, string[] Paths, ConfigurationEnvironmentFormat Format)
+    private sealed record BindingTarget(string[] Names, string[] Paths, ConfigurationEnvironmentFormat Format,
+        JsonScalarRecordSchema ParentSchema)
     {
         internal string Path => Paths[^1];
+        internal string ParentPath => Paths.Length == 1 ? "$" : Paths[^2];
     }
 
     // The caller supplies only the keys captured for this configuration. An
@@ -150,6 +152,9 @@ internal static class ConfigurationEnvironmentResolver
             var value = Decode(raw, binding.Format, binding.Names.Length);
             if (value is null)
                 return EnvironmentFailure(ConfigurationEnvironmentProblem.InvalidValue, binding.Path);
+            if (processReader is not null && ConfigurationLayerResolver.ValidateOverride(
+                binding.ParentSchema, binding.Names[^1], value, binding.ParentPath) is { } error)
+                return new(ConfigurationLayer.EnvironmentValues, null, error);
             fields.Add(binding.Names, value);
             return null;
         }
@@ -182,7 +187,7 @@ internal static class ConfigurationEnvironmentResolver
             schema = field.NestedSchema!;
             index = childIndices[depth];
         }
-        return new(names, paths, binding.Format);
+        return new(names, paths, binding.Format, schema);
     }
 
     private sealed class CapturedFields

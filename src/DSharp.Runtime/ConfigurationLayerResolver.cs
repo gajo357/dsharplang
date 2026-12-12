@@ -33,6 +33,12 @@ internal static class ConfigurationLayerResolver
         return (JsonScalarRecordCodec.Decode(schema, merged), null);
     }
 
+    // A single override has the same shape rules as a layer. Required fields
+    // are checked only after all layers have been merged.
+    internal static JsonScalarError? ValidateOverride(JsonScalarRecordSchema parent,
+        string name, JsonFieldValue value, string parentPath) =>
+        Overlay(new(StringComparer.Ordinal), parent, JsonFieldValue.MapFromBuffer([new(name, value)]), parentPath);
+
     private static JsonScalarError? Overlay(Dictionary<string, JsonFieldValue> fields,
         JsonScalarRecordSchema schema, JsonFieldValue source, string path)
     {
