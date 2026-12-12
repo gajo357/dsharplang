@@ -35,8 +35,11 @@ JSON file by explicit name before acquiring configuration sources. Invalid or
 duplicate declarations and unknown profiles return redacted diagnostics.
 Internal configuration registrations copy profile and key declarations and
 default bytes before source resolution. Tests cover caller mutation, independent
-registrations and preserved file and default errors. Production host
-registration and startup admission remain pending.
+registrations and preserved file and default errors. Caller cancellation is
+observed between configuration source reads and around validation. Tests cover
+early cancellation, stopping later process reads and withholding a snapshot
+after cancellation during validation. Production host registration and startup
+admission remain pending.
 
 The #9 setup adds a managed runtime project and test-only manual clock and
 scripted randomness harness. #267 adds a typed dispatcher interface, route and

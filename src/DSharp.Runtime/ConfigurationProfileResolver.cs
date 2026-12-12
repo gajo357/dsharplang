@@ -10,9 +10,10 @@ internal static class ConfigurationProfileResolver
         JsonScalarRecordSchema schema, string? profileName, ReadOnlySpan<ConfigurationFileProfile> profiles,
         ReadOnlySpan<ConfigurationEnvironmentBinding> bindings, ConfigurationJsonFile? baseJson = null,
         ReadOnlyMemory<byte>? defaults = null, Func<JsonScalarRecord, ConfigurationDomainRejection?>? validateDomain = null,
-        Func<string, string?>? readVariable = null)
+        Func<string, string?>? readVariable = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(schema);
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(profileName)) return Reject(ConfigurationProfileProblem.InvalidSelection);
 
         var names = new HashSet<string>(StringComparer.Ordinal);
@@ -26,7 +27,7 @@ internal static class ConfigurationProfileResolver
         if (!names.Contains(profileName)) return Reject(ConfigurationProfileProblem.UnknownSelection);
 
         return ConfigurationEnvironmentResolver.ResolveProcess(schema, bindings, baseJson, selected, defaults,
-            validateDomain, readVariable);
+            validateDomain, readVariable, cancellationToken);
 
         static (JsonScalarRecord?, ConfigurationResolutionError?) Reject(ConfigurationProfileProblem problem) =>
             (null, new(ConfigurationLayer.EnvironmentJson, null, null, ProfileProblem: problem));

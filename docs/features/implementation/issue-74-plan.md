@@ -1,5 +1,29 @@
 # Issue #74 — Layered configuration snapshot
 
+## Observe cancellation before publishing a configuration snapshot
+
+Base `4aadc0cacb54845b3f9f9b7ca7db95efb6f69516` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) requires validated configuration before startup admission. The [adopted DEC-07 startup rules](DEC-07.md#proposed-dependency-graph-and-startup) stop dependent initialization after startup cancellation and wait for acquired work to return. The merged [configuration registration](https://github.com/gajo357/dsharplang/pull/597), [profile selector](https://github.com/gajo357/dsharplang/pull/596), [approved process reads](https://github.com/gajo357/dsharplang/pull/574) and [domain validation](https://github.com/gajo357/dsharplang/pull/573) provide the internal resolution path. [#253](https://github.com/gajo357/dsharplang/pull/253) enables the runtime and its tests.
+
+1. Thread an optional caller cancellation token through `ConfigurationRegistration.ResolveProcess`, the profile and process resolvers, and `ConfigurationFileResolver.Resolve`. Check it before source acquisition, between approved process reads and file acquisitions, around typed binding and after domain validation. When the caller token is canceled, raise its standard cancellation exception before returning a snapshot.
+2. Preserve existing source order, caller-supplied captured-value behavior and redacted failure diagnostics. A reader or validator exception remains a redacted failure if the caller token is active. Cancellation can be observed when synchronous operations return. In-flight kernel I/O and caller callbacks continue until they return.
+3. Add `tests/runtime-features/ConfigurationCancellationTests.cs` and update implementation status. Use controlled delegates and test-owned files. Host registration, admission and application lifecycle integration remain open.
+
+| #74 acceptance | Planned evidence |
+| --- | --- |
+| AC1 | A fresh resolution on a previously canceled registration still returns the typed effective snapshot. |
+| AC2 | An `OperationCanceledException` from a reader or validator while the caller token still permits work retains the existing redacted failure and schema path. |
+| AC3 | Cancellation before resolution prevents callbacks. Cancellation during an approved read stops later reads, and cancellation during validation prevents snapshot publication. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` on SDK 11.0.100 in byte-verified external archives. Compare prior guarded test identities and repeat the focused cases three times. Attempt `node .github/ai/verify-runtime.mjs <candidate> <reports>` from the exact trusted base and `node .github/ai/runtime-pilot.mjs <reports>` from the candidate. Require exact-head hosted isolation and genuine failure and recovery outcomes before merge.
+
+### Configuration cancellation verification
+
+- A canceled caller token prevented source callbacks and domain validation. Cancellation during the first approved read stopped the second read, whether the callback returned a value or threw. The returned cancellation exception carried the caller's token and omitted callback contents.
+- A real selected profile reached domain validation, where cancellation prevented the resolver from returning a snapshot. A fresh resolution returned the expected typed settings. Unrelated reader and validator exceptions retained the existing redacted diagnostics.
+- Runtime passed 2 baseline and 455 feature cases in guarded partitions of 290 and 165. All 452 prior feature identities remained. The three focused cases passed three further runs, and no fixture directory remained.
+- Compiler passed 18 baseline and 525 feature cases in guarded partitions of 295 and 230. All prior test identities remained.
+- Bootstrap, whitespace, documentation validation for 260 files and 659 local links, and all 130 automation checks passed. The full verifier, exact-base runtime verifier and candidate failure and recovery pilot reached the pinned SDK image pull and received `Forbidden` before isolation. Hosted exact-head isolation and both real pilot outcomes remain required.
+
 ## Capture immutable configuration registrations
 
 Base `6abb9ca2548fc140493c3e817ede1f0283ee5b72` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and [DEC-07](DEC-07.md#proposed-configuration-and-secret-resolution) require code-based configuration registration and an immutable typed snapshot. The merged [nested environment bindings](https://github.com/gajo357/dsharplang/pull/595) and [profile selection](https://github.com/gajo357/dsharplang/pull/596) already resolve caller-provided inputs. Those inputs must stay fixed between registration and resolution, even if the caller later reuses its declaration arrays or defaults buffer. [#253](https://github.com/gajo357/dsharplang/pull/253) enables the package-free runtime and additive tests on SDK 11.0.100.

@@ -23,7 +23,7 @@ internal sealed class ConfigurationRegistration
     }
 
     internal (JsonScalarRecord? Snapshot, ConfigurationResolutionError? Error) ResolveProcess(
-        string? profileName, Func<string, string?>? readVariable = null) =>
+        string? profileName, Func<string, string?>? readVariable = null, CancellationToken cancellationToken = default) =>
         ConfigurationProfileResolver.ResolveProcess(schema, profileName, profiles, bindings, baseJson, defaults,
-            validateDomain, readVariable);
+            validateDomain, readVariable, cancellationToken);
 }
