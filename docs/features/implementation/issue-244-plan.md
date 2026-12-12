@@ -16,6 +16,13 @@ Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/v
 
 Production host and actor registration, generated D# lifetime enforcement and durable work remain separate. This verifies the pinned test data source's configured session settings and temporary table behavior.
 
+### Pooled session reset verification
+
+- The first borrower read its changed session application name and a row in its temporary table after the setup batch completed. The next borrower received the same backend, and its first query returned the configured application name and confirmed the table was absent.
+- Pinned PostgreSQL 17.12 and Npgsql 11.0.0 passed 1 baseline and 20 feature cases on the exact base, and 1 baseline and 21 on the candidate. The candidate retained all 20 prior feature identities. The new case passed three focused repeats. Both test-owned server containers were removed and verified absent.
+- Standalone runtime verification passed 2 baseline and 458 feature cases in guarded partitions. Standalone compiler verification passed 18 baseline and 525 feature cases in guarded partitions. Both retained all prior test identities.
+- Bootstrap, whitespace checks, documentation validation for 260 files and 661 local links, and all 130 automation checks passed. The full verifier, exact-base isolated PostgreSQL verifier and candidate failure and recovery pilot received `Forbidden` while pulling the pinned SDK image before isolated execution. Exact-head hosted checks and both real pilot outcomes remain required.
+
 ## Release a partially consumed PostgreSQL reader before returning a borrow
 
 Base `8904187e478329c39933f6bd01b8751e61f05b96` on `main`. [#244](https://github.com/gajo357/dsharplang/issues/244) requires scoped readers and transactions using the selected provider. The merged [PostgreSQL/Npgsql decision](https://github.com/gajo357/dsharplang/pull/483) and [pinned optional setup](https://github.com/gajo357/dsharplang/pull/486) provide a real Npgsql 11.0.0 and PostgreSQL 17.12 test boundary. [#492](https://github.com/gajo357/dsharplang/pull/492) already verifies pool reuse after a command fault or cancellation. This slice exercises an active reader with unread rows and a later result set.
