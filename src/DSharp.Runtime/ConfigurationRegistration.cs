@@ -1,0 +1,29 @@
+namespace DSharp.Runtime;
+
+internal sealed class ConfigurationRegistration
+{
+    private readonly JsonScalarRecordSchema schema;
+    private readonly ConfigurationFileProfile[] profiles;
+    private readonly ConfigurationEnvironmentBinding[] bindings;
+    private readonly ConfigurationJsonFile? baseJson;
+    private readonly ReadOnlyMemory<byte>? defaults;
+    private readonly Func<JsonScalarRecord, ConfigurationDomainRejection?>? validateDomain;
+
+    internal ConfigurationRegistration(JsonScalarRecordSchema schema, ReadOnlySpan<ConfigurationFileProfile> profiles,
+        ReadOnlySpan<ConfigurationEnvironmentBinding> bindings, ConfigurationJsonFile? baseJson = null,
+        ReadOnlyMemory<byte>? defaults = null, Func<JsonScalarRecord, ConfigurationDomainRejection?>? validateDomain = null)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+        this.schema = schema;
+        this.profiles = profiles.ToArray();
+        this.bindings = bindings.ToArray();
+        this.baseJson = baseJson;
+        this.defaults = defaults is { } bytes ? new ReadOnlyMemory<byte>(bytes.ToArray()) : null;
+        this.validateDomain = validateDomain;
+    }
+
+    internal (JsonScalarRecord? Snapshot, ConfigurationResolutionError? Error) ResolveProcess(
+        string? profileName, Func<string, string?>? readVariable = null) =>
+        ConfigurationProfileResolver.ResolveProcess(schema, profileName, profiles, bindings, baseJson, defaults,
+            validateDomain, readVariable);
+}

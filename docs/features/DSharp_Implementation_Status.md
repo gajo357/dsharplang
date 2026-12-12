@@ -32,7 +32,10 @@ Sibling overrides merge with settings from lower layers. Invalid and overlapping
 bindings fail before process reads, and nested value diagnostics show only the
 declared path. An internal profile resolver selects a caller-declared environment
 JSON file by explicit name before acquiring configuration sources. Invalid or
-duplicate declarations and unknown profiles return redacted diagnostics. Host
+duplicate declarations and unknown profiles return redacted diagnostics.
+Internal configuration registrations copy profile and key declarations and
+default bytes before source resolution. Tests cover caller mutation, independent
+registrations and preserved file and default errors. Production host
 registration and startup admission remain pending.
 
 The #9 setup adds a managed runtime project and test-only manual clock and
