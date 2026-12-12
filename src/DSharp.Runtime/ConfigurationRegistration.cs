@@ -18,7 +18,7 @@ internal sealed class ConfigurationRegistration
         this.profiles = profiles.ToArray();
         this.bindings = bindings.ToArray();
         this.baseJson = baseJson;
-        this.defaults = defaults is { } bytes ? new ReadOnlyMemory<byte>(bytes.ToArray()) : null;
+        if (defaults is { } bytes) this.defaults = bytes.ToArray();
         this.validateDomain = validateDomain;
     }
 
