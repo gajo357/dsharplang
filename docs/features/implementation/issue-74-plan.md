@@ -1,5 +1,29 @@
 # Issue #74 — Layered configuration snapshot
 
+## Select a declared configuration profile before reading sources
+
+Base `a1228c5a2594cebbc4331f1b0c79bdc8ea22732f` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) requires explicit typed source selection and redacted failures. The [adopted DEC-07 configuration rules](DEC-07.md#proposed-configuration-and-secret-resolution) make the environment name and permitted file locations caller inputs. The merged [explicit file resolver](https://github.com/gajo357/dsharplang/pull/571), [approved process reads](https://github.com/gajo357/dsharplang/pull/574), and [nested environment bindings](https://github.com/gajo357/dsharplang/pull/595) supply the actual resolution path. [#253](https://github.com/gajo357/dsharplang/pull/253) enables the runtime and additive test files.
+
+1. Add `src/DSharp.Runtime/ConfigurationProfileResolver.cs`. Accept an explicit profile name and caller-declared pairing of names with optional environment JSON file descriptors. Check the entire set for invalid and duplicate names before any acquisition. Select one descriptor by exact name, then delegate to the existing file, process key and domain resolvers. The name never determines a filesystem path.
+2. Extend the internal `ConfigurationResolutionError` in `src/DSharp.Runtime/ConfigurationFileResolver.cs` with typed profile failures. Report invalid or unknown selections and invalid or duplicate declarations without retaining names, paths or values. Keep current file, binding and domain diagnostics and source precedence.
+3. Add `tests/runtime-features/ConfigurationProfileTests.cs` and update implementation status. Use only real files in temporary fixture directories and an explicit test process reader. Leave production profile registration and startup admission open.
+
+| #74 acceptance | Planned evidence |
+| --- | --- |
+| AC1 | A named profile chooses only its declared environment file. Defaults, base JSON, that file and approved process keys produce the expected typed snapshot. |
+| AC2 | Unknown, invalid and ambiguous profile inputs produce typed, redacted failures. Selected file and domain errors retain their existing diagnostics. |
+| AC3 | Rejected registration performs no source reads or domain validation. A missing optional file falls through, while a missing required file or invalid present file returns no snapshot. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` on SDK 11.0.100 in byte-verified external archives. Compare prior test identities and repeat the focused cases three times. Attempt `node .github/ai/verify-runtime.mjs <candidate> <reports>` from the exact trusted base and `node .github/ai/runtime-pilot.mjs <reports>` from the candidate. Require exact-head hosted isolation and real failure and recovery evidence before merge.
+
+### Configuration profile verification
+
+- The selected profile used its declared JSON file and retained the base-only region. The approved process key overrode the port, and the domain validator saw the final typed snapshot. A domain rejection returned the existing schema path. The unused profile's malformed file did not affect resolution.
+- Seven invalid or ambiguous selections and declarations returned typed failures before any source read or domain validation. Selecting no file or a missing optional file preserved defaults. A missing required file and malformed present optional file each returned a redacted layer error and no snapshot.
+- Standalone runtime verification passed 2 baseline and 450 feature cases in guarded partitions of 290 and 160. All 447 prior feature identities were retained. The three new cases passed three focused repeats, and no fixture directories remained.
+- Standalone compiler verification passed 18 baseline and 525 feature cases in guarded partitions of 295 and 230, preserving all prior identities.
+- Bootstrap, whitespace, documentation validation for 260 files and 657 local links, and all 130 automation checks passed. The local full verifier, exact-base runtime verifier and proposed failure and recovery pilot received `Forbidden` at the pinned SDK image pull before isolated execution. Exact-head hosted isolation and both real pilot outcomes remain required.
+
 ## Bind approved environment keys to nested configuration fields
 
 Base `7e47c4b5b4ebf130cba58d7da72c724959174671` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) requires explicitly typed sources and redacted diagnostics. The [adopted DEC-07 configuration rules](DEC-07.md#proposed-configuration-and-secret-resolution) specify recursive settings merges and reject ambiguous bindings. The merged [environment mapper](https://github.com/gajo357/dsharplang/pull/572), [approved process reads](https://github.com/gajo357/dsharplang/pull/574) and [nested domain diagnostics](https://github.com/gajo357/dsharplang/pull/594) provide the existing internal entry points. [#253](https://github.com/gajo357/dsharplang/pull/253) enables the package-free runtime and additive tests.
