@@ -13,7 +13,8 @@ internal readonly record struct ConfigurationDomainError(ConfigurationDomainProb
 
 internal readonly record struct ConfigurationResolutionError(
     ConfigurationLayer? Layer, ConfigurationFileProblem? FileProblem, JsonScalarError? BindingError,
-    ConfigurationEnvironmentError? EnvironmentError = null, ConfigurationDomainError? DomainError = null);
+    ConfigurationEnvironmentError? EnvironmentError = null, ConfigurationDomainError? DomainError = null,
+    ConfigurationProfileProblem? ProfileProblem = null);
 
 internal static class ConfigurationFileResolver
 {

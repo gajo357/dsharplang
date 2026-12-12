@@ -30,7 +30,10 @@ binding set. Tests cover real process values, absent and empty keys, and redacte
 read failures. Approved keys can also target declared nested record fields.
 Sibling overrides merge with settings from lower layers. Invalid and overlapping
 bindings fail before process reads, and nested value diagnostics show only the
-declared path. Application source selection and startup integration remain pending.
+declared path. An internal profile resolver selects a caller-declared environment
+JSON file by explicit name before acquiring configuration sources. Invalid or
+duplicate declarations and unknown profiles return redacted diagnostics. Host
+registration and startup admission remain pending.
 
 The #9 setup adds a managed runtime project and test-only manual clock and
 scripted randomness harness. #267 adds a typed dispatcher interface, route and
