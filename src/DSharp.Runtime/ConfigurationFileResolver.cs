@@ -27,6 +27,8 @@ internal static class ConfigurationFileResolver
     {
         ArgumentNullException.ThrowIfNull(schema);
         cancellationToken.ThrowIfCancellationRequested();
+        var invalidDeclaration = ValidateDeclarations(baseJson, environmentJson);
+        if (invalidDeclaration is not null) return (null, invalidDeclaration);
         var baseFailure = Read(baseJson, ConfigurationLayer.BaseJson, cancellationToken, out var baseBytes);
         cancellationToken.ThrowIfCancellationRequested();
         if (baseFailure is not null) return (null, baseFailure);
@@ -82,6 +84,19 @@ internal static class ConfigurationFileResolver
     private static (JsonScalarRecord?, ConfigurationResolutionError?) DomainFailure(ConfigurationDomainProblem problem, string path = "$") =>
         (null, new ConfigurationResolutionError(null, null, null, DomainError: new(problem, path)));
 
+    internal static ConfigurationResolutionError? ValidateDeclarations(ConfigurationJsonFile? baseJson,
+        ConfigurationJsonFile? environmentJson) =>
+        ValidateDeclaration(baseJson, ConfigurationLayer.BaseJson) ??
+        ValidateDeclaration(environmentJson, ConfigurationLayer.EnvironmentJson);
+
+    private static ConfigurationResolutionError? ValidateDeclaration(ConfigurationJsonFile? input, ConfigurationLayer layer)
+    {
+        if (input is not { } file) return null;
+        if (string.IsNullOrWhiteSpace(file.Path) || file.Path.Contains('\0') || !Path.IsPathFullyQualified(file.Path))
+            return new(layer, ConfigurationFileProblem.InvalidPath, null);
+        return file.MaximumBytes is <= 0 ? new(layer, ConfigurationFileProblem.InvalidSizeLimit, null) : null;
+    }
+
     private static ConfigurationResolutionError? Read(ConfigurationJsonFile? input, ConfigurationLayer layer,
         CancellationToken cancellationToken, out ReadOnlyMemory<byte>? bytes)
     {
@@ -89,10 +104,6 @@ internal static class ConfigurationFileResolver
         if (input is not { } file) return null;
         try
         {
-            if (string.IsNullOrWhiteSpace(file.Path) || !Path.IsPathFullyQualified(file.Path))
-                return new(layer, ConfigurationFileProblem.InvalidPath, null);
-            if (file.MaximumBytes is <= 0)
-                return new(layer, ConfigurationFileProblem.InvalidSizeLimit, null);
             byte[] content;
             if (file.MaximumBytes is { } limit)
             {
