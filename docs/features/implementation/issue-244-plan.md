@@ -16,6 +16,13 @@ Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/v
 
 Production host binding, generated D# ownership and durable execution remain open.
 
+### PostgreSQL reader cancellation verification
+
+- The reader consumed the first field and remained pending while its exact backend waited on the fixture's other connection. The read completed as canceled. After the reader and batch were disposed and the owner rolled back, a new borrow used the same backend and returned the original committed value.
+- Pinned PostgreSQL 17.12 and Npgsql 11.0.0 passed 1 baseline and 24 feature cases on the exact base, and 1 baseline and 25 on the candidate. The candidate retained all 24 prior feature identities. The new case passed three focused repeats, and both test-owned servers were removed and verified absent.
+- Standalone runtime passed 2 baseline and 461 feature cases. Standalone compiler passed 18 baseline and 525 feature cases. Both retained all prior test identities in guarded reports.
+- Bootstrap, whitespace and documentation validation for 260 files and 665 local links passed. The initial full verifier hit the inventory example's 170-second subprocess timeout. All 130 unchanged trusted automation checks passed on rerun with `--test-concurrency=2`. The separately invoked trusted compiler verifier, exact-base isolated PostgreSQL verifier and candidate failure and recovery pilot received `Forbidden` while pulling the pinned SDK image before isolation. Exact-head hosted checks and both real pilot outcomes remain required.
+
 ## Cancel a waiting PostgreSQL pool acquisition
 
 Base `6f393247caf2dfddd27ab3988c57753136d55e9c` on `main`. [#244](https://github.com/gajo357/dsharplang/issues/244) and the [adopted resource decision](issue-77-decision.md#accepted-boundaries) require isolated borrowed connections and cleanup on cancellation. The merged [provider decision](https://github.com/gajo357/dsharplang/pull/483) and [optional setup](https://github.com/gajo357/dsharplang/pull/486) provide the locked Npgsql 11.0.0 project and disposable PostgreSQL 17.12 server. [#492](https://github.com/gajo357/dsharplang/pull/492) tests cancellation of an active SQL command and [#602](https://github.com/gajo357/dsharplang/pull/602) tests transaction disposal during application cancellation. This slice exercises cancellation before acquiring a pool slot.
