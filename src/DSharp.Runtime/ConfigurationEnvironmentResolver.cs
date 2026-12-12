@@ -81,6 +81,10 @@ internal static class ConfigurationEnvironmentResolver
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+        var invalidFile = ConfigurationFileResolver.ValidateDeclarations(baseJson, environmentJson);
+        if (invalidFile is not null) return (null, invalidFile);
+
         if (processReader is not null)
         {
             var values = new List<KeyValuePair<string, string>>();

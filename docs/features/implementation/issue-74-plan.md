@@ -1,5 +1,29 @@
 # Issue #74 — Layered configuration snapshot
 
+## Validate selected file declarations before reading configuration sources
+
+Base `6fde6a66ec095daaf0769ab8a5d1debe61cd3b8a` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 configuration decision](DEC-07.md#proposed-configuration-and-secret-resolution) require explicit permitted file descriptors and redacted failures. The merged [file resolver](https://github.com/gajo357/dsharplang/pull/571), [file limits](https://github.com/gajo357/dsharplang/pull/599), and [registered captures](https://github.com/gajo357/dsharplang/pull/607) supply the existing paths. Process lookup and supplied enumeration currently run before either file declaration is checked. A malformed selected declaration can therefore trigger unnecessary source access or have its error masked by acquisition failure.
+
+1. Extract shared declaration validation in `src/DSharp.Runtime/ConfigurationFileResolver.cs`. Check the selected base and profile descriptors in order before attempting to open either file. Report existing typed path and limit errors with the corresponding layer. Check relative or blank paths and embedded nulls without opening a path. File access and content failures continue to be diagnosed while reading each valid descriptor.
+2. In `src/DSharp.Runtime/ConfigurationEnvironmentResolver.cs`, perform the same check after profile and binding selection and before process lookup or supplied enumeration. Preserve cancellation and the precedence of successfully acquired layers. Validate only the chosen profile's file descriptor. Host registration and production startup admission remain open.
+3. Add `tests/runtime-features/ConfigurationFileDeclarationTests.cs` and update implementation status. [#253](https://github.com/gajo357/dsharplang/pull/253) supplies the package-free runtime and additive test suite on .NET SDK 11.0.100.
+
+| #74 acceptance | Planned evidence |
+| --- | --- |
+| AC1 | A resolvable selected profile uses its approved process value and ignores file descriptors of other profiles. Existing tests verify the four-layer precedence. |
+| AC2 | An invalid base limit, selected relative path or absolute path containing a null retains its redacted layer and error category. |
+| AC3 | Invalid selected metadata prevents process lookup, capture enumeration, opening other files and validation. A declaration error takes precedence over source acquisition errors. |
+
+Run the failing regression cases on exact main with only the new test file overlaid. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives. Compare prior guarded test identities, repeat the focused tests three times, and attempt the exact-base isolated runtime verifier and candidate failure and recovery pilot. Require all five exact-head hosted jobs and genuine isolated pilot evidence before merge.
+
+### File declaration verification
+
+- Exact main with only the new tests returned environment acquisition errors for invalid file limits in both acquisition modes. Direct resolution stopped at a missing base file before checking the invalid selected profile declaration. The valid selection control passed.
+- The candidate returned the existing file declaration errors before invoking a process reader or acquiring a supplied enumerator. A malformed absolute path with an embedded null and a relative selected path reported only their layer and error kind. The valid profile still used its approved override when a different profile had an unusable file declaration.
+- Standalone runtime verification passed 2 baseline and 476 feature cases in guarded partitions of 290 and 186. All 472 prior feature identities remained. Each of the four new cases passed three additional runs, and the disposable file fixtures were removed.
+- Standalone compiler verification passed 18 baseline and 525 feature cases in guarded partitions of 295 and 230. All prior identities remained.
+- Bootstrap, whitespace, documentation validation for 260 files and 670 local links, and all 130 trusted automation checks passed. The full verifier, exact-base isolated runtime verifier and candidate runtime pilot received `Forbidden` pulling the pinned SDK image before isolated tests. Exact-head hosted isolation and both real pilot outcomes remain required.
+
 ## Read UTF-8 configuration files with a leading byte order mark
 
 Base `bd949cf84c1168200f511394d5b88831abf8d1ea` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 configuration decision](DEC-07.md#proposed-configuration-and-secret-resolution) require explicit JSON file sources and redacted failures. The merged [file resolver](https://github.com/gajo357/dsharplang/pull/571) forwards the entire file to the strict JSON codec, so valid settings written with a UTF-8 byte order mark fail at the file boundary. [RFC 8259 §8.1](https://www.rfc-editor.org/rfc/rfc8259#section-8.1) permits readers to ignore a leading mark for interoperability. The merged [file limit](https://github.com/gajo357/dsharplang/pull/599) applies to all on-disk bytes. [#253](https://github.com/gajo357/dsharplang/pull/253) enables the package-free runtime and additive tests on SDK 11.0.100.

@@ -51,6 +51,8 @@ and its EOF probe. Tests cover stopping further reads and withholding bytes
 when the caller cancels during a read.
 Explicit JSON files accept one leading UTF-8 byte order mark. The raw byte
 limit includes it. Defaults and supplied environment JSON retain strict decoding.
+Base and selected profile file declarations are checked before environment or
+file acquisition. Rejected declarations report only their layer and problem.
 Production host registration and startup admission remain pending.
 
 The #9 setup adds a managed runtime project and test-only manual clock and
