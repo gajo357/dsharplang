@@ -1,5 +1,21 @@
 # Issue #74 — Layered configuration snapshot
 
+## Resolve captured environment values through a registered profile
+
+Base `453db42978ce62f8d129e77b946bd065c135f571` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 configuration decision](DEC-07.md#proposed-configuration-and-secret-resolution) require explicit source selection, typed precedence, and redacted failures. [Registered profiles](https://github.com/gajo357/dsharplang/pull/596), [immutable registration](https://github.com/gajo357/dsharplang/pull/597), and [redacted explicit captures](https://github.com/gajo357/dsharplang/pull/606) are merged. The registration currently accepts only process-based acquisition even when its host already has the captured values. [#253](https://github.com/gajo357/dsharplang/pull/253) enables the package-free runtime and additive tests on SDK 11.0.100.
+
+1. Add an internal captured-input entry point to `src/DSharp.Runtime/ConfigurationRegistration.cs`. Use the same profile-validation and selection logic in `ConfigurationProfileResolver.cs` for both entry points. Resolve supplied keys through `ConfigurationEnvironmentResolver.cs` with the existing exact key matching, declared conversions, redaction, and layer precedence.
+2. Pass through the caller's cancellation token. Observe it before opening the capture, around enumeration and after disposal, then pass it to the existing file and typed resolver. Dispose the enumerator before returning. Preserve the redacted failure for unrelated enumerator exceptions.
+3. Add `tests/runtime-features/ConfigurationRegisteredCaptureTests.cs` and update implementation status. Production host registration and startup admission remain outside this slice.
+
+| #74 acceptance | Planned evidence |
+| --- | --- |
+| AC1 | Resolve an explicit profile through real base and selected JSON files plus a caller capture. An absent capture key leaves the selected file value intact even if the process defines that key. |
+| AC2 | An unknown profile performs no capture acquisition. An unapproved captured key returns its redacted environment error without a snapshot or validation. |
+| AC3 | Cancel during capture advancement and verify no current-value read, one disposal, the original caller token, and no domain validation. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` on SDK 11.0.100 in byte-verified external archives. Compare guarded report identities and repeat the focused tests three times. Attempt the trusted exact-base runtime verifier and the proposed failure and recovery pilot. Require exact-head hosted isolation and real pilot outcomes before merge.
+
 ## Redact failures from an explicitly captured environment
 
 Base `52fe84916e9b6ca8fb34977810bc3e73508fa8c4` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 configuration decision](DEC-07.md#proposed-configuration-and-secret-resolution) require redacted source failures and publication only after successful binding. The merged [captured environment resolver](https://github.com/gajo357/dsharplang/pull/572) accepts a caller-supplied sequence. Its enumerator can throw during acquisition, iteration, value access or disposal. The merged [process environment resolver](https://github.com/gajo357/dsharplang/pull/574) already defines a redacted acquisition error. [#253](https://github.com/gajo357/dsharplang/pull/253) enables the runtime and additive tests with SDK 11.0.100.
