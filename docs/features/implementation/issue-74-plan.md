@@ -1,5 +1,29 @@
 # Issue #74 — Layered configuration snapshot
 
+## Bound selected configuration file reads
+
+Base `a4a18db9a40a815f61c3a4637d414bd7ba8bec22` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and [DEC-07](DEC-07.md#proposed-configuration-and-secret-resolution) require explicit file sources, typed redacted failures and a validated snapshot. [File loading](https://github.com/gajo357/dsharplang/pull/571), [profile selection](https://github.com/gajo357/dsharplang/pull/596) and [cancellation checkpoints](https://github.com/gajo357/dsharplang/pull/598) are merged. The source descriptor currently reads an entire file before checking its contents. A caller can opt into a size limit in the existing file descriptor. [#253](https://github.com/gajo357/dsharplang/pull/253) enables the package-free runtime and additive tests on SDK 11.0.100.
+
+1. Add optional `MaximumBytes` on the internal `ConfigurationJsonFile` descriptor in `src/DSharp.Runtime/ConfigurationFileResolver.cs`. Reject a nonpositive declared limit. Keep existing read behavior when the caller omits the limit.
+2. On the bounded path, read up to the positive limit with a single EOF probe to distinguish exact-fit and oversized input. Preserve missing optional files, required-source errors, cancellation checkpoints and redacted diagnostics. Leave production host admission and any public declaration syntax open.
+3. Add real-file tests under `tests/runtime-features/ConfigurationFileLimitTests.cs` and update implementation status.
+
+| #74 acceptance | Planned evidence |
+| --- | --- |
+| AC1 | Resolve an explicitly selected UTF-8 file at its exact byte limit across multiple reads and bind its typed value. |
+| AC2 | An oversized base file or selected optional file fails with only its layer and error kind. A nonpositive limit returns a typed declaration failure. |
+| AC3 | A present oversized optional source yields no snapshot and does not run domain validation. After removing it, the same registration resolves its lower layers. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` on SDK 11.0.100 in byte-verified external archives. Retain all prior test identities, repeat the focused cases three times, and attempt the trusted exact-base runtime verifier and candidate failure and recovery pilot. Require exact-head hosted isolation and both real pilot outcomes before merge.
+
+### Configuration file limit verification
+
+- A selected UTF-8 file spanning more than one read resolved at its exact byte limit. The same file reported a base-JSON size error at its shorter character count.
+- An oversized optional source returned an environment-JSON size error before parsing or domain validation. After that file was removed, the same registration resolved its defaults. Zero and negative limits returned a typed base-JSON declaration error.
+- Standalone runtime verification passed 2 baseline and 458 feature cases in guarded partitions. All 455 prior feature identities were retained. The three new cases passed three additional runs and left no fixture directories.
+- Standalone compiler verification passed 18 baseline and 525 feature cases in guarded partitions, retaining all prior test identities.
+- Bootstrap, whitespace, documentation validation for 260 files and 660 local links, and all 130 automation checks passed. The full verifier, exact-base runtime verifier and proposed failure and recovery pilot received `Forbidden` while pulling the pinned SDK image before isolated tests. Exact-head hosted isolation and both real pilot outcomes remain required.
+
 ## Observe cancellation before publishing a configuration snapshot
 
 Base `4aadc0cacb54845b3f9f9b7ca7db95efb6f69516` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) requires validated configuration before startup admission. The [adopted DEC-07 startup rules](DEC-07.md#proposed-dependency-graph-and-startup) stop dependent initialization after startup cancellation and wait for acquired work to return. The merged [configuration registration](https://github.com/gajo357/dsharplang/pull/597), [profile selector](https://github.com/gajo357/dsharplang/pull/596), [approved process reads](https://github.com/gajo357/dsharplang/pull/574) and [domain validation](https://github.com/gajo357/dsharplang/pull/573) provide the internal resolution path. [#253](https://github.com/gajo357/dsharplang/pull/253) enables the runtime and its tests.

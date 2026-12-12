@@ -38,8 +38,10 @@ default bytes before source resolution. Tests cover caller mutation, independent
 registrations and preserved file and default errors. Caller cancellation is
 observed between configuration source reads and around validation. Tests cover
 early cancellation, stopping later process reads and withholding a snapshot
-after cancellation during validation. Production host registration and startup
-admission remain pending.
+after cancellation during validation. Callers can set a byte limit on a selected
+configuration file. Tests cover the exact UTF-8 boundary, redacted rejection of
+oversized files before parsing, and fallback when an optional file is absent.
+Production host registration and startup admission remain pending.
 
 The #9 setup adds a managed runtime project and test-only manual clock and
 scripted randomness harness. #267 adds a typed dispatcher interface, route and

@@ -2,9 +2,9 @@ using System.Collections.Immutable;
 
 namespace DSharp.Runtime;
 
-internal readonly record struct ConfigurationJsonFile(string Path, bool Required);
+internal readonly record struct ConfigurationJsonFile(string Path, bool Required, int? MaximumBytes = null);
 
-internal enum ConfigurationFileProblem { InvalidPath, Missing, AccessDenied, ReadFailed }
+internal enum ConfigurationFileProblem { InvalidPath, Missing, AccessDenied, ReadFailed, InvalidSizeLimit, SizeLimitExceeded }
 
 internal readonly record struct ConfigurationDomainRejection(int? FieldIndex = null,
     ImmutableArray<int> ChildFieldIndices = default);
@@ -91,7 +91,18 @@ internal static class ConfigurationFileResolver
         {
             if (string.IsNullOrWhiteSpace(file.Path) || !Path.IsPathFullyQualified(file.Path))
                 return new(layer, ConfigurationFileProblem.InvalidPath, null);
-            bytes = File.ReadAllBytes(file.Path);
+            if (file.MaximumBytes is <= 0)
+                return new(layer, ConfigurationFileProblem.InvalidSizeLimit, null);
+            if (file.MaximumBytes is { } limit)
+            {
+                var content = ReadBounded(file.Path, limit);
+                if (content is null) return new(layer, ConfigurationFileProblem.SizeLimitExceeded, null);
+                bytes = content;
+            }
+            else
+            {
+                bytes = File.ReadAllBytes(file.Path);
+            }
             return null;
         }
         catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException)
@@ -110,5 +121,23 @@ internal static class ConfigurationFileResolver
         {
             return new(layer, ConfigurationFileProblem.InvalidPath, null);
         }
+    }
+
+    private static byte[]? ReadBounded(string path, int limit)
+    {
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 1);
+        Span<byte> chunk = stackalloc byte[4096];
+        using var content = new MemoryStream(Math.Min(limit, chunk.Length));
+        var remaining = limit;
+        while (remaining > 0)
+        {
+            var read = file.Read(chunk[..Math.Min(remaining, chunk.Length)]);
+            if (read == 0) break;
+            content.Write(chunk[..read]);
+            remaining -= read;
+        }
+
+        // One probe distinguishes EOF at the limit from an oversized source.
+        return remaining == 0 && file.ReadByte() != -1 ? null : content.ToArray();
     }
 }
