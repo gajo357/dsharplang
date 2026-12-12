@@ -1,5 +1,21 @@
 # Issue #244: scoped database resource for actors
 
+## Cancel a waiting PostgreSQL pool acquisition
+
+Base `6f393247caf2dfddd27ab3988c57753136d55e9c` on `main`. [#244](https://github.com/gajo357/dsharplang/issues/244) and the [adopted resource decision](issue-77-decision.md#accepted-boundaries) require isolated borrowed connections and cleanup on cancellation. The merged [provider decision](https://github.com/gajo357/dsharplang/pull/483) and [optional setup](https://github.com/gajo357/dsharplang/pull/486) provide the locked Npgsql 11.0.0 project and disposable PostgreSQL 17.12 server. [#492](https://github.com/gajo357/dsharplang/pull/492) tests cancellation of an active SQL command and [#602](https://github.com/gajo357/dsharplang/pull/602) tests transaction disposal during application cancellation. This slice exercises cancellation before acquiring a pool slot.
+
+1. Add `tests/postgres-business-features/PostgresPoolAcquisitionCancellationTests.cs`. Keep the one-slot pool occupied by an owner with a test-owned pending write. Start two additional borrows and verify both wait. Cancel the first queued request and await its canceled task while the other remains pending.
+2. Complete and commit a query in the owner's transaction, then return the connection. Verify the surviving request receives the same backend and sees the committed row. Bound all waits, dispose the test borrows and remove the owned table and server. Update implementation status.
+
+| #244 acceptance | Planned evidence |
+| --- | --- |
+| Keep concurrent scopes separate | Canceling a waiting acquisition leaves the sole owner able to execute and commit its transaction. |
+| Handle cancellation and return a usable connection | The other pending acquisition remains active and receives the expected backend after the owner closes. Its query sees the committed row. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, `bash scripts/verify-postgres-business.sh` on exact base and candidate, and `git diff --check` on SDK 11.0.100 in byte-verified external archives. Compare guarded report identities. Repeat the focused PostgreSQL case three times and verify server cleanup. Attempt the trusted exact-base PostgreSQL verifier and candidate failure and recovery pilot. Exact-head hosted isolation and real failure and recovery outcomes remain required before merge.
+
+Production host registration, generated D# ownership and durable execution remain separate.
+
 ## Roll back uncommitted PostgreSQL changes when an application scope unwinds
 
 Base `a986c94a867c91c3fac6c66e7e921ee4c5caee82` on `main`. [#244](https://github.com/gajo357/dsharplang/issues/244) requires releasing transactions after failures and cancellations. The [adopted resource decision](issue-77-decision.md#accepted-boundaries), [selected driver](https://github.com/gajo357/dsharplang/pull/483) and [pinned provider setup](https://github.com/gajo357/dsharplang/pull/486) provide the current test boundary. [#492](https://github.com/gajo357/dsharplang/pull/492) verifies explicit rollback after a failed or canceled database command. This slice exercises disposing an uncommitted transaction after completed SQL, when application control flow faults or observes cancellation.
