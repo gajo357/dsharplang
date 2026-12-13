@@ -1,5 +1,22 @@
 # Issue 45: Scoped resource lifetime
 
+## Select a completed owned scope with an exhaustive match
+
+Base `510962d9274a612e7ddef7daf4cd78efeb6e636d` on `main`. Issue #45 keeps ordinary awaited resource work legal before a later Invoke. The exact landed CLI reports `DS2047` when an immutable request carries a union and each arm acquires and completes its own checked resource scope. An arm can use its payload to open or read the selected resource. PR #624 allows an immutable conditional to choose between completed scopes, and #575 checks immutable match arms inside one scope. The scoped lifetime, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#624](https://github.com/gajo357/dsharplang/pull/624) [#575](https://github.com/gajo357/dsharplang/pull/575) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, apply the existing immutable scrutinee, pattern and guard proof to an exhaustive match that initializes a local before Invoke. Check each arm as a completed owned scope with its own lexical bindings. Preserve acquisition, immediate-await, receiver, result and live actor-wait rules.
+2. Add `tests/features/MatchedOwnedScopeSelectionTests.cs` and update the implementation status. Exercise guarded and unguarded arms with different owned factories and an arm payload used for checked acquisition or operation. Use the existing lowering and a recording dispatcher.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Permit ordinary awaits before an actor wait | Each selected arm produces its own immutable result and releases before one Invoke. An unselected faulting factory or operation remains unused. |
+| Keep ownership and bindings lexical | Reject an unproven scrutinee, guard or factory argument, an unchecked arm, an escaping handle, a live actor wait and an arm-local binding after the match. Exhaustiveness remains required. |
+| Preserve acquisition and release semantics | A failed acquisition has no cleanup. Selected operation and release faults prevent Invoke, with release failure taking precedence. |
+
+Compare exact landed and candidate CLIs on the same source. Run the focused generated test with adjacent scope and match coverage, repeat the new case three times, and check fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare all prior guarded test identities and attempt trusted exact-base isolated runtime verification and the candidate failure and recovery pilot.
+
+Production provider binding and the replacement declarations needed for fixture migration have separate prerequisites. [#240](https://github.com/gajo357/dsharplang/issues/240)
+
 ## Choose a completed owned scope before actor Invoke
 
 Base `4dff451ed7f0bf6bce8adc4fdac57609844b9981` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) keeps ordinary scoped awaits legal before a later Invoke. [#422](https://github.com/gajo357/dsharplang/pull/422) supports directly acquired owned factories. [#570](https://github.com/gajo357/dsharplang/pull/570) selects operations within one acquired scope. The landed CLI reports DS2047 when an immutable request field chooses which of two complete owned scopes to acquire and bind to a Handle local. That selection keeps the unused resource unopened. Prerequisites [#17](https://github.com/gajo357/dsharplang/issues/17), [#22](https://github.com/gajo357/dsharplang/issues/22), [#41](https://github.com/gajo357/dsharplang/issues/41), [#43](https://github.com/gajo357/dsharplang/issues/43) and [#44](https://github.com/gajo357/dsharplang/issues/44) are merged.
