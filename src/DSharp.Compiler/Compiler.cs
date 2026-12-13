@@ -4067,6 +4067,7 @@ public static class Binder
         // explicit signatures permit binding their bodies after the user code.
         inferenceOrder.AddRange(resultHelpers.Values);
         var functions = new List<BoundFunction>();
+        var handlesWithCompletedRelayScope = new HashSet<string>(StringComparer.Ordinal);
         var actorRoutes = new Dictionary<string, BoundActorRoute>(StringComparer.Ordinal);
         var messageContracts = new Dictionary<string, BoundMessageContract>(StringComparer.Ordinal);
         string MessageContractKey(TypeShape shape)
@@ -6535,7 +6536,8 @@ public static class Binder
                                 {
                                     var helper = context.Methods.Values.FirstOrDefault(item => item.Id == function.Name.Text);
                                     if (helper.Method is null || !helper.Method.IsAsync || helper.Method.Parameters.Count < 1 ||
-                                        handle.Method.Body.Statements.Count != 0 || handle.Method.Body.Bindings.Count != 0)
+                                        handle.Method.Body.Statements is not ([] or [ExpressionStatementSyntax { Expression: UsingSyntax }]) ||
+                                        handle.Method.Body.Bindings.Count != 0)
                                         return false;
                                     ExpressionSyntax handleResult = handle.Method.Body.Result;
                                     while (handleResult is GroupSyntax handleGroup) handleResult = handleGroup.Inner;
@@ -8379,6 +8381,15 @@ public static class Binder
                 continue;
             }
             var body = BindBlock(sourceBody, true, function.ReturnType.Text);
+            // Record the ownership proof before dispatcher effects are resolved across calls.
+            if (body.Block.Statements is [BoundExpressionStatement { Expression: BoundUsing { Type: "Unit" } relayScope }] &&
+                body.Block.Result is BoundAwait { Operand: BoundCall } &&
+                actorMethodsByBody.TryGetValue(function.Name.Text, out var relayOwner) &&
+                relayOwner.Methods.TryGetValue("Handle", out var relayHandle) && relayHandle.Id == function.Name.Text &&
+                FinishedActorResourceOperation(relayScope,
+                    new HashSet<string>(StringComparer.Ordinal) { relayHandle.Method.Parameters[0].Name.Text }))
+                handlesWithCompletedRelayScope.Add(function.Name.Text);
+
             bool CompletedOwnedSelection(BoundExpression value, ISet<string> allowed,
                 Func<BoundExpression, ISet<string>, bool> acceptsArm,
                 bool allowBranchSequence)
@@ -8538,16 +8549,15 @@ public static class Binder
         bool IsActorHandleRelay(BoundFunction owner, BoundCall call) =>
             actorMethodsByBody.TryGetValue(owner.Name, out var context) && context.Actor.Dependencies.Count == 0 &&
             context.Methods.TryGetValue("Handle", out var handle) && handle.Id == owner.Name &&
-            owner.Body is null && owner.Expression is BoundAwait awaited && ReferenceEquals(awaited.Operand, call) &&
-            (explicitAsyncSourceFunctions.Contains(call.Name) &&
-             call.Arguments.Count(argument => IsRelayInput(argument, handle.Method.Parameters[0].Name.Text)) == 1 &&
-             call.Arguments.All(argument => IsRelayInput(argument, handle.Method.Parameters[0].Name.Text) || IsRelayLiteral(argument)) ||
+            owner.Expression is BoundAwait awaited && ReferenceEquals(awaited.Operand, call) &&
+            call.Arguments.Count(argument => IsRelayInput(argument, handle.Method.Parameters[0].Name.Text)) == 1 &&
+            call.Arguments.All(argument => IsRelayInput(argument, handle.Method.Parameters[0].Name.Text) || IsRelayLiteral(argument)) &&
+            (owner.Body is null && explicitAsyncSourceFunctions.Contains(call.Name) ||
+             (owner.Body is null || handlesWithCompletedRelayScope.Contains(owner.Name)) &&
              context.Methods.Values.Any(item => item.Id == call.Name && item.Method.IsAsync) &&
              functionByName.TryGetValue(call.Name, out var helper) && helper.Parameters.Count >= 1 &&
              (helper.Body?.Result ?? helper.Expression) is BoundAwait { Operand: BoundActorInvocation } &&
-             call.Arguments.Count == helper.Parameters.Count &&
-             call.Arguments.Count(argument => IsRelayInput(argument, handle.Method.Parameters[0].Name.Text)) == 1 &&
-             call.Arguments.All(argument => IsRelayInput(argument, handle.Method.Parameters[0].Name.Text) || IsRelayLiteral(argument)));
+             call.Arguments.Count == helper.Parameters.Count);
         void WalkBound(object? node, Action<object, bool, bool> visit, bool immediateAwait = false, bool inLambda = false)
         {
             if (node is null or string) return;
