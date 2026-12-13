@@ -1,5 +1,22 @@
 # Issue 45: Scoped resource lifetime
 
+## Complete sequential owned scopes in one conditional branch
+
+Base `84054381d0968f7470887333d243e66446d5cb4f` on `main`. Issue #45 permits ordinary awaited resource work before a later actor Invoke. PR #618 accepts consecutive braced Unit scopes, and #628 accepts a checked Unit conditional that selects one completed scope. The landed compiler reports `DS2047` when the selected branch needs two consecutive scopes, for example when it must release one owned handle before opening the next. The lifetime, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#618](https://github.com/gajo357/dsharplang/pull/618) [#628](https://github.com/gajo357/dsharplang/pull/628) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the completed-scope proof for each direct braced Unit scope statement in a conditional statement branch. Require a proven immutable selector, normal branch completion and a final Unit or checked Unit scope result. At least one branch must contain checked work. Retain the existing syntax, branch-local binding, receiver and value initializer rules.
+2. Add `tests/features/ConditionalScopeSequenceTests.cs` and update the implementation status. Generated handlers put the two scopes on either side of an immutable conditional. Assert statement-only and scope-result forms, optional empty branches, both factories, ordered release and failure precedence.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Keep ordinary awaits legal before an actor wait | Each selected branch completes both separately owned scopes before one Invoke. An empty arm leaves both faulting factories unused. |
+| Retain lexical ownership and the wait boundary | Reject an unproven selector or acquisition argument, an unrelated statement, an unawaited operation, a receiver from the released scope and a live Invoke. |
+| Preserve release on fault and acquisition ownership | Failed acquisition releases nothing. A failed first operation or release prevents the second acquisition. A failed second operation or release prevents Invoke, and release faults take precedence. |
+
+Compare the landed and candidate CLIs on the same fixture. Run the new generated case with adjacent ownership cases, repeat it three times and check fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare guarded prior test identities and attempt trusted exact-base isolated runtime verification and the candidate failure and recovery pilot.
+
+Production provider binding and the replacement declarations needed for fixture migration have separate prerequisites. [#240](https://github.com/gajo357/dsharplang/issues/240)
+
 ## Select completed Unit scopes as Handle statements
 
 Base `08842c6472f649040df176a7e896e055bf0e2022` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) keeps ordinary awaited resource work legal before a later actor Invoke. [#618](https://github.com/gajo357/dsharplang/pull/618) accepts a directly written braced Unit scope as a statement. [#624](https://github.com/gajo357/dsharplang/pull/624) and [#627](https://github.com/gajo357/dsharplang/pull/627) check conditional and exhaustive-match selections for local initializers. A handler that needs only the effect of a selected operation should be able to write the selection as a Unit statement. An explicit empty Unit arm means no resource is acquired on that path. The lifetime, async and interface prerequisites are merged. [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
