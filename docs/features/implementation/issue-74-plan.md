@@ -1,5 +1,29 @@
 # Issue #74 — Layered configuration snapshot
 
+## Validate each configuration layer before acquiring the next
+
+Base `6d2604cd7f3b8d3155e81e2c1964ea3aebec7525` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 configuration decision](DEC-07.md#proposed-configuration-and-secret-resolution) require approved layer precedence and rejection of any invalid present source. [#569](https://github.com/gajo357/dsharplang/pull/569) applies defaults, base JSON, profile JSON and mapped environment values in order. [#610](https://github.com/gajo357/dsharplang/pull/610) checks declarations before acquisition, and [#613](https://github.com/gajo357/dsharplang/pull/613) checks environment values as they arrive. The current registration still acquires the environment before reading files, and reads both files before validating lower content. A later acquisition can therefore mask an earlier error and consume sources that cannot produce a usable snapshot. [#253](https://github.com/gajo357/dsharplang/pull/253) supplies the managed runtime and additive tests on SDK 11.0.100.
+
+1. In `src/DSharp.Runtime/ConfigurationLayerResolver.cs`, reuse the existing overlay in a per-resolution accumulator. Validate and apply each present source as it is acquired. Check required fields against the complete merged record.
+2. In `src/DSharp.Runtime/ConfigurationFileResolver.cs` and `ConfigurationEnvironmentResolver.cs`, keep selected declaration and key checks before acquisition. Apply defaults, then read and apply the base and selected files. Acquire and apply the approved environment values only after those layers pass. Return the typed redacted error for the first failing layer and observe cancellation between stages. Run domain callbacks only on a complete snapshot. Production host admission remains open.
+3. Add `tests/runtime-features/ConfigurationSourceOrderTests.cs` and update implementation status.
+
+| #74 acceptance | Planned evidence |
+| --- | --- |
+| AC1 | Four valid layers merge partial nested records and apply the environment override. Required fields may arrive from later layers. |
+| AC2 | Malformed defaults, malformed base JSON and a missing selected required file retain their redacted layer and problem. |
+| AC3 | A failed lower layer stops later file or environment acquisition and domain validation. The existing cancellation and descriptor checks remain covered. |
+
+Run the regression cases on exact main with only the new tests overlaid. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives. Compare prior test identities, repeat the focused cases three times and attempt exact-base isolated runtime verification and the candidate failure and recovery pilot. Require all five exact-head hosted checks and genuine isolated pilots before merge.
+
+### Ordered source verification
+
+- With only the additive tests on exact main, the missing base file masked malformed defaults. A later environment acquisition failure masked both an invalid base value and a missing selected required profile. The control with four valid layers passed.
+- The candidate reported each earlier error with its layer and redacted path or failure kind. It skipped a later capture or process callback when file resolution failed. The four-layer control retained the default region, combined required nested fields from both files, and applied the highest-precedence port before domain validation.
+- Standalone runtime verification passed 2 baseline and 491 feature cases in guarded partitions of 290 and 201. All 487 prior feature identities remained. Each of the four new cases passed three additional runs, and all disposable test directories were removed.
+- Standalone compiler verification passed 18 baseline and 525 feature cases in guarded partitions of 295 and 230. All prior test identities remained.
+- Bootstrap, whitespace, documentation validation for 260 files and 674 local links, and all 130 trusted automation checks passed. The full verifier, exact-base runtime verifier and candidate runtime pilot received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted isolation and both actual pilot outcomes remain required.
+
 ## Validate typed captured overrides before advancing the source
 
 Base `dd64a68831b9fd19c47280415cf733b7e250f3ba` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 configuration decision](DEC-07.md#proposed-configuration-and-secret-resolution) require typed redacted errors for invalid present values. [#607](https://github.com/gajo357/dsharplang/pull/607) supplies registered host captures, and [#612](https://github.com/gajo357/dsharplang/pull/612) supplies the per-value schema overlay for process inputs. A supplied enumerator can still advance after a typed-invalid first value, and an unrelated subsequent failure can replace its schema diagnostic. [#253](https://github.com/gajo357/dsharplang/pull/253) enables the managed runtime and additive tests on SDK 11.0.100.

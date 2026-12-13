@@ -13,8 +13,10 @@ indices are not durable identities or a public diagnostic contract.
 
 The [#74 configuration resolver](implementation/issue-74-plan.md) combines caller-supplied
 JSON layers in the adopted precedence order and decodes one immutable typed
-record. Tests cover nested fields, whole-array replacement, optional and explicit
-null values, and redacted rejection of invalid inputs. A caller can also supply
+record. It validates each layer before acquiring the next and checks required
+fields on the complete layered record. Tests cover nested fields, whole-array
+replacement, optional and explicit null values, and redacted rejection of
+invalid inputs. A caller can also supply
 explicit base and environment-specific JSON paths. Tests read real files, skip
 missing optional sources and return redacted errors for missing required files,
 unreadable sources and invalid contents without yielding a snapshot. An explicit
