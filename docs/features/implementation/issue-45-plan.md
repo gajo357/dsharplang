@@ -17,6 +17,15 @@ Compare exact landed and candidate CLIs on the same fixture. Run generated focus
 
 Production provider binding and the replacement declarations needed for fixture migration have separate prerequisites. [#240](https://github.com/gajo357/dsharplang/issues/240)
 
+### Conditional owned value verification
+
+- The exact landed CLI returned `DS2047` for the fixture that the candidate accepted. Four focused generated tests passed. In the new test, two first-read inputs produced `2` and `3` through the dependent scope, and the alternate branch produced `12`. Each value reached one Invoke while the unselected faulting work stayed unused.
+- Nine rejected forms retained their expected diagnostics. They covered an unproven selector, local binding or acquisition argument, an escaping receiver, a deferred operation, a live Invoke, branch-local data outside its arm and a branch without a checked owned result.
+- Eight generated fault paths withheld Invoke. One paired case showed a first release fault preceding a dependent acquisition that would fail. Its control reached the acquisition and showed that failed acquisition leaves its release unused. Release faults took precedence over operation faults in all three scopes.
+- Standalone compiler verification passed 18 baseline and 538 feature cases in guarded partitions of 304 and 234. It kept all 537 prior feature identities. The new case passed three additional runs and removed its disposable fixtures.
+- Standalone runtime verification passed 2 baseline and 503 feature cases in guarded partitions of 290 and 213, retaining every prior test identity.
+- Bootstrap, whitespace, documentation validation for 260 files and 679 local links, and all 130 trusted automation cases passed. The full verifier, exact-base isolated runtime check and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted verification supplies the remaining isolated evidence.
+
 ## Pass an immutable scope result to a later branch operation
 
 Base `f9a961144d7282be7741bd9b005f8c810b095745` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) requires ordinary scoped awaits before a later actor wait and prohibits escaping handles. [#620](https://github.com/gajo357/dsharplang/pull/620) checks immutable values returned by completed inner scopes. [#629](https://github.com/gajo357/dsharplang/pull/629) permits independent consecutive Unit scopes in one conditional branch. A handler still needs to feed a read result from a released first scope into a separately acquired second scope in the same branch. The lifetime, async and interface prerequisites are merged. [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
