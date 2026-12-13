@@ -4295,6 +4295,12 @@ public static class Binder
                     var result = Selection(value, available);
                     return (result.Valid && result.HasOperation, result.Valid && result.AlwaysOperates);
                 }
+                bool ReturnsData(BoundBlock branch) => branch is
+                    { CanComplete: false, EvaluateResult: false, Locals: [], Statements: [BoundReturnStatement returned] } &&
+                    PureActorData(returned.Value, scopeData);
+                static bool EmptyUnit(BoundBlock branch) => branch is
+                    { CanComplete: true, EvaluateResult: true, Locals: [], Statements: [], Result: BoundUnit };
+
                 var read = false;
                 foreach (var statement in owned.Body.Statements)
                 {
@@ -4302,6 +4308,11 @@ public static class Binder
                     // have Unit type and immediately awaits async operations.
                     if (statement is BoundExpressionStatement action)
                     {
+                        // Only the empty branch continues, so the guard does
+                        // not count toward the required owned operation.
+                        if (action.Expression is BoundIf guard && PureActorData(guard.Condition, scopeData) &&
+                            (ReturnsData(guard.Then) && EmptyUnit(guard.Else) ||
+                             EmptyUnit(guard.Then) && ReturnsData(guard.Else))) continue;
                         var selection = ReadSelection(action.Expression, scopeData, allowEmptyUnit: true);
                         if (!selection.Valid) return false;
                         read |= selection.AlwaysOperates;
