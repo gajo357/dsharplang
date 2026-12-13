@@ -754,6 +754,10 @@ A braced Unit scope can also stand on its own before a directly awaited Invoke.
 Its operations use the same owned receiver and proven immutable inputs. The
 generated host exercises two consecutive scopes and verifies that operation or
 release failure stops Invoke.
+An outer scope can bind the immutable result of a completed inner scope before
+its own later operation. Each scope proves its own receiver and operations.
+Generated execution verifies that the inner release finishes before the later
+outer operation and that both scopes finish before Invoke.
 The scope result can conditionally choose between two direct operations on the
 owned receiver. The condition uses proven immutable data, and each branch is a
 single operation. A generated host test verifies both choices, skips the

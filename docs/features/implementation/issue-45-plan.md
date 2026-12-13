@@ -1,5 +1,31 @@
 # Issue 45: Scoped resource lifetime
 
+## Use immutable results from nested owned scopes before Invoke
+
+Base `29585a606f261bc2c9eec0e4d7811fa9971c37f6` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) keeps ordinary awaits legal within a resource lifetime and requires every live scope to finish before an actor wait. [#512](https://github.com/gajo357/dsharplang/pull/512) verifies nested asynchronous release, and [#618](https://github.com/gajo357/dsharplang/pull/618) verifies separate completed Unit scopes before Invoke. The landed CLI rejects with DS2047 when a nested braced scope binds an immutable result between two ordinary operations on an outer resource. The ownership, async, interface and default-method prerequisites [#17](https://github.com/gajo357/dsharplang/issues/17), [#41](https://github.com/gajo357/dsharplang/issues/41), [#43](https://github.com/gajo357/dsharplang/issues/43) and [#44](https://github.com/gajo357/dsharplang/issues/44) are merged.
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the completed owned-scope proof for a nested initializer in an immutable local inside an outer owned scope. The nested scope receives the already-proven immutable data and must prove operations on its own receiver. The outer proof still requires an operation on the outer resource. Preserve the existing acquisition, immediate-await, data and live actor-wait checks.
+2. Add `tests/features/NestedCompletedOwnedScopeTests.cs` and update implementation status. In generated execution, the inner acquisition consumes a result from the outer receiver, then the inner result feeds another awaited outer operation and one Invoke.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Keep ordinary awaited operations legal | The completed inner scope returns immutable data to its outer scope, which releases before one Invoke. |
+| Prevent escape and unproven effects | Reject a different receiver inside the nested body, an unproven acquisition argument, an escaped nested handle, a live Invoke, and a nested operation used as the only evidence for the outer scope. |
+| Preserve cleanup and fault precedence | Fault each acquired scope. Distinct exception types demonstrate inner release before a later outer operation and the outer release taking precedence when both releases fail. |
+
+Run the same source through the exact landed and candidate CLIs, execute the generated test and repeat it three further times. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Preserve prior guarded identities and attempt isolated runtime verification and its failure and recovery pilot.
+
+Production provider binding, transaction classification and #240 fixture migration remain open.
+
+### Nested owned scope verification
+
+- The exact landed CLI returned `DS2047` for the fixture, and the candidate CLI accepted the same bytes. In generated execution, an outer read seeded the inner resource. The inner read returned immutable data to the next outer operation, and one Invoke received the computed value `7`.
+- Five invalid forms produced the expected diagnostics. They covered the wrong resource receiver, an unproven acquisition argument, an escaping handle, a live actor invocation and an outer scope whose only operation belonged to the inner resource.
+- All six generated fault paths withheld Invoke. An inner release fault surfaced even when a later outer operation would also fault. When both releases failed, the outer release fault superseded the inner fault.
+- Standalone compiler verification passed 18 baseline and 529 feature cases in guarded partitions of 298 and 231, retaining all 528 prior feature identities. The new generated test passed three additional runs and left no fixture directory behind.
+- Standalone runtime verification passed 2 baseline and 497 feature cases in guarded partitions of 290 and 207, retaining all prior identities.
+- Bootstrap, whitespace, documentation validation for 260 files and 677 local links, and all 130 trusted automation tests passed. The full verifier, exact-base isolated runtime check and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted verification and genuine pilot evidence remain required.
+
 ## Propagate an owned operation's typed error before actor Invoke
 
 Base `f9f03d82a49df8e9d87066a9f4f8ef1f9fc620e5` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) requires ordinary resource awaits to remain legal and cleanup to precede an actor wait, including when a typed error leaves the scope. The exact landed CLI reports DS2047 for a method on the current resource whose awaited `Result` is propagated before a later operation and Invoke. The [ownership decision](https://github.com/gajo357/dsharplang/issues/17), [async support](https://github.com/gajo357/dsharplang/issues/41), [interfaces](https://github.com/gajo357/dsharplang/issues/43) and [defaults](https://github.com/gajo357/dsharplang/issues/44) are merged. [#618](https://github.com/gajo357/dsharplang/pull/618) checks completed owned operations before Invoke. The existing scoped Result tests cover factory errors before acquisition and error propagation in ordinary functions.
