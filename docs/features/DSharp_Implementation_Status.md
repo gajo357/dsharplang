@@ -784,6 +784,9 @@ The branch can bind the immutable result of a completed scope and use it to
 acquire and operate a later scope. The binding is lexical to that branch.
 Generated tests exercise two returned values, release before the dependent
 acquisition, and failure before Invoke.
+A conditional local initializer can also run dependent scopes and return the
+final scope's immutable result. Each arm ends with a checked owned scope.
+The caller can send the selected result to Invoke after the scopes release.
 An outer scope can bind the immutable result of a completed inner scope before
 its own later operation. Each scope proves its own receiver and operations.
 Generated execution verifies that the inner release finishes before the later
