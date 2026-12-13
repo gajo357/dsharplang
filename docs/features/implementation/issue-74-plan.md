@@ -1,5 +1,28 @@
 # Issue #74 — Layered configuration snapshot
 
+## Preserve captured input errors during enumerator disposal
+
+Base `c3e66d27c6b2532c64c28ff4f6dba6fd2125f674` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) requires invalid present configuration to return typed, redacted errors and withhold the snapshot. [#613](https://github.com/gajo357/dsharplang/pull/613) diagnoses an invalid captured value before advancing. Disposal can still throw and replace that diagnosis with a generic acquisition error. [#607](https://github.com/gajo357/dsharplang/pull/607) provides registered host captures. [#253](https://github.com/gajo357/dsharplang/pull/253) provides the runtime and its additive tests on SDK 11.0.100.
+
+1. In `src/DSharp.Runtime/ConfigurationEnvironmentResolver.cs`, retain the existing typed capture result before leaving the enumerator's disposal scope. If disposal fails after a valid capture, return the existing redacted acquisition error. Observe cancellation using the caller's token before returning a result, and preserve exactly-once disposal and the existing exception filter.
+2. Add `tests/runtime-features/ConfigurationCaptureDisposalTests.cs` and update implementation status. Use the existing public diagnostics. Host admission and cleanup reporting at production startup remain open.
+
+| #74 acceptance | Planned evidence |
+| --- | --- |
+| AC1 | Existing successful captured records and configuration layer precedence stay in the guarded suite. |
+| AC2 | A schema binding error and a malformed value retain their original error kind and schema path when disposal also throws. The input and disposal exception payload stay redacted. Existing disposal-only failure still returns a redacted acquisition error. |
+| AC3 | Rejections return no snapshot, skip later entries and domain validation, and dispose once. If failing disposal also cancels the caller, the original caller token is observed. |
+
+Reproduce the rejected diagnostic on exact main with only the additive test cases overlaid. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives. Compare prior test identities, repeat the focused cases three times, and attempt exact-base isolated runtime verification and the candidate runtime pilot. Require all five exact-head hosted checks and genuine isolated pilot outcomes before merge.
+
+### Capture disposal verification
+
+- On exact main with only the additive test file, a disposal exception replaced both the typed port error and the malformed-value error with the root `ReadFailed` diagnostic. The cancellation control passed.
+- The candidate kept the original redacted kind and path in both cases, stopped after one captured entry, disposed once, and withheld the snapshot and domain validation. Cancellation triggered by the throwing disposal raised with the caller's original token. Existing disposal-only failure coverage passed.
+- Standalone runtime verification passed 2 baseline and 497 feature cases in guarded partitions of 290 and 207. It retained all 494 prior feature identities. All three new cases passed three additional runs.
+- Standalone compiler verification passed 18 baseline and 525 feature cases in guarded partitions of 295 and 230, retaining all prior identities.
+- Bootstrap, whitespace, documentation validation for 260 files and 675 local links, and all 130 trusted automation checks passed. The full verifier, exact-base isolated runtime verifier and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted isolation and genuine pilot evidence remain required.
+
 ## Observe cancellation during uncapped configuration file reads
 
 Base `aacd6bc1c3d87ae54ade5e0af8b723082d6c8df3` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 startup decision](DEC-07.md#proposed-dependency-graph-and-startup) require cancellation to stop further acquisition before a snapshot can be published. [#604](https://github.com/gajo357/dsharplang/pull/604) checks cancellation around bounded read chunks, and [#614](https://github.com/gajo357/dsharplang/pull/614) checks it between configuration sources. A file without a byte limit still uses one `File.ReadAllBytes` call, so cancellation during an uncapped read is observed only after it finishes. [#253](https://github.com/gajo357/dsharplang/pull/253) enables the runtime and additive tests on SDK 11.0.100.
