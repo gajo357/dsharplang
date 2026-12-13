@@ -15,6 +15,15 @@ Base `1b83f449387d8aff76643fed0f9f797d898ed8db` on `main`. [#74](https://github.
 
 Run the new generated test, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives. Compare guarded test identities and repeat the new test three times. Attempt the exact-base trusted runtime check and the candidate failure and recovery pilot. Require all exact-head hosted checks and genuine isolation evidence before merge.
 
+### Generated actor configuration verification
+
+- The invalid profile produced a redacted `TypeMismatch` at `factor` before capture or domain validation. The domain rejection also reported `factor`. The volatile store had neither rejected submission, and neither case constructed or called an actor.
+- The valid profile and captured override admitted one submission, acquired its volatile claim and ran one generated D# handler. Its result was `44`, calculated from input `6`, captured factor `7` and default offset `2`.
+- The first fixture build reported `CS8602` for a nullable diagnostic assertion in the generated test host. Binding the present error explicitly corrected the assertion, and the focused generated test passed.
+- Standalone runtime verification passed 2 baseline and 497 feature cases with all prior identities retained.
+- Standalone compiler verification passed 18 baseline and 526 feature cases in guarded partitions of 296 and 230. It retained all 525 prior feature identities. The new test passed three additional runs and left no fixture directory behind.
+- Bootstrap, whitespace, documentation validation for 260 files and 677 local links, and all 130 trusted automation cases passed. The full verifier, exact-base isolated runtime verifier and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted isolation and genuine pilot outcomes remain required.
+
 ## Preserve captured input errors during enumerator disposal
 
 Base `c3e66d27c6b2532c64c28ff4f6dba6fd2125f674` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) requires invalid present configuration to return typed, redacted errors and withhold the snapshot. [#613](https://github.com/gajo357/dsharplang/pull/613) diagnoses an invalid captured value before advancing. Disposal can still throw and replace that diagnosis with a generic acquisition error. [#607](https://github.com/gajo357/dsharplang/pull/607) provides registered host captures. [#253](https://github.com/gajo357/dsharplang/pull/253) provides the runtime and its additive tests on SDK 11.0.100.
