@@ -4313,6 +4313,16 @@ public static class Binder
                         if (action.Expression is BoundIf guard && PureActorData(guard.Condition, scopeData) &&
                             (ReturnsData(guard.Then) && EmptyUnit(guard.Else) ||
                              EmptyUnit(guard.Then) && ReturnsData(guard.Else))) continue;
+                        if (action.Expression is BoundFor loop)
+                        {
+                            if (!DataType(loop.SourceType) || !PureActorData(loop.Source, scopeData) ||
+                                loop.Body is not { CanComplete: true, EvaluateResult: true, Locals: [], Statements: [] })
+                                return false;
+                            var iterationData = new HashSet<string>(scopeData, StringComparer.Ordinal) { loop.Name };
+                            if (!DirectRead(loop.Body.Result, iterationData)) return false;
+                            // An empty list cannot satisfy the required owned operation.
+                            continue;
+                        }
                         var selection = ReadSelection(action.Expression, scopeData, allowEmptyUnit: true);
                         if (!selection.Valid) return false;
                         read |= selection.AlwaysOperates;

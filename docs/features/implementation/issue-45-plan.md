@@ -1,5 +1,31 @@
 # Issue 45: Scoped resource lifetime
 
+## Run sequential owned list operations before actor Invoke
+
+Base `8c87c1b0df2b0a1ba5b33a3de0ff783a70740651` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) keeps ordinary awaits legal inside a resource lifetime before an actor wait. [#206](https://github.com/gajo357/dsharplang/pull/206) supplies checked sequential async list iteration, and [#618](https://github.com/gajo357/dsharplang/pull/618) checks owned operations that finish before Invoke. The exact landed CLI rejects the ordinary batch form with DS2047 when it visits an immutable input list, awaits a direct operation on the same owner for each item and performs a required operation before leaving the scope. Prerequisites [#17](https://github.com/gajo357/dsharplang/issues/17), [#41](https://github.com/gajo357/dsharplang/issues/41), [#43](https://github.com/gajo357/dsharplang/issues/43) and [#44](https://github.com/gajo357/dsharplang/issues/44) are merged.
+
+1. In `src/DSharp.Compiler/Compiler.cs`, recognize a list iteration used as a statement in a checked owned scope. Require a proven immutable list and one direct Unit operation on the current receiver as the body result. Add the element only to that iteration’s proof and keep direct awaiting and proven arguments. The list may be empty, so the loop alone cannot prove a required operation on a continuing scope.
+2. Add `tests/features/OwnedListOperationsTests.cs` and update implementation status. Use existing loop and release lowering with a recording dispatcher to check order and failure precedence over a later Invoke.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Permit ordinary awaited resource batches | Execute both an empty and nonempty list, then complete the required operation, release, and Invoke once. |
+| Preserve scope and wait restrictions | Reject an unproven list source, unrelated effect, deferred operation, escaping handle, live actor call and a loop as the only evidence of an owned operation. |
+| Preserve fault and cleanup semantics | Distinct faults identify loop item order and stop the batch before Invoke. A later owned operation fault also prevents Invoke, and release failure supersedes the in-flight fault. |
+
+Compare the exact landed and candidate CLIs, run the new generated case and repeat it three times. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Retain all prior test identities and attempt exact-base isolated runtime verification and the candidate failure and recovery pilot.
+
+Provider binding and production transaction classification still require their respective dependencies. #240 tracks migration to replacement declarations.
+
+### Owned list iteration verification
+
+- The exact landed CLI rejected the batch fixture with `DS2047`. The candidate CLI accepted the same source. The generated actor handled both an empty list and a two-item list. The required operation supplied value `6` to one Invoke in each successful run.
+- The six negative cases covered an unproven list source, an unrelated effect, a deferred operation, an escaping handle, a live actor call and a loop without any separately required owned operation.
+- Distinct failures in opposite input orders proved the loop stops on the first failing item. A later item and a required operation after an empty list could also fault. Release failure stopped Invoke after a successful batch and took precedence over an item fault. All six fault paths withheld Invoke.
+- Standalone compiler verification passed 18 baseline and 531 feature cases in guarded partitions of 299 and 232, retaining all 530 prior feature identities. The new generated test passed three additional runs and cleaned up its disposable fixtures.
+- Standalone runtime verification passed 2 baseline and 497 feature cases in guarded partitions of 290 and 207, retaining all prior test identities.
+- Bootstrap, whitespace, documentation validation for 260 files and 677 local links, and all 130 trusted automation tests passed. The full verifier, exact-base isolated runtime check and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted verification and genuine pilot outcomes remain required.
+
 ## Release an owned scope on early return before actor Invoke
 
 Base `991f576ce3ecea1aca6d7b38208dbb4113258d29` on `main`. Issue #45 requires release on early return and prohibits an actor wait while a resource is live. The landed CLI reports DS2047 when a checked scope conditionally returns immutable handler data before a later ordinary operation and Invoke. PR #619 covers Result propagation from a checked operation. The existing `AsyncResourceTypedOutcomeTests` verify explicit early return in ordinary functions. The ownership decision, async, interface and default-method prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#619](https://github.com/gajo357/dsharplang/pull/619) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
