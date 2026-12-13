@@ -1,5 +1,22 @@
 # Issue 45: Scoped resource lifetime
 
+## Return a selected scope result after dependent owned work
+
+Base `449d9d7d6dc85327563f0c72060c17d3d1706cdd` on `main`. Issue #45 preserves ordinary awaited resource operations before a later actor Invoke. PR #624 allows a conditional local initializer with one completed scope in each branch, and #630 checks dependent scopes inside a Unit statement. The landed compiler reports `DS2047` when a value-producing branch needs the result of one released scope to acquire and operate another and send its final immutable result to Invoke. The lifetime, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#624](https://github.com/gajo357/dsharplang/pull/624) [#630](https://github.com/gajo357/dsharplang/pull/630) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the existing ordered branch proof when an immutable conditional initializes a non-Unit local. Check declarations and direct Unit scope statements in branch order. Each branch must end in a checked owned scope with an immutable result. Keep bindings lexical and retain the existing Unit initializer, selector and actor-wait restrictions.
+2. Add `tests/features/ConditionalOwnedValueTests.cs` and update the implementation status. One branch uses a released read result in the next checked acquisition and operation, and the other runs a separate owned scope. Verify that each path supplies only its final immutable result to one Invoke.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Permit ordinary awaits before later actor work | Both owned choices return immutable results, and two first-read inputs produce distinct results through the dependent scope. |
+| Retain lexical ownership and wait restrictions | Reject unproved selectors or arguments, incompletely owned branches, escaped receivers or local bindings, deferred operations and a live actor wait. |
+| Preserve release ordering and failure precedence | Read or release faults in the first scope prevent the dependent acquisition. Faults in either selected path prevent Invoke, and release failure takes precedence over an in-flight operation fault. |
+
+Compare exact landed and candidate CLIs on the same fixture. Run generated focused tests and three additional runs of the new case and verify fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare all guarded prior test identities and attempt isolated exact-base runtime verification and the candidate failure and recovery pilot.
+
+Production provider binding and the replacement declarations needed for fixture migration have separate prerequisites. [#240](https://github.com/gajo357/dsharplang/issues/240)
+
 ## Pass an immutable scope result to a later branch operation
 
 Base `f9a961144d7282be7741bd9b005f8c810b095745` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) requires ordinary scoped awaits before a later actor wait and prohibits escaping handles. [#620](https://github.com/gajo357/dsharplang/pull/620) checks immutable values returned by completed inner scopes. [#629](https://github.com/gajo357/dsharplang/pull/629) permits independent consecutive Unit scopes in one conditional branch. A handler still needs to feed a read result from a released first scope into a separately acquired second scope in the same branch. The lifetime, async and interface prerequisites are merged. [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
