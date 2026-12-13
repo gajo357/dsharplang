@@ -4238,6 +4238,18 @@ public static class Binder
                         receiver.Name == owned.Name && call.ReceiverType == owned.ResourceType &&
                         call.Arguments.All(argument => PureActorData(argument, available));
                 }
+                bool DirectOperationStatements(IReadOnlyList<BoundStatement> statements, ISet<string> data)
+                {
+                    foreach (var statement in statements)
+                    {
+                        if (statement is BoundExpressionStatement action && DirectRead(action.Expression, data))
+                            continue;
+                        if (statement is not BoundLetStatement local || local.Local.Expression is null ||
+                            !DataType(local.Local.Type) || !DirectRead(local.Local.Expression, data)) return false;
+                        data.Add(local.Local.Name);
+                    }
+                    return true;
+                }
                 (bool Valid, bool AlwaysOperates) ReadSelection(BoundExpression value, ISet<string> available,
                     bool allowEmptyUnit = false)
                 {
@@ -4247,15 +4259,7 @@ public static class Binder
                         if (branch.Statements.Count == 0) return Selection(branch.Result, data);
 
                         var branchData = new HashSet<string>(data, StringComparer.Ordinal);
-                        foreach (var statement in branch.Statements)
-                        {
-                            if (statement is BoundExpressionStatement action && DirectRead(action.Expression, branchData))
-                                continue;
-                            if (statement is not BoundLetStatement local || local.Local.Expression is null ||
-                                !DataType(local.Local.Type) || !DirectRead(local.Local.Expression, branchData))
-                                return default;
-                            branchData.Add(local.Local.Name);
-                        }
+                        if (!DirectOperationStatements(branch.Statements, branchData)) return default;
 
                         // Each completing path has already executed the owned statements.
                         return Selection(branch.Result, branchData).Valid ? (true, true, true) : default;
@@ -4316,10 +4320,11 @@ public static class Binder
                         if (action.Expression is BoundFor loop)
                         {
                             if (!DataType(loop.SourceType) || !PureActorData(loop.Source, scopeData) ||
-                                loop.Body is not { CanComplete: true, EvaluateResult: true, Locals: [], Statements: [] })
+                                !loop.Body.CanComplete || !loop.Body.EvaluateResult)
                                 return false;
                             var iterationData = new HashSet<string>(scopeData, StringComparer.Ordinal) { loop.Name };
-                            if (!DirectRead(loop.Body.Result, iterationData)) return false;
+                            if (!DirectOperationStatements(loop.Body.Statements, iterationData) ||
+                                !DirectRead(loop.Body.Result, iterationData)) return false;
                             // An empty list cannot satisfy the required owned operation.
                             continue;
                         }
