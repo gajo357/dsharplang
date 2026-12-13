@@ -130,17 +130,18 @@ internal static class ConfigurationFileResolver
         try
         {
             byte[] content;
-            if (file.MaximumBytes is { } limit)
+            if (file.MaximumBytes is null && !cancellationToken.CanBeCanceled)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                using var stream = new FileStream(file.Path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 1);
-                var bounded = ReadBounded(stream, limit, cancellationToken);
-                if (bounded is null) return new(layer, ConfigurationFileProblem.SizeLimitExceeded, null);
-                content = bounded;
+                content = File.ReadAllBytes(file.Path);
             }
             else
             {
-                content = File.ReadAllBytes(file.Path);
+                cancellationToken.ThrowIfCancellationRequested();
+                using var stream = new FileStream(file.Path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 1);
+                var read = file.MaximumBytes is { } limit ? ReadBounded(stream, limit, cancellationToken) :
+                    ReadUnbounded(stream, cancellationToken);
+                if (read is null) return new(layer, ConfigurationFileProblem.SizeLimitExceeded, null);
+                content = read;
             }
 
             // Count every on-disk byte before skipping the optional UTF-8 file marker.
@@ -166,15 +167,21 @@ internal static class ConfigurationFileResolver
         }
     }
 
-    internal static byte[]? ReadBounded(Stream stream, int limit, CancellationToken cancellationToken)
+    internal static byte[]? ReadBounded(Stream stream, int limit, CancellationToken cancellationToken) =>
+        ReadChunks(stream, limit, cancellationToken);
+
+    internal static byte[] ReadUnbounded(Stream stream, CancellationToken cancellationToken) =>
+        ReadChunks(stream, null, cancellationToken)!;
+
+    private static byte[]? ReadChunks(Stream stream, int? limit, CancellationToken cancellationToken)
     {
         Span<byte> chunk = stackalloc byte[4096];
-        using var content = new MemoryStream(Math.Min(limit, chunk.Length));
+        using var content = new MemoryStream(Math.Min(limit ?? chunk.Length, chunk.Length));
         var remaining = limit;
-        while (remaining > 0)
+        while (remaining is null or > 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var read = stream.Read(chunk[..Math.Min(remaining, chunk.Length)]);
+            var read = stream.Read(chunk[..Math.Min(remaining ?? chunk.Length, chunk.Length)]);
             cancellationToken.ThrowIfCancellationRequested();
             if (read == 0) break;
             content.Write(chunk[..read]);
