@@ -21,7 +21,9 @@ explicit base and environment-specific JSON paths. Tests read real files, skip
 missing optional sources and return redacted errors for missing required files,
 unreadable sources and invalid contents without yielding a snapshot. An explicit
 environment binding maps captured keys to declared fields with literal text or
-JSON conversion. Tests cover precedence, absent keys, and redacted validation of
+JSON conversion. Literal text bindings require a field that accepts a JSON
+string. Incompatible declarations report the redacted field path before
+source acquisition. Tests cover precedence, absent keys, and redacted validation of
 ambiguous bindings and invalid values. Capture enumeration and disposal failures
 withhold the snapshot. A disposal failure preserves any earlier typed input
 error or reports a redacted acquisition error when capture succeeded. Caller

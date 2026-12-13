@@ -19,10 +19,12 @@ internal static class ConfigurationEnvironmentResolver
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
     private sealed record BindingTarget(string[] Names, string[] Paths, ConfigurationEnvironmentFormat Format,
-        JsonScalarRecordSchema ParentSchema)
+        JsonScalarRecordSchema ParentSchema, JsonRecordFieldKind Kind)
     {
         internal string Path => Paths[^1];
         internal string ParentPath => Paths.Length == 1 ? "$" : Paths[^2];
+        internal bool AcceptsLiteralText => Kind is JsonRecordFieldKind.String or JsonRecordFieldKind.NullableString or
+            JsonRecordFieldKind.FieldValue or JsonRecordFieldKind.NullableFieldValue;
     }
 
     // The caller supplies only the keys captured for this configuration. An
@@ -69,6 +71,7 @@ internal static class ConfigurationEnvironmentResolver
             if (target is null)
                 return Reject(ConfigurationEnvironmentProblem.InvalidBinding);
             if (string.IsNullOrEmpty(binding.SourceKey) || !Enum.IsDefined(binding.Format) ||
+                (binding.Format == ConfigurationEnvironmentFormat.Text && !target.AcceptsLiteralText) ||
                 (processReader is not null && !IsProcessKey(binding.SourceKey)))
                 return Reject(ConfigurationEnvironmentProblem.InvalidBinding, target.Path);
             if (!bySourceKey.TryAdd(binding.SourceKey, target) || ancestorPaths.Contains(target.Path) ||
@@ -193,7 +196,7 @@ internal static class ConfigurationEnvironmentResolver
             schema = field.NestedSchema!;
             index = childIndices[depth];
         }
-        return new(names, paths, binding.Format, schema);
+        return new(names, paths, binding.Format, schema, schema.FieldAt(index).Kind);
     }
 
     private sealed class CapturedFields

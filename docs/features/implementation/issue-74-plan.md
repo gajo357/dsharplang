@@ -1,5 +1,31 @@
 # Issue #74 — Layered configuration snapshot
 
+## Validate literal environment conversion targets before acquisition
+
+Base `1f7d74b985ebcc115eb3bdf63ac0dd7174a96735` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 configuration decision](DEC-07.md#proposed-configuration-and-secret-resolution) require checked conversion declarations and redacted startup errors. Literal Text produces a JSON string. The resolver currently lets a descriptor target a field that cannot decode any JSON string, so an absent key can publish defaults despite an invalid declaration. [#612](https://github.com/gajo357/dsharplang/pull/612) and [#613](https://github.com/gajo357/dsharplang/pull/613) check present process and captured values. [#253](https://github.com/gajo357/dsharplang/pull/253) enables the package-free runtime and additive tests on SDK 11.0.100.
+
+1. In `src/DSharp.Runtime/ConfigurationEnvironmentResolver.cs`, validate the literal Text format against the terminal schema field while checking binding declarations. Accept string, nullable string, raw JSON field value and nullable raw JSON field value. Other shapes can use the existing JSON format. Return the existing redacted InvalidBinding with the declared field path before acquiring configuration.
+2. Add `tests/runtime-features/ConfigurationLiteralBindingTests.cs` and update implementation status. Preserve approved key selection, absent-key fallback for valid bindings, nested target resolution and the distinction between literal text and typed JSON.
+
+| #74 acceptance | Planned evidence |
+| --- | --- |
+| AC1 | All existing string-compatible targets retain literal text, including empty text and nested fields. A JSON binding still produces a typed integer. |
+| AC2 | An integer bound to Text returns redacted InvalidBinding at its declared field path even when the process source would return no value. A nested incompatible binding identifies only its declared path. |
+| AC3 | Invalid binding descriptors stop before file access, process lookup, supplied capture or domain validation. |
+
+Run the additive fixture on exact main before the fix. Run the focused and existing configuration cases, three additional repetitions, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives. Compare all prior test identities and attempt exact-base isolated runtime verification and the candidate failure and recovery pilot.
+
+Production application registration and startup admission still require checked host integration.
+
+### Literal conversion verification
+
+- On exact main with only the additive fixture, an absent process key let an incompatible Text descriptor publish a snapshot. A missing required file masked the incompatible nested descriptor. The valid text and JSON control passed.
+- The candidate returned redacted `InvalidBinding` at the declared integer paths before file acquisition, process lookup, capture iteration or domain validation. The full focused configuration run passed 77 cases.
+- The control retained empty literal text, the literal word `null` for a nullable string, and string values for both raw field types. A JSON override still decoded an integer.
+- Standalone runtime verification passed 2 baseline and 503 feature cases in guarded partitions of 290 and 213, retaining all 500 prior identities. The three new cases each passed three additional runs. The test-owned directory was removed.
+- Standalone compiler verification passed 18 baseline and 533 feature cases in guarded partitions of 300 and 233, retaining all prior identities.
+- Bootstrap, whitespace, documentation validation for 260 files and 679 local links, and all 130 trusted automation cases passed. The full verifier, exact-base isolated runtime check and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted verification and genuine pilot evidence remain required.
+
 ## Reject malformed Unicode configuration file paths
 
 Base `bd2a02c8f653164e2f3e945cffbfa75a0b5f05b0` on `main`. DEC-07 requires an explicit malformed source to fail resolution and keeps source details redacted. PR #610 checks selected file declarations before acquiring sources. On the pinned Linux SDK, an absolute optional path with an unpaired UTF-16 code unit passes declaration checking and produces a successful default snapshot. A path that cannot be represented faithfully must be diagnosed as an invalid declaration. The standalone runtime and file loader are already enabled. [#74](https://github.com/gajo357/dsharplang/issues/74) [DEC-07](DEC-07.md#proposed-configuration-and-secret-resolution) [#610](https://github.com/gajo357/dsharplang/pull/610) [#253](https://github.com/gajo357/dsharplang/pull/253)
