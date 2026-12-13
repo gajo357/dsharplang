@@ -4224,6 +4224,10 @@ public static class Binder
                 var scopeData = new HashSet<string>(allowed, StringComparer.Ordinal);
                 bool DirectRead(BoundExpression value, ISet<string> available)
                 {
+                    // Propagation still evaluates the owned call inside this
+                    // scope. The binder checks the enclosing Result error type.
+                    if (value is BoundPropagation propagated && DataType(propagated.OperandType))
+                        value = propagated.Operand;
                     var call = value switch
                     {
                         BoundServiceCall direct => direct,

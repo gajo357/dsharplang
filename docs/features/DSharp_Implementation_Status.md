@@ -744,6 +744,10 @@ method including an interface default, with immutable arguments. Sequential
 direct resource calls and immutable local results are supported. Owned Result
 factories may be propagated directly into that scope; a factory Error returns
 before dispatch. Async factories are directly awaited.
+A checked Result from an operation on the owned receiver may also propagate
+inside the scope. Generated tests verify synchronous and immediately awaited
+calls, a later operation using the successful value, early typed error return
+after release, and release failure taking precedence before Invoke.
 Direct Unit-valued resource calls can also be statements within that scope;
 async calls and async release are awaited.
 A braced Unit scope can also stand on its own before a directly awaited Invoke.

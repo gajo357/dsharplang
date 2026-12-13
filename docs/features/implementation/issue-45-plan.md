@@ -1,5 +1,29 @@
 # Issue 45: Scoped resource lifetime
 
+## Propagate an owned operation's typed error before actor Invoke
+
+Base `f9f03d82a49df8e9d87066a9f4f8ef1f9fc620e5` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) requires ordinary resource awaits to remain legal and cleanup to precede an actor wait, including when a typed error leaves the scope. The exact landed CLI reports DS2047 for a method on the current resource whose awaited `Result` is propagated before a later operation and Invoke. The [ownership decision](https://github.com/gajo357/dsharplang/issues/17), [async support](https://github.com/gajo357/dsharplang/issues/41), [interfaces](https://github.com/gajo357/dsharplang/issues/43) and [defaults](https://github.com/gajo357/dsharplang/issues/44) are merged. [#618](https://github.com/gajo357/dsharplang/pull/618) checks completed owned operations before Invoke. The existing scoped Result tests cover factory errors before acquisition and error propagation in ordinary functions.
+
+1. In `src/DSharp.Compiler/Compiler.cs`, let the existing proof for direct owned operations recognize a checked `?` over a direct synchronous or immediately awaited Result operation on the same handle. Require immutable Result data, existing checked arguments and the current scope proof. Reuse binder checks for the exact enclosing error type and existing lowering for cleanup and early exit.
+2. Add `tests/features/ActorOwnedOperationResultTests.cs`. Execute a generated handler using the successful value in a later operation before one Invoke. A typed rejection must preserve its error after release and skip the next operation and Invoke. A throwing release must supersede the typed error. Assert diagnostics for unrelated propagation, mismatched error type, deferred calls and Invoke while the resource is live. Update the implementation status.
+3. Compare landed and candidate CLI checks. Run focused generated execution, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare guarded test identities and repeat the new test three times. Attempt trusted exact-base and proposed verification and a genuine failure and recovery pilot.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Ordinary awaited operations within ownership | A checked Result supplies its successful immutable value to a second awaited operation before a completed scope allows Invoke. |
+| No live handle, deferred call or arbitrary effect at the actor boundary | Diagnose a live Invoke, unrelated propagation, deferred use and incompatible error type. |
+| Typed failure and cleanup precedence | Error skips the later operation and Invoke, and release failure supersedes that Error. |
+
+Production provider binding still requires checked host metadata. [#240](https://github.com/gajo357/dsharplang/issues/240) owns migration of obsolete service fixtures. This change uses the existing compiler, runtime result representation and source syntax.
+
+### Typed operation verification
+
+- The exact landed CLI rejected both synchronous and immediately awaited operation fixtures with DS2047. The candidate accepted both, and the focused generated test passed.
+- In generated execution, a successful owned value fed the next operation and reached one Invoke. A typed `Error` skipped the later operation and Invoke, including when the skipped operation would divide by zero. A throwing release superseded the typed error and the operation fault. A release fault also stopped Invoke after successful operations. All five negative forms produced the expected diagnostic.
+- Standalone runtime verification passed 2 baseline and 497 feature cases in guarded partitions of 290 and 207, with all prior identities retained.
+- Standalone compiler verification passed 18 baseline and 528 feature cases in guarded partitions of 298 and 230. It retained all 527 prior feature identities. The new test passed three additional runs and cleaned up its temporary directories.
+- Bootstrap, whitespace, documentation validation for 260 files and 677 local links, and all 130 trusted automation cases passed. The full verifier, exact-base isolated runtime verifier and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted isolation and genuine pilot outcomes remain required.
+
 ## Finish standalone Unit resource scopes before Invoke
 
 Base `d72966af3cba6a560bc81cc6a6124b281976d552` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) keeps ordinary scoped resource operations legal before an actor wait. [#282](https://github.com/gajo357/dsharplang/pull/282) defines the active-scope rejection, and [#421](https://github.com/gajo357/dsharplang/pull/421) permits Unit operations inside a value-producing owned scope. The landed compiler rejects a standalone braced Unit scope with DS2047 even when it performs a direct awaited operation and finishes before Invoke. The lifetime, async, interface and default-method prerequisites [#17](https://github.com/gajo357/dsharplang/issues/17), [#41](https://github.com/gajo357/dsharplang/issues/41), [#43](https://github.com/gajo357/dsharplang/issues/43) and [#44](https://github.com/gajo357/dsharplang/issues/44) are merged.
