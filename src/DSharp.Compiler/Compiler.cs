@@ -6537,7 +6537,7 @@ public static class Binder
                                     var helper = context.Methods.Values.FirstOrDefault(item => item.Id == function.Name.Text);
                                     if (helper.Method is null || !helper.Method.IsAsync || helper.Method.Parameters.Count < 1 ||
                                         handle.Method.Body.Statements is not ([] or [ExpressionStatementSyntax
-                                            { Expression: UsingSyntax or IfSyntax or MatchSyntax }]) ||
+                                            { Expression: UsingSyntax or IfSyntax or MatchSyntax or ForSyntax }]) ||
                                         handle.Method.Body.Bindings.Count != 0)
                                         return false;
                                     ExpressionSyntax handleResult = handle.Method.Body.Result;
@@ -6553,7 +6553,7 @@ public static class Binder
                                 }
                                 else if (method.Body.Statements.Any(statement => statement is not
                                     (LetStatementSyntax or TupleLetStatementSyntax or ExpressionStatementSyntax
-                                        { Expression: UsingSyntax or IfSyntax or MatchSyntax })))
+                                        { Expression: UsingSyntax or IfSyntax or MatchSyntax or ForSyntax })))
                                     return false;
                                 ExpressionSyntax result = method.Body.Result;
                                 while (result is GroupSyntax group) result = group.Inner;
@@ -8427,6 +8427,15 @@ public static class Binder
             }
             bool CompletedOwnedStatement(BoundExpression value, ISet<string> allowed)
             {
+                if (value is BoundFor loop)
+                {
+                    // Each iteration owns its own scope. An empty list leaves no resource live.
+                    return DataType(loop.SourceType) && PureActorData(loop.Source, allowed) &&
+                        loop.Body is { CanComplete: true, EvaluateResult: true, Locals: [], Statements: [],
+                            Result: BoundUsing { Type: "Unit" } perItem } &&
+                        FinishedActorResourceOperation(perItem,
+                            new HashSet<string>(allowed, StringComparer.Ordinal) { loop.Name });
+                }
                 if (value is not (BoundUsing { Type: "Unit" } or BoundIf { Type: "Unit" } or BoundMatch { Type: "Unit" }))
                     return false;
 
