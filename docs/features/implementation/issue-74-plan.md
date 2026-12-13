@@ -1,5 +1,20 @@
 # Issue #74 — Layered configuration snapshot
 
+## Observe cancellation during uncapped configuration file reads
+
+Base `aacd6bc1c3d87ae54ade5e0af8b723082d6c8df3` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 startup decision](DEC-07.md#proposed-dependency-graph-and-startup) require cancellation to stop further acquisition before a snapshot can be published. [#604](https://github.com/gajo357/dsharplang/pull/604) checks cancellation around bounded read chunks, and [#614](https://github.com/gajo357/dsharplang/pull/614) checks it between configuration sources. A file without a byte limit still uses one `File.ReadAllBytes` call, so cancellation during an uncapped read is observed only after it finishes. [#253](https://github.com/gajo357/dsharplang/pull/253) enables the runtime and additive tests on SDK 11.0.100.
+
+1. In `src/DSharp.Runtime/ConfigurationFileResolver.cs`, reuse the cancellable chunk-reading loop for uncapped files when the supplied token can cancel. Keep EOF probing for capped files. Uncapped files with a noncancelable token can use the existing direct read. Preserve file disposal, redacted source errors and UTF-8 preamble handling. A synchronous OS read may finish before the next checkpoint.
+2. Add `tests/runtime-features/ConfigurationUncappedReadTests.cs` for controlled stream and registered-file evidence, and update implementation status. Production host admission remains open.
+
+| #74 acceptance | Planned evidence |
+| --- | --- |
+| AC1 | A registered, uncapped, multi-chunk UTF-8 file resolves to its declared immutable values with an active cancellable token. |
+| AC2 | Existing byte-limit, EOF-probe, preamble and redacted access cases stay in the guarded runtime suite. |
+| AC3 | Cancellation during a data read or during the read that returns EOF raises with the original token and prevents returning file bytes. A data-read cancellation prevents any further read. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives. Compare prior identities, repeat the focused tests three times, and attempt exact-base isolated runtime verification and the candidate failure and recovery pilot. Require five exact-head hosted checks and genuine isolated pilots before merge.
+
 ## Validate each configuration layer before acquiring the next
 
 Base `6d2604cd7f3b8d3155e81e2c1964ea3aebec7525` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 configuration decision](DEC-07.md#proposed-configuration-and-secret-resolution) require approved layer precedence and rejection of any invalid present source. [#569](https://github.com/gajo357/dsharplang/pull/569) applies defaults, base JSON, profile JSON and mapped environment values in order. [#610](https://github.com/gajo357/dsharplang/pull/610) checks declarations before acquisition, and [#613](https://github.com/gajo357/dsharplang/pull/613) checks environment values as they arrive. The current registration still acquires the environment before reading files, and reads both files before validating lower content. A later acquisition can therefore mask an earlier error and consume sources that cannot produce a usable snapshot. [#253](https://github.com/gajo357/dsharplang/pull/253) supplies the managed runtime and additive tests on SDK 11.0.100.
