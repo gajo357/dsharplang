@@ -156,7 +156,8 @@ public sealed class ConfigurationStartupActorTests
                 var bad = await Start("bad", "bad-file", "7");
                 var badFileError = new ConfigurationResolutionError(ConfigurationLayer.EnvironmentJson, null,
                     new JsonScalarError(JsonScalarErrorCode.TypeMismatch, "$[\"factor\"]"));
-                Require(bad.Error == badFileError && bad.Value is null && !bad.Error.ToString().Contains("private-"),
+                Require(bad.Error is { } reported && reported == badFileError && bad.Value is null &&
+                    !reported.ToString().Contains("private-", StringComparison.Ordinal),
                     "expected a redacted profile error");
                 Require(store.Lookup(application, "bad") is null && captures == 0 && validations == 0 && actors == 0 && calls == 0,
                     "invalid profile must stop before capture, validation or admission");
