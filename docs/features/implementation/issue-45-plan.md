@@ -1,5 +1,31 @@
 # Issue 45: Scoped resource lifetime
 
+## Choose a completed owned scope before actor Invoke
+
+Base `4dff451ed7f0bf6bce8adc4fdac57609844b9981` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) keeps ordinary scoped awaits legal before a later Invoke. [#422](https://github.com/gajo357/dsharplang/pull/422) supports directly acquired owned factories. [#570](https://github.com/gajo357/dsharplang/pull/570) selects operations within one acquired scope. The landed CLI reports DS2047 when an immutable request field chooses which of two complete owned scopes to acquire and bind to a Handle local. That selection keeps the unused resource unopened. Prerequisites [#17](https://github.com/gajo357/dsharplang/issues/17), [#22](https://github.com/gajo357/dsharplang/issues/22), [#41](https://github.com/gajo357/dsharplang/issues/41), [#43](https://github.com/gajo357/dsharplang/issues/43) and [#44](https://github.com/gajo357/dsharplang/issues/44) are merged.
+
+1. In `src/DSharp.Compiler/Compiler.cs`, extend the proof of an immutable local before a direct Invoke to permit a conditional with a proven immutable condition. Require each branch to yield a completed checked owned scope as its result. Each scope retains its own acquisition, receiver, immediate-await and immutable-argument proof. Keep resource work out of Invoke messages and other pure expressions.
+2. Add `tests/features/ChosenOwnedScopeTests.cs` and update implementation status. Use the existing conditional, scope, and cleanup lowering to execute both selections with distinct owned factories and one Invoke per successful branch.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Permit ordinary awaited operations | Select each source in turn while the other factory would fail. The selected scope releases and supplies its immutable result to one Invoke. |
+| Preserve ownership and actor wait boundaries | Reject an unproven condition or acquisition argument, a branch with no checked owned scope, an escaping handle, a live actor call and an owned selection used directly as an Invoke message field. |
+| Preserve acquisition and release semantics | A selected failed acquisition has no cleanup. A read or release fault prevents Invoke, with cleanup failure taking precedence. |
+
+Run exact landed and candidate CLI checks on the same source, the generated test and three repeats, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Preserve all prior test identities and attempt the exact-base isolated runtime check and the candidate failure and recovery pilot.
+
+Provider binding and production transaction classification still require their respective dependencies. #240 tracks migration to replacement declarations.
+
+### Selected owned scope verification
+
+- The exact landed CLI rejected the fixture with `DS2047`. The candidate CLI accepted the same source. Each successful generated path invoked the target once with its selected value, `14` or `12`, while the unselected factory would have faulted.
+- All six compile-time rejection cases produced the intended diagnostics. They covered unproven selectors and factory arguments, a branch with no completed owned scope, a handle escape, a live scope across Invoke, and a selected scope embedded directly in the Invoke message.
+- The six generated fault paths withheld Invoke. A selected factory that failed did not run cleanup. A read failure and a release failure each stopped Invoke, and release failure took precedence over a read fault.
+- Standalone compiler verification passed 18 baseline and 533 feature cases in guarded partitions of 300 and 233, retaining all 532 prior feature identities. The new test passed three additional runs and cleaned up its disposable fixtures.
+- Standalone runtime verification passed 2 baseline and 497 feature cases in guarded partitions of 290 and 207, retaining all prior identities.
+- Bootstrap, whitespace, documentation validation for 260 files and 677 local links, and all 130 trusted automation tests passed. The full verifier, exact-base isolated runtime check and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted verification and genuine pilot outcomes remain required.
+
 ## Use owned results in later list operations
 
 Base `3c6da74d0b66406dc9d350b461d7b92a9dcdc2d4` on `main`. Issue #45 requires ordinary sequential awaits on a scoped resource before a later actor wait. PR #622 allows a single direct operation per item. The landed CLI rejects a batch whose second awaited operation uses the immutable result of the first operation on the same receiver. PR #581 checks the same ordered data flow in selection branches. Ownership, async, interface and default-method prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#622](https://github.com/gajo357/dsharplang/pull/622) [#581](https://github.com/gajo357/dsharplang/pull/581) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)

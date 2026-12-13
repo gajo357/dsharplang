@@ -8385,6 +8385,13 @@ public static class Binder
                 // Validate the actual bound sequence, not the parallel syntax
                 // binding list: Binder clients can supply either representation.
                 var allowed = new HashSet<string>(StringComparer.Ordinal) { actorHandle.Method.Parameters[0].Name.Text };
+                bool CompletedOwnedBranch(BoundBlock branch) =>
+                    branch is { CanComplete: true, EvaluateResult: true, Locals: [], Statements: [] } &&
+                    FinishedActorResourceOperation(branch.Result, allowed);
+                bool CompletedOwnedInitializer(BoundExpression value) => value is BoundIf conditional
+                    ? PureActorData(conditional.Condition, allowed) &&
+                      CompletedOwnedBranch(conditional.Then) && CompletedOwnedBranch(conditional.Else)
+                    : FinishedActorResourceOperation(value, allowed);
                 var sourceBindings = actorHandle.Method.Body.Statements.Count != 0
                     ? actorHandle.Method.Body.Statements.OfType<LetStatementSyntax>().Select(statement => statement.Binding).ToArray()
                     : actorHandle.Method.Body.Bindings.ToArray();
@@ -8401,7 +8408,7 @@ public static class Binder
                     }
                     if (statement is not BoundLetStatement local || local.Local.Expression is null ||
                         !DataType(local.Local.Type) ||
-                        !(PureActorData(local.Local.Expression, allowed) || FinishedActorResourceOperation(local.Local.Expression, allowed)))
+                        !(PureActorData(local.Local.Expression, allowed) || CompletedOwnedInitializer(local.Local.Expression)))
                         Fail("DS2047", bindingIndex < sourceBindings.Length ? sourceBindings[bindingIndex].Name : actorHandle.Method.Name,
                             "Actor Handle locals before Invoke must be pure immutable data.");
                     allowed.Add(local.Local.Name);

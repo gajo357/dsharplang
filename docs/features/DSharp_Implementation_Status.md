@@ -744,6 +744,10 @@ method including an interface default, with immutable arguments. Sequential
 direct resource calls and immutable local results are supported. Owned Result
 factories may be propagated directly into that scope; a factory Error returns
 before dispatch. Async factories are directly awaited.
+An immutable condition can select which completed owned scope supplies a
+Handle local before Invoke. Each branch proves its own acquisition and
+operations. The selected scope releases before Invoke, and the other factory
+stays uncalled.
 A checked Result from an operation on the owned receiver may also propagate
 inside the scope. Generated tests verify synchronous and immediately awaited
 calls, a later operation using the successful value, early typed error return
