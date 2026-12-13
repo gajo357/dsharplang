@@ -828,9 +828,11 @@ A cleanup failure prevents the Invoke. Resource capture, a live scope across an
 actor wait, and arbitrary effectful locals remain rejected. Checked actor
 metadata identifies this body signature.
 Recording tests cover isolated host contexts, exact results and faults. A
-resource-free Handle can also directly await a value-returning ordinary async
-Invoke chain with its input forwarded once alongside primitive literals; the
-scoped dispatcher, result and faults remain isolated. A resource-free Handle can also directly await
+Handle can also directly await a value-returning ordinary async Invoke chain
+with its input forwarded once alongside primitive literals. One checked Unit
+statement can complete its owned work before that relay. Generated tests cover
+release ordering, skipped acquisition and dispatcher isolation across qualified
+calls. A resource-free Handle can also directly await
 a same-actor async helper that directly invokes a target. The Handle forwards
 its input unchanged; the helper can forward it or adapt it using proven pure data
 into a distinct target message type. The helper can also take primitive literal
