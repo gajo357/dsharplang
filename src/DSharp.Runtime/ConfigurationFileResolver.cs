@@ -23,23 +23,48 @@ internal static class ConfigurationFileResolver
     internal static (JsonScalarRecord? Snapshot, ConfigurationResolutionError? Error) Resolve(
         JsonScalarRecordSchema schema, ConfigurationJsonFile? baseJson = null, ConfigurationJsonFile? environmentJson = null,
         ReadOnlyMemory<byte>? defaults = null, ReadOnlyMemory<byte>? environmentValues = null,
-        Func<JsonScalarRecord, ConfigurationDomainRejection?>? validateDomain = null, CancellationToken cancellationToken = default)
+        Func<JsonScalarRecord, ConfigurationDomainRejection?>? validateDomain = null, CancellationToken cancellationToken = default) =>
+        ResolveWithEnvironment(schema, baseJson, environmentJson, defaults, () => (environmentValues, null), validateDomain, cancellationToken);
+
+    internal static (JsonScalarRecord? Snapshot, ConfigurationResolutionError? Error) ResolveWithEnvironment(
+        JsonScalarRecordSchema schema, ConfigurationJsonFile? baseJson, ConfigurationJsonFile? environmentJson,
+        ReadOnlyMemory<byte>? defaults, Func<(ReadOnlyMemory<byte>? Values, ConfigurationResolutionError? Error)> readEnvironment,
+        Func<JsonScalarRecord, ConfigurationDomainRejection?>? validateDomain, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(schema);
         cancellationToken.ThrowIfCancellationRequested();
         var invalidDeclaration = ValidateDeclarations(baseJson, environmentJson);
         if (invalidDeclaration is not null) return (null, invalidDeclaration);
-        var baseFailure = Read(baseJson, ConfigurationLayer.BaseJson, cancellationToken, out var baseBytes);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (baseFailure is not null) return (null, baseFailure);
-        var environmentFailure = Read(environmentJson, ConfigurationLayer.EnvironmentJson, cancellationToken, out var environmentBytes);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (environmentFailure is not null) return (null, environmentFailure);
 
-        var (binding, rejectedLayer) = ConfigurationLayerResolver.Resolve(schema, defaults, baseBytes, environmentBytes, environmentValues);
+        var layers = new ConfigurationLayerResolver(schema);
+        var failure = Apply(defaults, ConfigurationLayer.Defaults) ??
+            ReadLayer(baseJson, ConfigurationLayer.BaseJson) ??
+            ReadLayer(environmentJson, ConfigurationLayer.EnvironmentJson);
+        if (failure is not null) return (null, failure);
+
+        var (values, environmentFailure) = readEnvironment();
         cancellationToken.ThrowIfCancellationRequested();
-        if (!binding.IsSuccess) return (null, new ConfigurationResolutionError(rejectedLayer, null, binding.Error));
+        failure = environmentFailure ?? Apply(values, ConfigurationLayer.EnvironmentValues);
+        if (failure is not null) return (null, failure);
+
+        var binding = layers.Finish();
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!binding.IsSuccess) return (null, new ConfigurationResolutionError(null, null, binding.Error));
         return validateDomain is null ? (binding.Value, null) : ValidateDomain(binding.Value, validateDomain, cancellationToken);
+
+        ConfigurationResolutionError? ReadLayer(ConfigurationJsonFile? file, ConfigurationLayer layer)
+        {
+            var error = Read(file, layer, cancellationToken, out var bytes);
+            cancellationToken.ThrowIfCancellationRequested();
+            return error ?? Apply(bytes, layer);
+        }
+
+        ConfigurationResolutionError? Apply(ReadOnlyMemory<byte>? bytes, ConfigurationLayer layer)
+        {
+            var error = layers.Apply(bytes);
+            cancellationToken.ThrowIfCancellationRequested();
+            return error is null ? null : new(layer, null, error);
+        }
     }
 
     private static (JsonScalarRecord?, ConfigurationResolutionError?) ValidateDomain(JsonScalarRecord candidate,
@@ -84,7 +109,7 @@ internal static class ConfigurationFileResolver
     private static (JsonScalarRecord?, ConfigurationResolutionError?) DomainFailure(ConfigurationDomainProblem problem, string path = "$") =>
         (null, new ConfigurationResolutionError(null, null, null, DomainError: new(problem, path)));
 
-    internal static ConfigurationResolutionError? ValidateDeclarations(ConfigurationJsonFile? baseJson,
+    private static ConfigurationResolutionError? ValidateDeclarations(ConfigurationJsonFile? baseJson,
         ConfigurationJsonFile? environmentJson) =>
         ValidateDeclaration(baseJson, ConfigurationLayer.BaseJson) ??
         ValidateDeclaration(environmentJson, ConfigurationLayer.EnvironmentJson);

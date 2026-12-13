@@ -2,8 +2,10 @@ namespace DSharp.Runtime;
 
 internal enum ConfigurationLayer { Defaults, BaseJson, EnvironmentJson, EnvironmentValues }
 
-internal static class ConfigurationLayerResolver
+internal sealed class ConfigurationLayerResolver(JsonScalarRecordSchema schema)
 {
+    private readonly Dictionary<string, JsonFieldValue> fields = new(StringComparer.Ordinal);
+
     // Source selection and environment-key mapping belong to the caller. A null
     // input slot is absent and present bytes must decode to a configuration object.
     internal static (JsonScalarResult<JsonScalarRecord> Binding, ConfigurationLayer? RejectedLayer) Resolve(
@@ -18,19 +20,27 @@ internal static class ConfigurationLayerResolver
             (ConfigurationLayer.EnvironmentJson, environmentJson),
             (ConfigurationLayer.EnvironmentValues, environmentValues)
         ];
-        var fields = new Dictionary<string, JsonFieldValue>(StringComparer.Ordinal);
+        var layers = new ConfigurationLayerResolver(schema);
         foreach (var (layer, input) in sources)
         {
-            if (input is not { } bytes) continue;
-            var decoded = JsonFieldValueCodec.Decode(bytes);
-            var error = decoded.IsSuccess ? Overlay(fields, schema, decoded.Value, "$") : decoded.Error;
-            if (error is { } rejected)
+            if (layers.Apply(input) is { } rejected)
                 return (JsonScalarResult<JsonScalarRecord>.Failure(rejected.Code, rejected.Path), layer);
         }
+        return (layers.Finish(), null);
+    }
 
+    internal JsonScalarError? Apply(ReadOnlyMemory<byte>? input)
+    {
+        if (input is not { } bytes) return null;
+        var decoded = JsonFieldValueCodec.Decode(bytes);
+        return decoded.IsSuccess ? Overlay(fields, schema, decoded.Value, "$") : decoded.Error;
+    }
+
+    internal JsonScalarResult<JsonScalarRecord> Finish()
+    {
         // Decode the effective values once, after all layers have been checked.
         var merged = JsonFieldValueCodec.Encode(JsonFieldValue.MapFromBuffer([.. fields]));
-        return (JsonScalarRecordCodec.Decode(schema, merged), null);
+        return JsonScalarRecordCodec.Decode(schema, merged);
     }
 
     // A single override has the same shape rules as a layer. Required fields

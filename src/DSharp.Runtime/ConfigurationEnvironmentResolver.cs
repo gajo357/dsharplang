@@ -83,10 +83,17 @@ internal static class ConfigurationEnvironmentResolver
             }
         }
 
-        cancellationToken.ThrowIfCancellationRequested();
-        var invalidFile = ConfigurationFileResolver.ValidateDeclarations(baseJson, environmentJson);
-        if (invalidFile is not null) return (null, invalidFile);
+        return ConfigurationFileResolver.ResolveWithEnvironment(schema, baseJson, environmentJson, defaults,
+            () => CaptureEnvironment(bySourceKey, capturedValues, processReader, cancellationToken), validateDomain, cancellationToken);
 
+        static (JsonScalarRecord?, ConfigurationResolutionError?) Reject(ConfigurationEnvironmentProblem problem, string path = "$") =>
+            (null, EnvironmentFailure(problem, path));
+    }
+
+    private static (ReadOnlyMemory<byte>? Values, ConfigurationResolutionError? Error) CaptureEnvironment(
+        Dictionary<string, BindingTarget> bySourceKey, IEnumerable<KeyValuePair<string, string>> capturedValues,
+        Func<string, string?>? processReader, CancellationToken cancellationToken)
+    {
         var fields = new CapturedFields();
         var capturedPaths = new HashSet<string>(StringComparer.Ordinal);
         ConfigurationResolutionError? failure = null;
@@ -100,7 +107,7 @@ internal static class ConfigurationEnvironmentResolver
                 catch (Exception)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    return Reject(ConfigurationEnvironmentProblem.ReadFailed, binding.Path);
+                    return (null, EnvironmentFailure(ConfigurationEnvironmentProblem.ReadFailed, binding.Path));
                 }
                 cancellationToken.ThrowIfCancellationRequested();
                 if (value is null) continue;
@@ -115,15 +122,14 @@ internal static class ConfigurationEnvironmentResolver
             {
                 // The caller's enumerator can fail with sensitive data at any stage, including disposal.
                 cancellationToken.ThrowIfCancellationRequested();
-                return Reject(ConfigurationEnvironmentProblem.ReadFailed);
+                return (null, EnvironmentFailure(ConfigurationEnvironmentProblem.ReadFailed));
             }
         }
         cancellationToken.ThrowIfCancellationRequested();
         if (failure is not null) return (null, failure);
 
         var layer = capturedPaths.Count == 0 ? (ReadOnlyMemory<byte>?)null : JsonFieldValueCodec.Encode(fields.ToValue());
-        return ConfigurationFileResolver.Resolve(schema, baseJson, environmentJson, defaults, layer, validateDomain,
-            cancellationToken);
+        return (layer, null);
 
         ConfigurationResolutionError? CaptureFields()
         {
@@ -158,13 +164,10 @@ internal static class ConfigurationEnvironmentResolver
             fields.Add(binding.Names, value);
             return null;
         }
-
-        static (JsonScalarRecord?, ConfigurationResolutionError?) Reject(ConfigurationEnvironmentProblem problem, string path = "$") =>
-            (null, EnvironmentFailure(problem, path));
-
-        static ConfigurationResolutionError EnvironmentFailure(ConfigurationEnvironmentProblem problem, string path = "$") =>
-            new(ConfigurationLayer.EnvironmentValues, null, null, new(problem, path));
     }
+
+    private static ConfigurationResolutionError EnvironmentFailure(ConfigurationEnvironmentProblem problem, string path = "$") =>
+        new(ConfigurationLayer.EnvironmentValues, null, null, new(problem, path));
 
     private static BindingTarget? ResolveTarget(JsonScalarRecordSchema schema, ConfigurationEnvironmentBinding binding)
     {
