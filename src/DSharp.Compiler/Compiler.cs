@@ -6535,7 +6535,6 @@ public static class Binder
                                 {
                                     var helper = context.Methods.Values.FirstOrDefault(item => item.Id == function.Name.Text);
                                     if (helper.Method is null || !helper.Method.IsAsync || helper.Method.Parameters.Count < 1 ||
-                                        helper.Method.Body.Statements.Count != 0 || helper.Method.Body.Bindings.Count != 0 ||
                                         handle.Method.Body.Statements.Count != 0 || handle.Method.Body.Bindings.Count != 0)
                                         return false;
                                     ExpressionSyntax handleResult = handle.Method.Body.Result;
@@ -8481,8 +8480,14 @@ public static class Binder
                     Fail("DS2047", helper.Name, "Actor helper requires the Handle input exactly once.");
                 var inputParameter = helper.Parameters[inputPositions[0]];
                 var allowed = helper.Parameters.Select(parameter => parameter.Name.Text).ToHashSet(StringComparer.Ordinal);
-                if (body.Block.Statements.Count != 0 || body.Block.Locals.Count != 0 ||
-                    body.Block.Result is not BoundAwait { Operand: BoundActorInvocation invocation } ||
+                if (body.Block.Statements.Count != 0 || body.Block.Locals.Count != 0)
+                {
+                    if (body.Block.Statements is not [BoundLetStatement local] || local.Local.Expression is not BoundUsing scope ||
+                        !DataType(local.Local.Type) || !FinishedActorResourceOperation(scope, allowed))
+                        Fail("DS2047", helper.Name, "Actor helper locals before Invoke must hold one immutable result from a completed owned scope.");
+                    allowed.Add(local.Local.Name);
+                }
+                if (body.Block.Result is not BoundAwait { Operand: BoundActorInvocation invocation } ||
                     !PureActorData(invocation.Message, allowed) ||
                     invocation.InputType == function.Parameters[inputPositions[0]].Type.Text &&
                     (invocation.Message is not BoundReference reference || reference.Name != inputParameter.Name.Text))
@@ -8536,8 +8541,8 @@ public static class Binder
              call.Arguments.Count(argument => IsRelayInput(argument, handle.Method.Parameters[0].Name.Text)) == 1 &&
              call.Arguments.All(argument => IsRelayInput(argument, handle.Method.Parameters[0].Name.Text) || IsRelayLiteral(argument)) ||
              context.Methods.Values.Any(item => item.Id == call.Name && item.Method.IsAsync) &&
-             functionByName.TryGetValue(call.Name, out var helper) && helper.Body is null && helper.Parameters.Count >= 1 &&
-             helper.Expression is BoundAwait { Operand: BoundActorInvocation } &&
+             functionByName.TryGetValue(call.Name, out var helper) && helper.Parameters.Count >= 1 &&
+             (helper.Body?.Result ?? helper.Expression) is BoundAwait { Operand: BoundActorInvocation } &&
              call.Arguments.Count == helper.Parameters.Count &&
              call.Arguments.Count(argument => IsRelayInput(argument, handle.Method.Parameters[0].Name.Text)) == 1 &&
              call.Arguments.All(argument => IsRelayInput(argument, handle.Method.Parameters[0].Name.Text) || IsRelayLiteral(argument)));
