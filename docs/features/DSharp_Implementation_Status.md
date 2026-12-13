@@ -755,6 +755,9 @@ resource and skips the later operation and actor wait, and that release failure
 takes precedence.
 Direct Unit-valued resource calls can also be statements within that scope;
 async calls and async release are awaited.
+A sequential loop over a proven immutable list can perform a direct Unit
+operation on that same receiver for each item. A separate owned operation
+remains required on a continuing scope because the list can be empty.
 A braced Unit scope can also stand on its own before a directly awaited Invoke.
 Its operations use the same owned receiver and proven immutable inputs. The
 generated host exercises two consecutive scopes and verifies that operation or
