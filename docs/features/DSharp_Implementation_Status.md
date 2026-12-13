@@ -845,6 +845,9 @@ The Handle forwards the unchanged input and any primitive literal arguments.
 A Handle can complete one braced Unit scope before its final directly awaited
 same-actor helper call. Generated tests verify release before the helper's
 separate scope and failure before the target Invoke.
+The Handle can also select that work with an immutable condition or exhaustive
+match. An empty Unit arm skips acquisition before the same checked helper call.
+The selected arm completes its scopes before the helper starts.
 The helper can choose that scope with an immutable condition or exhaustive
 match. Each arm checks its own acquisition and operation. A match arm can use
 its lexical payload in those checks, and the selected scope releases before Invoke.
