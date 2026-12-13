@@ -1,5 +1,30 @@
 # Issue 45: Scoped resource lifetime
 
+## Select completed Unit scopes as Handle statements
+
+Base `08842c6472f649040df176a7e896e055bf0e2022` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) keeps ordinary awaited resource work legal before a later actor Invoke. [#618](https://github.com/gajo357/dsharplang/pull/618) accepts a directly written braced Unit scope as a statement. [#624](https://github.com/gajo357/dsharplang/pull/624) and [#627](https://github.com/gajo357/dsharplang/pull/627) check conditional and exhaustive-match selections for local initializers. A handler that needs only the effect of a selected operation should be able to write the selection as a Unit statement. An explicit empty Unit arm means no resource is acquired on that path. The lifetime, async and interface prerequisites are merged. [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+1. Reuse the binder's existing completed-scope, immutable selector and arm-local pattern checks in `src/DSharp.Compiler/Compiler.cs`. The statement must produce Unit. Each arm must prove a finished owned scope or be explicitly empty, and the statement must contain at least one proven owned scope. Preserve direct resource receivers, immediate awaits, lexical bindings, pure selectors, and the prohibition on actor operations while a scope is live.
+2. Add generated execution and diagnostic evidence in `tests/features/SelectedUnitScopeStatementTests.cs` and record it in implementation status. Exercise optional work, distinct acquisition paths, and operation and release failures before a later actor wait.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Ordinary awaited effects before Invoke | Both an immutable conditional and an exhaustive match select checked Unit work without a dummy binding. An explicit empty arm skips acquisition. The generated handler reaches exactly one Invoke on successful paths. |
+| Receiver-only scope and immutable selectors | Reject unproven conditions, guards or acquisition arguments, an unrelated arm, a branch-local payload used after the match, deferred resource operations and a live Invoke. Keep exhaustiveness and Unit typing. |
+| Cleanup before dispatch | Report selected acquisition or operation faults. Release failures prevent Invoke and take precedence over an in-flight operation fault. A second statement does not run after a prior release fails. |
+
+Compare the exact landed and candidate compiler against the same positive sources. Run adjacent generated tests, repeat the added cases three times and check fixture cleanup. Use SDK 11.0.100 and byte-verified archives for `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check`. Compare prior test identities, attempt the exact-base isolated runtime check and the real failure and recovery pilot, and require the hosted checks before review.
+
+Production provider binding and legacy service fixture migration depend on their own replacements. [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+### Unit selection verification
+
+- The exact main compiler rejected both positive statements with `DS2047`. The candidate accepted both and passed four focused generated cases, including direct Unit statements and previously supported local initializers.
+- The new generated host passed five paths. It exercised active and skipped conditional work, guarded and fallback match arms with different acquisition forms, and a match arm that skipped acquisition. Faulting unused inputs showed when work stayed unselected. Successful runs completed both statements and reached one Invoke.
+- Six generated fault paths withheld Invoke. Failed acquisition left the release unused. Selected operations could fail, release failure took precedence, and the next statement did not run after a release fault. Nine invalid forms kept their expected diagnostics, including an all-empty statement, impure selectors and arguments, unproved effects, a deferred call, a live Invoke, nonexhaustiveness and an inaccessible arm payload.
+- Standalone compiler verification passed 18 baseline and 535 feature cases in guarded partitions of 301 and 234. It kept all 534 prior identities. The new case passed three additional runs and cleaned up its disposable fixtures. Standalone runtime checks passed 2 baseline and 503 feature cases, retaining every prior identity.
+- Bootstrap, whitespace, documentation validation for 260 files and 679 local links, and all 130 trusted automation cases passed. The full verifier, exact-base isolated runtime check and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted verification and genuine pilot results remain required.
+
 ## Select a completed owned scope with an exhaustive match
 
 Base `510962d9274a612e7ddef7daf4cd78efeb6e636d` on `main`. Issue #45 keeps ordinary awaited resource work legal before a later Invoke. The exact landed CLI reports `DS2047` when an immutable request carries a union and each arm acquires and completes its own checked resource scope. An arm can use its payload to open or read the selected resource. PR #624 allows an immutable conditional to choose between completed scopes, and #575 checks immutable match arms inside one scope. The scoped lifetime, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#624](https://github.com/gajo357/dsharplang/pull/624) [#575](https://github.com/gajo357/dsharplang/pull/575) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)

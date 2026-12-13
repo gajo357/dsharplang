@@ -6550,7 +6550,8 @@ public static class Binder
                                     method = helper.Method;
                                 }
                                 else if (method.Body.Statements.Any(statement => statement is not
-                                    (LetStatementSyntax or TupleLetStatementSyntax or ExpressionStatementSyntax { Expression: UsingSyntax })))
+                                    (LetStatementSyntax or TupleLetStatementSyntax or ExpressionStatementSyntax
+                                        { Expression: UsingSyntax or IfSyntax or MatchSyntax })))
                                     return false;
                                 ExpressionSyntax result = method.Body.Result;
                                 while (result is GroupSyntax group) result = group.Inner;
@@ -8385,16 +8386,35 @@ public static class Binder
                 // Validate the actual bound sequence, not the parallel syntax
                 // binding list: Binder clients can supply either representation.
                 var allowed = new HashSet<string>(StringComparer.Ordinal) { actorHandle.Method.Parameters[0].Name.Text };
-                bool CompletedOwnedBranch(BoundBlock branch) =>
-                    branch is { CanComplete: true, EvaluateResult: true, Locals: [], Statements: [] } &&
-                    FinishedActorResourceOperation(branch.Result, allowed);
-                bool CompletedOwnedInitializer(BoundExpression value) => value switch
+                bool CompletedOwnedSelection(BoundExpression value, Func<BoundExpression, ISet<string>, bool> acceptsArm)
                 {
-                    BoundIf conditional => PureActorData(conditional.Condition, allowed) &&
-                        CompletedOwnedBranch(conditional.Then) && CompletedOwnedBranch(conditional.Else),
-                    BoundMatch match => ActorDataMatch(match, allowed, FinishedActorResourceOperation),
-                    _ => FinishedActorResourceOperation(value, allowed)
-                };
+                    bool CompletedBranch(BoundBlock branch) =>
+                        branch is { CanComplete: true, EvaluateResult: true, Locals: [], Statements: [] } &&
+                        acceptsArm(branch.Result, allowed);
+                    return value switch
+                    {
+                        BoundIf conditional => PureActorData(conditional.Condition, allowed) &&
+                            CompletedBranch(conditional.Then) && CompletedBranch(conditional.Else),
+                        BoundMatch match => ActorDataMatch(match, allowed, acceptsArm),
+                        _ => acceptsArm(value, allowed)
+                    };
+                }
+                bool CompletedOwnedStatement(BoundExpression value)
+                {
+                    if (value is not (BoundUsing { Type: "Unit" } or BoundIf { Type: "Unit" } or BoundMatch { Type: "Unit" }))
+                        return false;
+
+                    // A branch may skip acquisition, but the statement must still select real owned work.
+                    var hasScope = false;
+                    bool CompletedArm(BoundExpression arm, ISet<string> scope)
+                    {
+                        if (arm is BoundUnit) return true;
+                        if (!FinishedActorResourceOperation(arm, scope)) return false;
+                        hasScope = true;
+                        return true;
+                    }
+                    return CompletedOwnedSelection(value, CompletedArm) && hasScope;
+                }
                 var sourceBindings = actorHandle.Method.Body.Statements.Count != 0
                     ? actorHandle.Method.Body.Statements.OfType<LetStatementSyntax>().Select(statement => statement.Binding).ToArray()
                     : actorHandle.Method.Body.Bindings.ToArray();
@@ -8403,15 +8423,15 @@ public static class Binder
                 {
                     if (statement is BoundExpressionStatement action)
                     {
-                        if (action.Expression is not BoundUsing { Type: "Unit" } ||
-                            !FinishedActorResourceOperation(action.Expression, allowed))
+                        if (!CompletedOwnedStatement(action.Expression))
                             Fail("DS2047", actorHandle.Method.Name,
                                 "Actor Handle statements before Invoke must complete a checked owned resource operation.");
                         continue;
                     }
                     if (statement is not BoundLetStatement local || local.Local.Expression is null ||
                         !DataType(local.Local.Type) ||
-                        !(PureActorData(local.Local.Expression, allowed) || CompletedOwnedInitializer(local.Local.Expression)))
+                        !(PureActorData(local.Local.Expression, allowed) ||
+                            CompletedOwnedSelection(local.Local.Expression, FinishedActorResourceOperation)))
                         Fail("DS2047", bindingIndex < sourceBindings.Length ? sourceBindings[bindingIndex].Name : actorHandle.Method.Name,
                             "Actor Handle locals before Invoke must be pure immutable data.");
                     allowed.Add(local.Local.Name);
