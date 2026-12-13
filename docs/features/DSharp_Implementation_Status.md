@@ -53,9 +53,10 @@ cancellation during capture disposes the enumerator and withholds the snapshot.
 Callers can set a byte limit on a selected
 configuration file. Tests cover the exact UTF-8 boundary, redacted rejection of
 oversized files before parsing, and fallback when an optional file is absent.
-Bounded file acquisition observes cancellation around each synchronous read
-and its EOF probe. Tests cover stopping further reads and withholding bytes
-when the caller cancels during a read.
+Capped and uncapped file acquisition observe cancellation around each
+synchronous read when the caller's token can cancel. Capped reads also check
+cancellation around the final EOF probe. Tests cover stopping further reads and
+withholding bytes when cancellation arrives during a read.
 Explicit JSON files accept one leading UTF-8 byte order mark. The raw byte
 limit includes it. Defaults and supplied environment JSON retain strict decoding.
 Base and selected profile file declarations are checked before environment or
