@@ -4310,7 +4310,10 @@ public static class Binder
                     if (statement is not BoundLetStatement local || local.Local.Expression is null ||
                         !DataType(local.Local.Type)) return false;
                     if (ReadSelection(local.Local.Expression, scopeData).Valid) read = true;
-                    else if (!PureActorData(local.Local.Expression, scopeData)) return false;
+                    // A completed inner scope adds only its immutable result.
+                    // Its operations do not satisfy the requirement on this owner.
+                    else if (!PureActorData(local.Local.Expression, scopeData) &&
+                        !FinishedActorResourceOperation(local.Local.Expression, scopeData)) return false;
                     scopeData.Add(local.Local.Name);
                 }
                 if (ReadSelection(owned.Body.Result, scopeData).Valid) return true;
