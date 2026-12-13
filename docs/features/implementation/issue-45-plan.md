@@ -17,6 +17,15 @@ Compare exact landed and candidate CLIs on the same source. Run the focused gene
 
 Production provider binding and the replacement declarations needed for fixture migration have separate prerequisites. [#240](https://github.com/gajo357/dsharplang/issues/240)
 
+### Matched owned scope verification
+
+- The exact landed CLI returned `DS2047` for the same source that the candidate accepted. Three focused generated tests passed. The new test ran a guarded primary arm, the unguarded fallback for the same union case, and the backup case. They delivered `14`, `48` and `8` to one Invoke apiece while unselected faulting work remained unused.
+- Eight rejected forms preserved the expected diagnostics for an unproven scrutinee, guard or acquisition argument, an unchecked arm, an escaping handle, a live actor wait, an out-of-scope payload and a nonexhaustive match.
+- Five generated fault paths withheld Invoke. Two failed acquisitions released nothing. Selected operation and release faults stopped Invoke, and release failure superseded an in-flight operation fault.
+- Standalone compiler verification passed 18 baseline and 534 feature cases in guarded partitions of 301 and 233. All 533 previous feature identities were retained. The new case passed three additional runs and removed its disposable fixtures.
+- Standalone runtime verification passed 2 baseline and 503 feature cases in guarded partitions of 290 and 213, retaining all prior test identities.
+- Bootstrap, whitespace, documentation validation for 260 files and 679 local links, and all 130 trusted automation cases passed. The full verifier, exact-base isolated runtime check and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Hosted verification on the draft head supplies the remaining isolated evidence.
+
 ## Choose a completed owned scope before actor Invoke
 
 Base `4dff451ed7f0bf6bce8adc4fdac57609844b9981` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) keeps ordinary scoped awaits legal before a later Invoke. [#422](https://github.com/gajo357/dsharplang/pull/422) supports directly acquired owned factories. [#570](https://github.com/gajo357/dsharplang/pull/570) selects operations within one acquired scope. The landed CLI reports DS2047 when an immutable request field chooses which of two complete owned scopes to acquire and bind to a Handle local. That selection keeps the unused resource unopened. Prerequisites [#17](https://github.com/gajo357/dsharplang/issues/17), [#22](https://github.com/gajo357/dsharplang/issues/22), [#41](https://github.com/gajo357/dsharplang/issues/41), [#43](https://github.com/gajo357/dsharplang/issues/43) and [#44](https://github.com/gajo357/dsharplang/issues/44) are merged.
