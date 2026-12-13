@@ -1,6 +1,6 @@
 # Issue 45: Scoped resource lifetime
 
-## Use one owned operation’s result in the next list operation
+## Use owned results in later list operations
 
 Base `3c6da74d0b66406dc9d350b461d7b92a9dcdc2d4` on `main`. Issue #45 requires ordinary sequential awaits on a scoped resource before a later actor wait. PR #622 allows a single direct operation per item. The landed CLI rejects a batch whose second awaited operation uses the immutable result of the first operation on the same receiver. PR #581 checks the same ordered data flow in selection branches. Ownership, async, interface and default-method prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#622](https://github.com/gajo357/dsharplang/pull/622) [#581](https://github.com/gajo357/dsharplang/pull/581) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
 
@@ -15,6 +15,15 @@ Base `3c6da74d0b66406dc9d350b461d7b92a9dcdc2d4` on `main`. Issue #45 requires or
 | Order and release | Reversed inputs produce distinct first faults. Release failure takes precedence, and all faults withhold Invoke. |
 
 Production binding still requires checked host metadata. The obsolete service fixture migration is tracked under #240. [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+### Owned iteration verification
+
+- The exact landed CLI rejected the fixture with `DS2047`. The candidate CLI accepted it. The three focused generated cases passed, including the existing selection-branch and single-operation loop tests.
+- The new generated case exercised empty and nonempty lists. Each successful call reached a single Invoke with the required operation’s result. A later operation depended on the value read in that iteration. Reversed input orders produced different first faults, and a failure on the second iteration stopped Invoke. The required operation could fault with an empty list. Release failure superseded a read fault and also stopped a successful batch before Invoke.
+- Seven rejected forms kept the expected diagnostics. They covered an unrelated initializer and statement, a deferred call, an escaping handle, an iteration local used after the loop, a live Invoke and a missing separately required operation.
+- Standalone runtime verification passed 2 baseline and 497 feature cases in guarded partitions of 290 and 207. All earlier test identities were retained.
+- Standalone compiler verification passed 18 baseline and 532 feature cases in guarded partitions of 299 and 233. All 531 earlier feature identities were retained. The new test passed three additional runs and removed its fixture directories.
+- Bootstrap, whitespace, documentation validation for 260 files and 677 local links, and all 130 trusted automation cases passed. The full verifier, exact-base isolated runtime verifier and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted isolation and genuine pilot outcomes remain required.
 
 ## Run sequential owned list operations before actor Invoke
 
