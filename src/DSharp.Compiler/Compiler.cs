@@ -8379,45 +8379,46 @@ public static class Binder
                 continue;
             }
             var body = BindBlock(sourceBody, true, function.ReturnType.Text);
+            bool CompletedOwnedSelection(BoundExpression value, ISet<string> allowed,
+                Func<BoundExpression, ISet<string>, bool> acceptsArm,
+                bool allowBranchSequence)
+            {
+                bool CompletedBranch(BoundBlock branch)
+                {
+                    if (!branch.CanComplete || !branch.EvaluateResult) return false;
+                    if (!allowBranchSequence)
+                        return branch is { Locals: [], Statements: [] } && acceptsArm(branch.Result, allowed);
+
+                    // Only immutable values flow into later work, and only within this branch.
+                    var branchData = new HashSet<string>(allowed, StringComparer.Ordinal);
+                    foreach (var statement in branch.Statements)
+                    {
+                        if (statement is BoundExpressionStatement { Expression: BoundUsing { Type: "Unit" } scope })
+                        {
+                            if (!acceptsArm(scope, branchData)) return false;
+                            continue;
+                        }
+                        if (statement is not BoundLetStatement declaration || declaration.Local.Expression is not { } initializer ||
+                            !DataType(declaration.Local.Type) ||
+                            !(PureActorData(initializer, branchData) || acceptsArm(initializer, branchData))) return false;
+                        branchData.Add(declaration.Local.Name);
+                    }
+                    return acceptsArm(branch.Result, branchData);
+                }
+                return value switch
+                {
+                    BoundIf conditional => PureActorData(conditional.Condition, allowed) &&
+                        CompletedBranch(conditional.Then) && CompletedBranch(conditional.Else),
+                    BoundMatch match => ActorDataMatch(match, allowed, acceptsArm),
+                    _ => acceptsArm(value, allowed)
+                };
+            }
             if (requiresDispatcher && actorMethodsByBody.TryGetValue(function.Name.Text, out var actorContext) &&
                 actorContext.Methods.TryGetValue("Handle", out var actorHandle) && actorHandle.Id == function.Name.Text)
             {
                 // Validate the actual bound sequence, not the parallel syntax
                 // binding list: Binder clients can supply either representation.
                 var allowed = new HashSet<string>(StringComparer.Ordinal) { actorHandle.Method.Parameters[0].Name.Text };
-                bool CompletedOwnedSelection(BoundExpression value, Func<BoundExpression, ISet<string>, bool> acceptsArm,
-                    bool allowBranchSequence)
-                {
-                    bool CompletedBranch(BoundBlock branch)
-                    {
-                        if (!branch.CanComplete || !branch.EvaluateResult) return false;
-                        if (!allowBranchSequence)
-                            return branch is { Locals: [], Statements: [] } && acceptsArm(branch.Result, allowed);
-
-                        // Only immutable values flow into later work, and only within this branch.
-                        var branchData = new HashSet<string>(allowed, StringComparer.Ordinal);
-                        foreach (var statement in branch.Statements)
-                        {
-                            if (statement is BoundExpressionStatement { Expression: BoundUsing { Type: "Unit" } scope })
-                            {
-                                if (!acceptsArm(scope, branchData)) return false;
-                                continue;
-                            }
-                            if (statement is not BoundLetStatement declaration || declaration.Local.Expression is not { } initializer ||
-                                !DataType(declaration.Local.Type) ||
-                                !(PureActorData(initializer, branchData) || acceptsArm(initializer, branchData))) return false;
-                            branchData.Add(declaration.Local.Name);
-                        }
-                        return acceptsArm(branch.Result, branchData);
-                    }
-                    return value switch
-                    {
-                        BoundIf conditional => PureActorData(conditional.Condition, allowed) &&
-                            CompletedBranch(conditional.Then) && CompletedBranch(conditional.Else),
-                        BoundMatch match => ActorDataMatch(match, allowed, acceptsArm),
-                        _ => acceptsArm(value, allowed)
-                    };
-                }
                 bool CompletedOwnedStatement(BoundExpression value)
                 {
                     if (value is not (BoundUsing { Type: "Unit" } or BoundIf { Type: "Unit" } or BoundMatch { Type: "Unit" }))
@@ -8432,7 +8433,7 @@ public static class Binder
                         hasScope = true;
                         return true;
                     }
-                    return CompletedOwnedSelection(value, CompletedArm, allowBranchSequence: true) && hasScope;
+                    return CompletedOwnedSelection(value, allowed, CompletedArm, allowBranchSequence: true) && hasScope;
                 }
                 var sourceBindings = actorHandle.Method.Body.Statements.Count != 0
                     ? actorHandle.Method.Body.Statements.OfType<LetStatementSyntax>().Select(statement => statement.Binding).ToArray()
@@ -8450,7 +8451,7 @@ public static class Binder
                     if (statement is not BoundLetStatement local || local.Local.Expression is null ||
                         !DataType(local.Local.Type) ||
                         !(PureActorData(local.Local.Expression, allowed) ||
-                            CompletedOwnedSelection(local.Local.Expression, FinishedActorResourceOperation,
+                            CompletedOwnedSelection(local.Local.Expression, allowed, FinishedActorResourceOperation,
                                 allowBranchSequence: local.Local.Expression is BoundIf { Type: not "Unit" })))
                         Fail("DS2047", bindingIndex < sourceBindings.Length ? sourceBindings[bindingIndex].Name : actorHandle.Method.Name,
                             "Actor Handle locals before Invoke must be pure immutable data.");
@@ -8482,8 +8483,9 @@ public static class Binder
                 var allowed = helper.Parameters.Select(parameter => parameter.Name.Text).ToHashSet(StringComparer.Ordinal);
                 if (body.Block.Statements.Count != 0 || body.Block.Locals.Count != 0)
                 {
-                    if (body.Block.Statements is not [BoundLetStatement local] || local.Local.Expression is not BoundUsing scope ||
-                        !DataType(local.Local.Type) || !FinishedActorResourceOperation(scope, allowed))
+                    if (body.Block.Statements is not [BoundLetStatement local] || local.Local.Expression is not { } initializer ||
+                        !DataType(local.Local.Type) || !CompletedOwnedSelection(initializer, allowed,
+                            FinishedActorResourceOperation, allowBranchSequence: false))
                         Fail("DS2047", helper.Name, "Actor helper locals before Invoke must hold one immutable result from a completed owned scope.");
                     allowed.Add(local.Local.Name);
                 }

@@ -842,6 +842,9 @@ A directly awaited actor helper can bind one immutable result from a completed
 owned scope before its final Invoke. Generated tests exercise the awaited factory,
 read and release, exact scoped dispatcher forwarding, and failure before Invoke.
 The Handle forwards the unchanged input and any primitive literal arguments.
+The helper can choose that scope with an immutable condition or exhaustive
+match. Each arm checks its own acquisition and operation. A match arm can use
+its lexical payload in those checks, and the selected scope releases before Invoke.
 Other actor-body shapes remain unimplemented.
 Direct or transitive actor operations
 are rejected while a locally owned `using` scope is live; without transaction
