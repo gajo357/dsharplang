@@ -736,8 +736,8 @@ primitive literals and pure boolean `!`,
 fallbacks from `int?`, `bool?` or `string?` whose operands are proven pure,
 explicit typed nulls and pure non-null lifts for those nullable types, plus
 conditionals with pure conditions and
-statement-free pure branches; arithmetic, arbitrary calls and other statement forms
-remain unsupported. Before that Invoke, a local can also receive immutable data
+statement-free pure branches. Arithmetic and arbitrary calls remain outside the
+message proof. Before that Invoke, a local can also receive immutable data
 from a completed owned-resource scope acquired by direct construction or a
 direct checked owned function factory, or an inline-constructed service provider
 method including an interface default, with immutable arguments. Sequential
@@ -746,6 +746,10 @@ factories may be propagated directly into that scope; a factory Error returns
 before dispatch. Async factories are directly awaited.
 Direct Unit-valued resource calls can also be statements within that scope;
 async calls and async release are awaited.
+A braced Unit scope can also stand on its own before a directly awaited Invoke.
+Its operations use the same owned receiver and proven immutable inputs. The
+generated host exercises two consecutive scopes and verifies that operation or
+release failure stops Invoke.
 The scope result can conditionally choose between two direct operations on the
 owned receiver. The condition uses proven immutable data, and each branch is a
 single operation. A generated host test verifies both choices, skips the
