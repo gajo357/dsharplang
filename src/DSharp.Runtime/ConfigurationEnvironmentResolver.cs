@@ -117,12 +117,17 @@ internal static class ConfigurationEnvironmentResolver
         }
         else
         {
-            try { failure = CaptureFields(); }
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                using var capture = capturedValues.GetEnumerator();
+                failure = CaptureFields(capture);
+            }
             catch (Exception error) when (error is not OutOfMemoryException)
             {
-                // The caller's enumerator can fail with sensitive data at any stage, including disposal.
+                // A disposal fault must preserve a diagnosed input error. Enumerator exceptions can contain sensitive data.
                 cancellationToken.ThrowIfCancellationRequested();
-                return (null, EnvironmentFailure(ConfigurationEnvironmentProblem.ReadFailed));
+                return (null, failure ?? EnvironmentFailure(ConfigurationEnvironmentProblem.ReadFailed));
             }
         }
         cancellationToken.ThrowIfCancellationRequested();
@@ -131,10 +136,8 @@ internal static class ConfigurationEnvironmentResolver
         var layer = capturedPaths.Count == 0 ? (ReadOnlyMemory<byte>?)null : JsonFieldValueCodec.Encode(fields.ToValue());
         return (layer, null);
 
-        ConfigurationResolutionError? CaptureFields()
+        ConfigurationResolutionError? CaptureFields(IEnumerator<KeyValuePair<string, string>> capture)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            using var capture = capturedValues.GetEnumerator();
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
