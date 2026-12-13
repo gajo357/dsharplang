@@ -177,7 +177,7 @@ public sealed class ConditionalOwnedValueTests
 
                 await Reject<DivideByZeroException>(new(FirstInput: 0, SecondCleanup: 1));
                 await Reject<OverflowException>(new(FirstInput: 0, FirstCleanup: 1));
-                await Reject<OverflowException>(new(FirstCleanup: 1, SecondInput: 0));
+                await Reject<OverflowException>(new(FirstInput: 85, FirstCleanup: 1, Expected: 0));
                 await Reject<DivideByZeroException>(new(FirstInput: 85, Expected: 0, SecondCleanup: 1));
                 await Reject<DivideByZeroException>(new(SecondInput: 0));
                 await Reject<OverflowException>(new(SecondInput: 0, SecondCleanup: 1));
