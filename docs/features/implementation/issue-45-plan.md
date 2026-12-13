@@ -17,6 +17,15 @@ Compare the landed and candidate CLIs on the same fixture. Run the new generated
 
 Production provider binding and the replacement declarations needed for fixture migration have separate prerequisites. [#240](https://github.com/gajo357/dsharplang/issues/240)
 
+### Conditional scope sequence verification
+
+- The exact landed CLI returned `DS2047` for each conditional arm placement. The candidate accepted both fixtures. Four focused generated tests passed. The new test reached one Invoke on each selected and skipped path. Both skipped paths left the faulting inputs to both scopes unused.
+- Eight rejected forms kept their expected diagnostics. They covered unproven selectors and acquisition arguments, an unrelated statement, an unawaited operation, a live Invoke, a reference to the earlier receiver, use inside a value initializer and a conditional without checked owned work.
+- Seven generated fault paths withheld Invoke. A failed acquisition left its release unused. A first operation or release fault stopped the second acquisition. A second operation or release fault stopped Invoke, and release faults took precedence over operation faults in both scopes.
+- Standalone compiler verification passed 18 baseline and 536 feature cases in guarded partitions of 302 and 234, retaining all 535 prior feature identities. The new case passed three additional runs and removed its disposable fixtures.
+- Standalone runtime verification passed 2 baseline and 503 feature cases in guarded partitions of 290 and 213, retaining all prior test identities.
+- Bootstrap, whitespace, documentation validation for 260 files and 679 local links, and all 130 trusted automation cases passed. The full verifier, exact-base isolated runtime check and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted verification supplies the remaining isolated evidence.
+
 ## Select completed Unit scopes as Handle statements
 
 Base `08842c6472f649040df176a7e896e055bf0e2022` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) keeps ordinary awaited resource work legal before a later actor Invoke. [#618](https://github.com/gajo357/dsharplang/pull/618) accepts a directly written braced Unit scope as a statement. [#624](https://github.com/gajo357/dsharplang/pull/624) and [#627](https://github.com/gajo357/dsharplang/pull/627) check conditional and exhaustive-match selections for local initializers. A handler that needs only the effect of a selected operation should be able to write the selection as a Unit statement. An explicit empty Unit arm means no resource is acquired on that path. The lifetime, async and interface prerequisites are merged. [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
