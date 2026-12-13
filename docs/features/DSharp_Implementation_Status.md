@@ -780,6 +780,10 @@ faulting work and release precedence before the next statement and Invoke.
 A conditional Unit branch can complete several braced Unit scopes in order.
 Each scope proves its own acquisition, awaited operations and receiver. A release
 fault in the first scope prevents the next acquisition and the later Invoke.
+The branch can bind the immutable result of a completed scope and use it to
+acquire and operate a later scope. The binding is lexical to that branch.
+Generated tests exercise two returned values, release before the dependent
+acquisition, and failure before Invoke.
 An outer scope can bind the immutable result of a completed inner scope before
 its own later operation. Each scope proves its own receiver and operations.
 Generated execution verifies that the inner release finishes before the later

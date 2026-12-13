@@ -1,5 +1,31 @@
 # Issue 45: Scoped resource lifetime
 
+## Pass an immutable scope result to a later branch operation
+
+Base `f9a961144d7282be7741bd9b005f8c810b095745` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) requires ordinary scoped awaits before a later actor wait and prohibits escaping handles. [#620](https://github.com/gajo357/dsharplang/pull/620) checks immutable values returned by completed inner scopes. [#629](https://github.com/gajo357/dsharplang/pull/629) permits independent consecutive Unit scopes in one conditional branch. A handler still needs to feed a read result from a released first scope into a separately acquired second scope in the same branch. The lifetime, async and interface prerequisites are merged. [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, validate conditional Unit branches in statement order. Extend each branch's own proof with immutable locals from pure expressions and completed owned scopes. Reuse existing acquisition, immediate-await and completed-scope checks. Keep the value-initializer, match, caller-message and live actor-wait boundaries.
+2. Add `tests/features/BranchOwnedScopeResultTests.cs` and record the tested behavior in implementation status. The generated handler reads from one scope, releases it, and uses the immutable value to acquire and operate a second scope before Invoke.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Finish owned operations before Invoke | Two successful reads feed the second scope's factory and operation. An empty arm skips both scopes. Each successful handler awaits one Invoke. |
+| Restrict immutable results to the branch | Reject a local from an arbitrary call, use in a sibling or following statement, handle escape, deferred work, an unproven selector, a live actor wait and this branch shape inside a value initializer. |
+| Await cleanup before dependent work | The first release fault takes precedence and prevents the second acquisition. A second operation or release failure prevents Invoke. |
+
+Compare exact landed and candidate compilers on the same fixture. Run the focused generated tests, three additional repetitions and fixture cleanup. Use byte-verified archives on SDK 11.0.100 for `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check`. Compare guarded prior test identities and attempt exact-base isolated runtime and candidate failure and recovery verification.
+
+Production provider binding and legacy fixture migration depend on their own replacements. [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+### Branch scope result verification
+
+- The additive fixture on exact main reproduced `DS2047` at the conditional statement. The candidate accepted the fixture and passed four focused generated cases.
+- In generated execution, the first scope returned either `42` or `21`. The selected branch bound that released scope's result and used it in both the async factory and the operation of the second scope. An empty arm skipped both acquisitions despite faulting inputs. All three successful paths reached one Invoke.
+- Six generated fault paths withheld Invoke. The first release fault took precedence over a first read fault, and also superseded the dependent acquisition that would have failed. A failed second acquisition left its release unused. A mismatched input failed the second operation, and its release fault took precedence when both failed.
+- Eight negative forms preserved their diagnostics for an unproven condition, arbitrary local initializer, escaping handle, deferred work, live Invoke, sibling and following uses of a local, and use of this branch shape inside a value initializer.
+- Standalone compiler verification passed 18 baseline and 537 feature cases in guarded partitions of 303 and 234, retaining all 536 prior identities. The new case passed three additional runs and removed its temporary fixtures. Standalone runtime verification passed 2 baseline and 503 feature cases, retaining all prior identities.
+- Bootstrap, whitespace, documentation checks for 260 files and 679 local links, and all 130 trusted automation cases passed. The full verifier, exact-base isolated runtime check and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted verification and genuine pilot results remain required.
+
 ## Complete sequential owned scopes in one conditional branch
 
 Base `84054381d0968f7470887333d243e66446d5cb4f` on `main`. Issue #45 permits ordinary awaited resource work before a later actor Invoke. PR #618 accepts consecutive braced Unit scopes, and #628 accepts a checked Unit conditional that selects one completed scope. The landed compiler reports `DS2047` when the selected branch needs two consecutive scopes, for example when it must release one owned handle before opening the next. The lifetime, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#618](https://github.com/gajo357/dsharplang/pull/618) [#628](https://github.com/gajo357/dsharplang/pull/628) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
