@@ -748,6 +748,11 @@ A checked Result from an operation on the owned receiver may also propagate
 inside the scope. Generated tests verify synchronous and immediately awaited
 calls, a later operation using the successful value, early typed error return
 after release, and release failure taking precedence before Invoke.
+A checked conditional statement inside an owned scope can return immutable
+handler data from one branch. Its continuing branch still needs a direct owned
+operation before Invoke. Generated tests verify that early return releases the
+resource and skips the later operation and actor wait, and that release failure
+takes precedence.
 Direct Unit-valued resource calls can also be statements within that scope;
 async calls and async release are awaited.
 A braced Unit scope can also stand on its own before a directly awaited Invoke.
