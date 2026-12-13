@@ -1,5 +1,22 @@
 # Issue 45: Scoped resource lifetime
 
+## Select an owned scope in a directly awaited actor helper
+
+Base `254ebd8e4986a1489acf277f7940eaec2452aba4` on `main`. Issue #45 permits ordinary awaited resource work before actor Invoke. PR #632 checks one completed owned initializer inside a directly awaited same-actor helper. PRs #624 and #627 check immutable conditional and exhaustive-match selections in Handle. The landed compiler reports `DS2047` for both selectors inside the helper even when each arm finishes its own scope. This blocks a helper whose checked provider choice depends on the forwarded input. The lifetime, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#624](https://github.com/gajo357/dsharplang/pull/624) [#627](https://github.com/gajo357/dsharplang/pull/627) [#632](https://github.com/gajo357/dsharplang/pull/632) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, share the existing owned selection proof with the helper's single immutable initializer. Check selectors and pattern guards against the helper's immutable parameters. Each reachable arm must finish a checked owned scope. Retain the single local, statement-free conditional arm, directly awaited Handle call and same-type input forwarding restrictions.
+2. Add `tests/features/ActorHelperOwnedSelectionTests.cs` and update the implementation status. Use two factories and cover each conditional arm, a guarded union arm, its fallback and a separate union case. Verify that only selected work supplies an immutable value to Invoke.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Ordinary awaited operations before the actor wait | Execute both selectors through their normal Handle entry. Use lexical payload data within a match arm and send the selected result through one dispatcher call. |
+| Ownership and the checked helper boundary | Reject unproven selectors and arguments, nonexhaustive or unchecked arms, escaping values and a live Invoke. Preserve exact input forwarding and allowed literal arguments. |
+| Release ordering and failure precedence | Failed acquisition releases nothing. Selected operation and release faults withhold Invoke, and release failure takes precedence. |
+
+Compare exact landed and candidate CLIs on the same fixtures. Run the focused generated cases, repeat the new case three times and verify cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare guarded prior test identities and attempt isolated exact-base runtime verification and the candidate failure and recovery pilot.
+
+Production provider binding and the replacement declarations needed for fixture migration have separate prerequisites. [#240](https://github.com/gajo357/dsharplang/issues/240)
+
 ## Complete a scoped read inside a directly awaited actor helper
 
 Base `8cd80f376a6819b63f0e883db63beda13bbdc0d7` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) allows ordinary awaited owned operations before an actor wait. [#394](https://github.com/gajo357/dsharplang/pull/394) and [#399](https://github.com/gajo357/dsharplang/pull/399) permit a Handle with no resource dependencies to directly await one same-actor helper with the unchanged input and primitive literals. [#422](https://github.com/gajo357/dsharplang/pull/422) checks owned factories before Invoke. The helper path currently rejects a local even when it carries only immutable data out of a completed scope. The lifetime, async and interface prerequisites are merged. [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
