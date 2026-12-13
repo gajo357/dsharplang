@@ -1,5 +1,22 @@
 # Issue 45: Scoped resource lifetime
 
+## Finish a separate owned scope for each immutable list item before an actor wait
+
+Base `5ad523daec4ac4ceffb9512c45b2f75f97dba6ed` on `main`. The landed compiler reports `DS2047` for a Handle whose `for` over an immutable request list acquires, awaits and releases a fresh resource for each item before a final directly awaited Invoke. The checked loop in #622 operates on one already-owned resource. #628 and #636 provide the checked Unit statement and ordinary relay prerequisites. The lifetime, async and interface prerequisites have landed. [#45](https://github.com/gajo357/dsharplang/issues/45) [#622](https://github.com/gajo357/dsharplang/pull/622) [#628](https://github.com/gajo357/dsharplang/pull/628) [#636](https://github.com/gajo357/dsharplang/pull/636) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+1. Accept an existing `for` Unit statement in the Handle prefix when the bound loop iterates a proven immutable list and each iteration is a single checked braced Unit resource scope. Reuse the existing owned-operation proof with only the iteration binding added to its immutable inputs. Use the same proof before a direct Invoke or the existing eligible directly awaited relay.
+2. Add a generated compiler test for order, empty input, failure and cleanup, and rejected ownership forms. Update the implementation status with the supported form.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Finish owned ordinary awaits before an actor wait | Empty input skips acquisition. A successful multi-item loop admits one unchanged request after every item scope completes. The direct and ordinary relay paths share the checked prefix. |
+| Retain checked ownership and lexical scope | Unproved sources and inputs, an unchecked iteration, deferred work, a wait inside the scope and use of the item after the loop stay rejected. An empty loop inside an already acquired resource still cannot prove that resource's required operation. |
+| Preserve ordering and faults | The first release completes or faults before the next acquisition. Acquisition fault skips release, a release fault supersedes an operation fault, and any failure prevents Invoke. |
+
+Compare exact landed and candidate CLI behavior. Run the new generated case, adjacent lifetime and relay coverage, and three additional runs with disposable fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` through byte-verified archives on SDK 11.0.100. Compare guarded prior test identities. Attempt isolated exact-base runtime verification and the candidate failure and recovery pilot.
+
+Production provider binding and fixture migration require their own implemented prerequisites. [#240](https://github.com/gajo357/dsharplang/issues/240)
+
 ## Complete a Handle scope before an ordinary Invoke relay
 
 Base `9046d4c40cb8d13dfa0ba39257668f441c43f9b7` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) keeps ordinary resource awaits legal before a later actor wait. [#393](https://github.com/gajo357/dsharplang/pull/393) and [#395](https://github.com/gajo357/dsharplang/pull/395) check value-returning ordinary async relays, including qualified calls and primitive literal arguments. [#634](https://github.com/gajo357/dsharplang/pull/634) and [#635](https://github.com/gajo357/dsharplang/pull/635) check one owned statement that finishes before a same-actor helper. The ordinary function path still requires an empty Handle prefix even when the same checked scope is released before the first relay call. The lifetime, async and interface prerequisites are merged. [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
