@@ -773,6 +773,11 @@ A braced Unit scope can also stand on its own before a directly awaited Invoke.
 Its operations use the same owned receiver and proven immutable inputs. The
 generated host exercises two consecutive scopes and verifies that operation or
 release failure stops Invoke.
+A Unit loop before a directly awaited Invoke or its checked relay can acquire a
+separate braced Unit resource scope for each item of a proven immutable list.
+The item is lexical to its iteration. Each scope releases before the next
+acquisition, and an empty list skips all acquisitions. Generated tests verify
+that acquisition, operation and release faults prevent the actor wait.
 A Unit statement can select a completed scope with an immutable condition or
 an exhaustive match. An empty Unit arm skips acquisition, and the selection
 must include checked owned work. Generated tests cover both selectors, unselected
