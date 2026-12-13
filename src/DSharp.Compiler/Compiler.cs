@@ -8387,12 +8387,13 @@ public static class Binder
                 // binding list: Binder clients can supply either representation.
                 var allowed = new HashSet<string>(StringComparer.Ordinal) { actorHandle.Method.Parameters[0].Name.Text };
                 bool CompletedOwnedSelection(BoundExpression value, Func<BoundExpression, ISet<string>, bool> acceptsArm,
-                    Func<BoundStatement, bool>? acceptsBranchStatement = null)
+                    Func<BoundBlock, bool>? acceptsBranch = null)
                 {
                     bool CompletedBranch(BoundBlock branch) =>
-                        branch is { CanComplete: true, EvaluateResult: true, Locals: [] } &&
-                        (acceptsBranchStatement is null ? branch.Statements.Count == 0 : branch.Statements.All(acceptsBranchStatement)) &&
-                        acceptsArm(branch.Result, allowed);
+                        branch is { CanComplete: true, EvaluateResult: true } &&
+                        (acceptsBranch is null
+                            ? branch is { Locals: [], Statements: [] } && acceptsArm(branch.Result, allowed)
+                            : acceptsBranch(branch));
                     return value switch
                     {
                         BoundIf conditional => PureActorData(conditional.Condition, allowed) &&
@@ -8415,9 +8416,25 @@ public static class Binder
                         hasScope = true;
                         return true;
                     }
-                    return CompletedOwnedSelection(value, CompletedArm, statement =>
-                        statement is BoundExpressionStatement { Expression: BoundUsing { Type: "Unit" } scope } &&
-                        CompletedArm(scope, allowed)) && hasScope;
+                    bool CompletedUnitBranch(BoundBlock branch)
+                    {
+                        // Only immutable values flow into later work, and only within this branch.
+                        var branchData = new HashSet<string>(allowed, StringComparer.Ordinal);
+                        foreach (var statement in branch.Statements)
+                        {
+                            if (statement is BoundExpressionStatement { Expression: BoundUsing { Type: "Unit" } scope })
+                            {
+                                if (!CompletedArm(scope, branchData)) return false;
+                                continue;
+                            }
+                            if (statement is not BoundLetStatement declaration || declaration.Local.Expression is not { } initializer ||
+                                !DataType(declaration.Local.Type) ||
+                                !(PureActorData(initializer, branchData) || CompletedArm(initializer, branchData))) return false;
+                            branchData.Add(declaration.Local.Name);
+                        }
+                        return CompletedArm(branch.Result, branchData);
+                    }
+                    return CompletedOwnedSelection(value, CompletedArm, CompletedUnitBranch) && hasScope;
                 }
                 var sourceBindings = actorHandle.Method.Body.Statements.Count != 0
                     ? actorHandle.Method.Body.Statements.OfType<LetStatementSyntax>().Select(statement => statement.Binding).ToArray()
