@@ -8388,10 +8388,13 @@ public static class Binder
                 bool CompletedOwnedBranch(BoundBlock branch) =>
                     branch is { CanComplete: true, EvaluateResult: true, Locals: [], Statements: [] } &&
                     FinishedActorResourceOperation(branch.Result, allowed);
-                bool CompletedOwnedInitializer(BoundExpression value) => value is BoundIf conditional
-                    ? PureActorData(conditional.Condition, allowed) &&
-                      CompletedOwnedBranch(conditional.Then) && CompletedOwnedBranch(conditional.Else)
-                    : FinishedActorResourceOperation(value, allowed);
+                bool CompletedOwnedInitializer(BoundExpression value) => value switch
+                {
+                    BoundIf conditional => PureActorData(conditional.Condition, allowed) &&
+                        CompletedOwnedBranch(conditional.Then) && CompletedOwnedBranch(conditional.Else),
+                    BoundMatch match => ActorDataMatch(match, allowed, FinishedActorResourceOperation),
+                    _ => FinishedActorResourceOperation(value, allowed)
+                };
                 var sourceBindings = actorHandle.Method.Body.Statements.Count != 0
                     ? actorHandle.Method.Body.Statements.OfType<LetStatementSyntax>().Select(statement => statement.Binding).ToArray()
                     : actorHandle.Method.Body.Bindings.ToArray();
