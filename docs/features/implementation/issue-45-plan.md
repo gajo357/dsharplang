@@ -1,5 +1,31 @@
 # Issue 45: Scoped resource lifetime
 
+## Complete a Handle scope before an ordinary Invoke relay
+
+Base `9046d4c40cb8d13dfa0ba39257668f441c43f9b7` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) keeps ordinary resource awaits legal before a later actor wait. [#393](https://github.com/gajo357/dsharplang/pull/393) and [#395](https://github.com/gajo357/dsharplang/pull/395) check value-returning ordinary async relays, including qualified calls and primitive literal arguments. [#634](https://github.com/gajo357/dsharplang/pull/634) and [#635](https://github.com/gajo357/dsharplang/pull/635) check one owned statement that finishes before a same-actor helper. The ordinary function path still requires an empty Handle prefix even when the same checked scope is released before the first relay call. The lifetime, async and interface prerequisites are merged. [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, apply the existing Handle ownership proof to the ordinary async relay path. Permit a final directly awaited call after one proven completed Unit statement. Keep unchanged input forwarding, primitive literal arguments, checked async targets, receipt restrictions, and the prohibition on forwarding while a resource is live.
+2. Add `tests/features/OwnedScopeBeforeFunctionRelayTests.cs` and update implementation status. The generated fixture checks a qualified two-function chain, one optional preparatory scope in Handle, and an independent ordinary resource scope before the final Invoke.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Release before the actor wait | An executed or skipped Handle scope reaches one qualified relay with the identical request and correct literal. The relay's own scope completes before the target Invoke. |
+| Preserve ownership and relay restrictions | Reject unchecked and deferred work, an unproved selector or argument, a changed request, a live scope, indirect awaiting and a second preparatory statement. |
+| Preserve cleanup and outcomes | Acquisition, operation and release failures stop later work. A release fault supersedes the operation fault. Separate dispatchers forward exact completion and fault independently. |
+
+Run the exact landed compiler and candidate on the same sources, including an empty-prefix control. Run four focused generated tests, repeat the new case three times and verify fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified archives on SDK 11.0.100. Compare prior guarded test identities and attempt the exact-base isolated runtime check and candidate failure and recovery pilot.
+
+Production provider binding and legacy fixture migration depend on their own replacements. [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+### Ordinary function relay scope verification
+
+- Exact main accepted the empty-prefix control. The same relay with a completed Handle scope returned `DS2047`. The candidate accepted that source and passed the new generated case and three adjacent relay cases.
+- One caller completed its preparatory scope and another skipped it with deliberately faulting inputs. Both directly awaited a qualified two-function chain, used the primitive literal and forwarded their original request objects to `Targets.Worker`. The recording hosts received one call each and retained independent completion and exact fault identity.
+- Six generated fault paths withheld Invoke. A Handle release fault took precedence over an operation fault and preceded the relay acquisition that would have failed. A failed relay acquisition left release unused. A relay release fault also superseded an operation fault.
+- Nine rejected forms kept the expected diagnostics for impure selectors and owned arguments, a selection with no checked operation, a deferred call, a computed or rebuilt relay argument, a live scope, indirect relay use and a second preparatory statement.
+- Standalone compiler verification passed 18 baseline and 543 feature cases in guarded partitions of 306 and 237, retaining all 542 prior identities. The new case passed three additional runs and removed its fixtures. Standalone runtime verification passed 2 baseline and 503 feature cases, retaining every prior identity.
+- Bootstrap, whitespace, documentation checks for 260 files and 679 local links, and all 130 trusted automation cases passed. The full verifier, exact-base isolated runtime check and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted checks and genuine pilot results remain required.
+
 ## Select optional owned work before a Handle delegates to its helper
 
 Base `131a4c30ff0f32f4f5ce908f2f4c714d58a0cc15` on `main`. Issue #45 permits ordinary awaited resource work before the actor wait. PR #634 accepts one completed Unit scope before the same-actor helper. PR #628 checks an immutable conditional or exhaustive match as a Unit statement before a direct Invoke. The landed CLI reports `DS2047` when a Handle uses either selector to perform or skip owned work and then delegates. The lifetime, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#628](https://github.com/gajo357/dsharplang/pull/628) [#634](https://github.com/gajo357/dsharplang/pull/634) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)

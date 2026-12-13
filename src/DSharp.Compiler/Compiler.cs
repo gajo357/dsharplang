@@ -8550,11 +8550,11 @@ public static class Binder
         bool IsActorHandleRelay(BoundFunction owner, BoundCall call) =>
             actorMethodsByBody.TryGetValue(owner.Name, out var context) && context.Actor.Dependencies.Count == 0 &&
             context.Methods.TryGetValue("Handle", out var handle) && handle.Id == owner.Name &&
+            (owner.Body is null || handlesWithCheckedScopeStatement.Contains(owner.Name)) &&
             owner.Expression is BoundAwait awaited && ReferenceEquals(awaited.Operand, call) &&
             call.Arguments.Count(argument => IsRelayInput(argument, handle.Method.Parameters[0].Name.Text)) == 1 &&
             call.Arguments.All(argument => IsRelayInput(argument, handle.Method.Parameters[0].Name.Text) || IsRelayLiteral(argument)) &&
-            (owner.Body is null && explicitAsyncSourceFunctions.Contains(call.Name) ||
-             (owner.Body is null || handlesWithCheckedScopeStatement.Contains(owner.Name)) &&
+            (explicitAsyncSourceFunctions.Contains(call.Name) ||
              context.Methods.Values.Any(item => item.Id == call.Name && item.Method.IsAsync) &&
              functionByName.TryGetValue(call.Name, out var helper) && helper.Parameters.Count >= 1 &&
              (helper.Body?.Result ?? helper.Expression) is BoundAwait { Operand: BoundActorInvocation } &&
