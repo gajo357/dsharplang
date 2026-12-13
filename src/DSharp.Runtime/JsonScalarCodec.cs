@@ -171,7 +171,7 @@ internal static class JsonScalarCodec
         if (!IsValidUtf16(value)) throw new ArgumentException("The string contains invalid UTF-16.", nameof(value));
     }
 
-    private static bool IsValidUtf16(string value)
+    internal static bool IsValidUtf16(string value)
     {
         for (var index = 0; index < value.Length; index++)
         {

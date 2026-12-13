@@ -62,6 +62,8 @@ Explicit JSON files accept one leading UTF-8 byte order mark. The raw byte
 limit includes it. Defaults and supplied environment JSON retain strict decoding.
 Base and selected profile file declarations are checked before environment or
 file acquisition. Rejected declarations report only their layer and problem.
+Unpaired UTF-16 units in a declared path are rejected before file or environment
+access. Well-formed Unicode filenames can be read through the selected profile.
 A test host uses resolved settings in a generated D# actor after a volatile
 claim. An invalid profile and a domain rejection leave their submissions absent
 and start no actor. Validated settings determine the generated handler's result.

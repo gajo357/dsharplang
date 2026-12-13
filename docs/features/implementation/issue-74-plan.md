@@ -1,5 +1,29 @@
 # Issue #74 — Layered configuration snapshot
 
+## Reject malformed Unicode configuration file paths
+
+Base `bd2a02c8f653164e2f3e945cffbfa75a0b5f05b0` on `main`. DEC-07 requires an explicit malformed source to fail resolution and keeps source details redacted. PR #610 checks selected file declarations before acquiring sources. On the pinned Linux SDK, an absolute optional path with an unpaired UTF-16 code unit passes declaration checking and produces a successful default snapshot. A path that cannot be represented faithfully must be diagnosed as an invalid declaration. The standalone runtime and file loader are already enabled. [#74](https://github.com/gajo357/dsharplang/issues/74) [DEC-07](DEC-07.md#proposed-configuration-and-secret-resolution) [#610](https://github.com/gajo357/dsharplang/pull/610) [#253](https://github.com/gajo357/dsharplang/pull/253)
+
+1. In `src/DSharp.Runtime/ConfigurationFileResolver.cs`, check that the selected base and profile paths are well-formed UTF-16 during existing declaration preflight. Reuse the internal character check in `JsonScalarCodec.cs`. Return the existing redacted `InvalidPath` with the declaring layer for either file policy. Preserve valid supplementary characters, optional missing-file behavior and selection of only the active profile.
+2. Add `tests/runtime-features/ConfigurationUnicodePathTests.cs` and update implementation status. Exercise an isolated high and low surrogate, required and optional base declarations, a selected malformed profile before a missing required base file, and a real Unicode filename in the active profile. Use disposable fixtures and test-local callbacks.
+3. Run the additive tests against the exact landed source, then run the candidate focused tests, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare guarded identities, repeat the three added cases, and attempt exact-base isolated verification and the failure and recovery pilot.
+
+| #74 acceptance | Planned evidence |
+| --- | --- |
+| AC1 — resolve selected files and defaults | Read a real file whose name contains a well-formed surrogate pair and an accented character. Check the decoded value and an unused malformed profile. |
+| AC2 — typed redacted failures | An unpaired code unit in the base or selected profile path returns only the declaring layer and `InvalidPath`. |
+| AC3 — malformed source prevents startup data | Return no snapshot and skip process reads and validation. Detect the malformed selected declaration before reporting a missing required base file. |
+
+Production registration and admission still require checked host metadata and the production startup gate. [#54](https://github.com/gajo357/dsharplang/issues/54) [#58](https://github.com/gajo357/dsharplang/issues/58)
+
+### Unicode file path verification
+
+- On the exact landed source with only the additive tests, a malformed optional base path produced a snapshot, and a malformed selected path was masked by the missing required base file. The real Unicode filename passed on the base.
+- The candidate returned the expected redacted `InvalidPath` for an isolated high or low code unit in required and optional base declarations, with no snapshot, process read or domain validation. For a malformed selected path it reported `EnvironmentJson` before the missing base file. The valid selected file bound `port` to `81` after a missing optional base file and an unused malformed profile were skipped. All seven focused tests passed.
+- Standalone runtime verification passed 2 baseline and 500 feature cases in guarded partitions of 290 and 210. It retained all 497 prior feature identities. The three new tests each passed three additional runs and cleaned up their disposable fixtures.
+- Standalone compiler verification passed 18 baseline and 533 feature cases in guarded partitions of 300 and 233. It retained all prior identities.
+- Bootstrap, whitespace, documentation validation for 260 files and 678 local links, and all 130 trusted automation cases passed. The full verifier, exact-base isolated runtime verifier and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted isolation and genuine pilot outcomes remain required.
+
 ## Gate a generated actor test on resolved configuration
 
 Base `1b83f449387d8aff76643fed0f9f797d898ed8db` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) requires typed settings before startup admission and evidence for a failed start. The [DEC-07 startup decision](DEC-07.md#proposed-dependency-graph-and-startup) requires completed configuration before dependent work. [#607](https://github.com/gajo357/dsharplang/pull/607) supplies immutable registered captures. The [#58 graph evidence](issue-58-plan.md#independent-graph-validation-slice-before-implementation) supplies the pattern for a generated actor and a test-owned gate. The current compiler and runtime can run a generated handler after a volatile claim. Checked application registration metadata and the production host remain open under #54 and #58.
