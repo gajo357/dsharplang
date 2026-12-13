@@ -773,6 +773,10 @@ A braced Unit scope can also stand on its own before a directly awaited Invoke.
 Its operations use the same owned receiver and proven immutable inputs. The
 generated host exercises two consecutive scopes and verifies that operation or
 release failure stops Invoke.
+A Unit statement can select a completed scope with an immutable condition or
+an exhaustive match. An empty Unit arm skips acquisition, and the selection
+must include checked owned work. Generated tests cover both selectors, unselected
+faulting work and release precedence before the next statement and Invoke.
 An outer scope can bind the immutable result of a completed inner scope before
 its own later operation. Each scope proves its own receiver and operations.
 Generated execution verifies that the inner release finishes before the later
