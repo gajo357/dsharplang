@@ -14,7 +14,15 @@ Base `f9f03d82a49df8e9d87066a9f4f8ef1f9fc620e5` on `main`. [#45](https://github.
 | No live handle, deferred call or arbitrary effect at the actor boundary | Diagnose a live Invoke, unrelated propagation, deferred use and incompatible error type. |
 | Typed failure and cleanup precedence | Error skips the later operation and Invoke, and release failure supersedes that Error. |
 
-Production provider binding and obsolete service fixtures remain separate. This change uses the existing compiler, runtime result representation and source syntax.
+Production provider binding still requires checked host metadata. [#240](https://github.com/gajo357/dsharplang/issues/240) owns migration of obsolete service fixtures. This change uses the existing compiler, runtime result representation and source syntax.
+
+### Typed operation verification
+
+- The exact landed CLI rejected both synchronous and immediately awaited operation fixtures with DS2047. The candidate accepted both, and the focused generated test passed.
+- In generated execution, a successful owned value fed the next operation and reached one Invoke. A typed `Error` skipped the later operation and Invoke, including when the skipped operation would divide by zero. A throwing release superseded the typed error and the operation fault. A release fault also stopped Invoke after successful operations. All five negative forms produced the expected diagnostic.
+- Standalone runtime verification passed 2 baseline and 497 feature cases in guarded partitions of 290 and 207, with all prior identities retained.
+- Standalone compiler verification passed 18 baseline and 528 feature cases in guarded partitions of 298 and 230. It retained all 527 prior feature identities. The new test passed three additional runs and cleaned up its temporary directories.
+- Bootstrap, whitespace, documentation validation for 260 files and 677 local links, and all 130 trusted automation cases passed. The full verifier, exact-base isolated runtime verifier and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted isolation and genuine pilot outcomes remain required.
 
 ## Finish standalone Unit resource scopes before Invoke
 
