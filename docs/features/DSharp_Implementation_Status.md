@@ -838,6 +838,10 @@ configuration around that unchanged input and use it in the checked message;
 the input appears exactly once in any argument position.
 Generated-host tests also verify Unit and
 business Result.Error values on this helper path, with independent host contexts.
+A directly awaited actor helper can bind one immutable result from a completed
+owned scope before its final Invoke. Generated tests exercise the awaited factory,
+read and release, exact scoped dispatcher forwarding, and failure before Invoke.
+The Handle forwards the unchanged input and any primitive literal arguments.
 Other actor-body shapes remain unimplemented.
 Direct or transitive actor operations
 are rejected while a locally owned `using` scope is live; without transaction
