@@ -8386,10 +8386,12 @@ public static class Binder
                 // Validate the actual bound sequence, not the parallel syntax
                 // binding list: Binder clients can supply either representation.
                 var allowed = new HashSet<string>(StringComparer.Ordinal) { actorHandle.Method.Parameters[0].Name.Text };
-                bool CompletedOwnedSelection(BoundExpression value, Func<BoundExpression, ISet<string>, bool> acceptsArm)
+                bool CompletedOwnedSelection(BoundExpression value, Func<BoundExpression, ISet<string>, bool> acceptsArm,
+                    Func<BoundStatement, bool>? acceptsBranchStatement = null)
                 {
                     bool CompletedBranch(BoundBlock branch) =>
-                        branch is { CanComplete: true, EvaluateResult: true, Locals: [], Statements: [] } &&
+                        branch is { CanComplete: true, EvaluateResult: true, Locals: [] } &&
+                        (acceptsBranchStatement is null ? branch.Statements.Count == 0 : branch.Statements.All(acceptsBranchStatement)) &&
                         acceptsArm(branch.Result, allowed);
                     return value switch
                     {
@@ -8413,7 +8415,9 @@ public static class Binder
                         hasScope = true;
                         return true;
                     }
-                    return CompletedOwnedSelection(value, CompletedArm) && hasScope;
+                    return CompletedOwnedSelection(value, CompletedArm, statement =>
+                        statement is BoundExpressionStatement { Expression: BoundUsing { Type: "Unit" } scope } &&
+                        CompletedArm(scope, allowed)) && hasScope;
                 }
                 var sourceBindings = actorHandle.Method.Body.Statements.Count != 0
                     ? actorHandle.Method.Body.Statements.OfType<LetStatementSyntax>().Select(statement => statement.Binding).ToArray()

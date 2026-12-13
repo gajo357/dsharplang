@@ -777,6 +777,9 @@ A Unit statement can select a completed scope with an immutable condition or
 an exhaustive match. An empty Unit arm skips acquisition, and the selection
 must include checked owned work. Generated tests cover both selectors, unselected
 faulting work and release precedence before the next statement and Invoke.
+A conditional Unit branch can complete several braced Unit scopes in order.
+Each scope proves its own acquisition, awaited operations and receiver. A release
+fault in the first scope prevents the next acquisition and the later Invoke.
 An outer scope can bind the immutable result of a completed inner scope before
 its own later operation. Each scope proves its own receiver and operations.
 Generated execution verifies that the inner release finishes before the later
