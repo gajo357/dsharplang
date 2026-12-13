@@ -17,6 +17,15 @@ Compare exact landed and candidate CLIs on the same fixtures. Run the focused ge
 
 Production provider binding and the replacement declarations needed for fixture migration have separate prerequisites. [#240](https://github.com/gajo357/dsharplang/issues/240)
 
+### Helper owned selection verification
+
+- The exact landed CLI returned `DS2047` for the conditional and match fixtures. The candidate accepted both. Four focused generated tests passed. The new test exercised two conditional arms, a guarded match arm, its fallback and a separate union case. The values `7`, `8`, `7`, `-12` and `6` each reached one Invoke while unselected faulting work stayed unused.
+- Ten rejected forms kept their expected diagnostics. They covered an unproved condition, guard or acquisition argument, nonexhaustiveness, an unchecked arm, an escaping receiver, a live Invoke, an out-of-scope arm payload, an invalid Handle argument and an extra statement before the scope in a conditional arm.
+- Seven generated fault paths withheld Invoke. Failed acquisition left release unused on both factory forms. Selected operation and release faults stopped Invoke. Release failure took precedence over operation failure.
+- Standalone compiler verification passed 18 baseline and 540 feature cases in guarded partitions of 306 and 234, retaining all 539 prior feature identities. The new case passed three additional runs and removed its disposable fixtures.
+- Standalone runtime verification passed 2 baseline and 503 feature cases in guarded partitions of 290 and 213, retaining all prior identities.
+- Bootstrap, whitespace, documentation validation for 260 files and 679 local links, and all 130 trusted automation cases passed. The full verifier, exact-base isolated runtime check and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted verification supplies the remaining isolated evidence.
+
 ## Complete a scoped read inside a directly awaited actor helper
 
 Base `8cd80f376a6819b63f0e883db63beda13bbdc0d7` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) allows ordinary awaited owned operations before an actor wait. [#394](https://github.com/gajo357/dsharplang/pull/394) and [#399](https://github.com/gajo357/dsharplang/pull/399) permit a Handle with no resource dependencies to directly await one same-actor helper with the unchanged input and primitive literals. [#422](https://github.com/gajo357/dsharplang/pull/422) checks owned factories before Invoke. The helper path currently rejects a local even when it carries only immutable data out of a completed scope. The lifetime, async and interface prerequisites are merged. [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
