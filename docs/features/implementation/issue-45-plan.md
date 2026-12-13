@@ -1,5 +1,21 @@
 # Issue 45: Scoped resource lifetime
 
+## Release an owned scope on early return before actor Invoke
+
+Base `991f576ce3ecea1aca6d7b38208dbb4113258d29` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) requires release on early return and prohibits an actor wait while a resource is live. The landed CLI reports DS2047 when a checked scope conditionally returns immutable handler data before a later ordinary operation and Invoke. [#619](https://github.com/gajo357/dsharplang/pull/619) covers Result propagation from a checked operation. The existing `AsyncResourceTypedOutcomeTests` verify explicit early return in ordinary functions. This slice uses the merged [ownership decision](https://github.com/gajo357/dsharplang/issues/17), [async](https://github.com/gajo357/dsharplang/issues/41), [interface](https://github.com/gajo357/dsharplang/issues/43) and [default method](https://github.com/gajo357/dsharplang/issues/44) prerequisites.
+
+1. In `src/DSharp.Compiler/Compiler.cs`, extend the existing owned-operation proof for a conditional statement whose one branch immediately returns proven immutable handler data and whose continuing branch is empty Unit. Require a proven condition and the existing required operation on the continuing path. Keep return typing and the existing `using` lowering.
+2. Add `tests/features/ActorOwnedEarlyReturnTests.cs` and update implementation status. Execute generated handlers for both conditional branch positions, verifying that an early typed return still releases, a release fault supersedes it, and only the continuing path can execute the resource operation and Invoke. Reject impure conditions or return values, a live actor call, an escaping handle, and a continuing path without an owned operation.
+3. Run exact landed and candidate CLI checks, focused generated execution, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives using SDK 11.0.100. Compare guarded test identities, repeat the added test three times, and attempt trusted exact-base verification and a real failure and recovery pilot.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Ordinary awaits before an actor wait | A continuing path awaits a direct owned operation, releases, and reaches one Invoke. |
+| Early return and release precedence | Either early-return branch skips the later operation and Invoke. A throwing release supersedes the early typed result. |
+| Ownership and immutable data | Reject an unrelated condition, arbitrary return effects, an escaping handle, a live Invoke and a scope without a required owned operation on its continuing path. |
+
+Production provider binding still requires checked host metadata. [#240](https://github.com/gajo357/dsharplang/issues/240) owns the obsolete fixture migration.
+
 ## Use immutable results from nested owned scopes before Invoke
 
 Base `29585a606f261bc2c9eec0e4d7811fa9971c37f6` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) keeps ordinary awaits legal within a resource lifetime and requires every live scope to finish before an actor wait. [#512](https://github.com/gajo357/dsharplang/pull/512) verifies nested asynchronous release, and [#618](https://github.com/gajo357/dsharplang/pull/618) verifies separate completed Unit scopes before Invoke. The landed CLI rejects with DS2047 when a nested braced scope binds an immutable result between two ordinary operations on an outer resource. The ownership, async, interface and default-method prerequisites [#17](https://github.com/gajo357/dsharplang/issues/17), [#41](https://github.com/gajo357/dsharplang/issues/41), [#43](https://github.com/gajo357/dsharplang/issues/43) and [#44](https://github.com/gajo357/dsharplang/issues/44) are merged.
