@@ -1,5 +1,30 @@
 # Issue 45: Scoped resource lifetime
 
+## Finish standalone Unit resource scopes before Invoke
+
+Base `d72966af3cba6a560bc81cc6a6124b281976d552` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) keeps ordinary scoped resource operations legal before an actor wait. [#282](https://github.com/gajo357/dsharplang/pull/282) defines the active-scope rejection, and [#421](https://github.com/gajo357/dsharplang/pull/421) permits Unit operations inside a value-producing owned scope. The landed compiler rejects a standalone braced Unit scope with DS2047 even when it performs a direct awaited operation and finishes before Invoke. The lifetime, async, interface and default-method prerequisites [#17](https://github.com/gajo357/dsharplang/issues/17), [#41](https://github.com/gajo357/dsharplang/issues/41), [#43](https://github.com/gajo357/dsharplang/issues/43) and [#44](https://github.com/gajo357/dsharplang/issues/44) are merged.
+
+1. In `src/DSharp.Compiler/Compiler.cs`, recognize a braced `using` statement in the existing direct-Invoke handler form. Apply the existing completed owned-scope proof to its bound Unit expression. Keep proof of a scoped operation, immutable arguments, immediate awaiting, and closed scopes before Invoke. Other statement forms and Invoke messages retain their existing checks.
+2. Add `tests/features/CompletedOwnedUnitScopeTests.cs` and update the implementation status. Use generated execution and an observing dispatcher to verify two independent scopes in source order and a single Invoke. Preserve the existing release and fault semantics.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Permit ordinary awaited operations | Two braced Unit scopes complete without dummy bindings, then the unchanged immutable message reaches one directly awaited Invoke. |
+| Reject live handles and unproven effects | Reject an active scope across Invoke, an unrelated effect, an empty scope, and deferred resource work. |
+| Preserve fault and release precedence | An operation or either scope's asynchronous release fault stops Invoke. When the first release and a later operation could both fail, the first release fault wins. |
+
+Check the same source with the base and candidate CLIs. Execute the focused generated test three additional times. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Preserve prior guarded test identities and attempt the isolated runtime verification and failure and recovery pilot.
+
+Production transaction classification, provider binding and #240 fixture migration still require their respective dependencies.
+
+### Standalone Unit scope verification
+
+- The exact landed CLI rejected the two-scope fixture with `DS2047`. The candidate CLI accepted the same source. Generated execution completed the two scopes, passed the original immutable request to one Invoke, and waited for the dispatcher's result.
+- The compiler rejected a standalone unrelated call, an unrelated operation inside the scope, an empty scope, a deferred resource call and two forms of Invoke inside a live scope. Generated faults in either operation or release prevented Invoke. Release faults took precedence over an operation fault, and the first-scope release fault surfaced when a later operation would also fault.
+- Standalone compiler verification passed 18 baseline and 527 feature cases in guarded partitions of 297 and 230. All 526 prior feature identities remained. The new generated test passed three additional runs and cleaned up its disposable directories.
+- Standalone runtime verification passed 2 baseline and 497 feature cases in guarded partitions of 290 and 207, retaining all prior test identities.
+- Bootstrap, whitespace, documentation validation for 260 files and 677 local links, and all 130 trusted automation tests passed. The full verifier, exact-base isolated runtime check and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted verification and genuine pilot outcomes remain required.
+
 ## Dependent reads through branch-local owned results
 
 Base `2fba67f2cdd92b3b381a4e08e90b89dea7b22e10` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) keeps ordinary scoped awaits legal before a later actor wait. [#577](https://github.com/gajo357/dsharplang/pull/577) permits binding a selected read in the surrounding scope. [#580](https://github.com/gajo357/dsharplang/pull/580) permits ordered Unit operations inside a selection branch. The exact landed CLI rejects with DS2047 when a branch needs a read result to choose and parameterize a later operation on the same handle. The lifetime, async, interface and default method prerequisites from [#17](https://github.com/gajo357/dsharplang/issues/17), [#41](https://github.com/gajo357/dsharplang/issues/41), [#43](https://github.com/gajo357/dsharplang/issues/43) and [#44](https://github.com/gajo357/dsharplang/issues/44) are merged.

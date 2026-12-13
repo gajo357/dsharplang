@@ -4182,7 +4182,7 @@ public static class Binder
             // Direct owned resource operations may produce immutable data
             // before an actor wait, once the scope and release complete.
             // Keep this separate from pure message expressions.
-            bool FinishedActorResourceRead(BoundExpression expression, ISet<string> allowed)
+            bool FinishedActorResourceOperation(BoundExpression expression, ISet<string> allowed)
             {
                 if (expression is not BoundUsing owned || !DataType(owned.Type) ||
                     !owned.Body.CanComplete || !owned.Body.EvaluateResult)
@@ -6516,7 +6516,9 @@ public static class Binder
                                             handleArgument.Value.Text == handle.Method.Parameters[0].Name.Text) != 1) return false;
                                     method = helper.Method;
                                 }
-                                else if (method.Body.Statements.Any(statement => statement is not (LetStatementSyntax or TupleLetStatementSyntax))) return false;
+                                else if (method.Body.Statements.Any(statement => statement is not
+                                    (LetStatementSyntax or TupleLetStatementSyntax or ExpressionStatementSyntax { Expression: UsingSyntax })))
+                                    return false;
                                 ExpressionSyntax result = method.Body.Result;
                                 while (result is GroupSyntax group) result = group.Inner;
                                 if (result is not AwaitSyntax awaited) return false;
@@ -8353,15 +8355,24 @@ public static class Binder
                 var sourceBindings = actorHandle.Method.Body.Statements.Count != 0
                     ? actorHandle.Method.Body.Statements.OfType<LetStatementSyntax>().Select(statement => statement.Binding).ToArray()
                     : actorHandle.Method.Body.Bindings.ToArray();
-                for (var index = 0; index < body.Block.Statements.Count; index++)
+                var bindingIndex = 0;
+                foreach (var statement in body.Block.Statements)
                 {
-                    var statement = body.Block.Statements[index];
+                    if (statement is BoundExpressionStatement action)
+                    {
+                        if (action.Expression is not BoundUsing { Type: "Unit" } ||
+                            !FinishedActorResourceOperation(action.Expression, allowed))
+                            Fail("DS2047", actorHandle.Method.Name,
+                                "Actor Handle statements before Invoke must complete a checked owned resource operation.");
+                        continue;
+                    }
                     if (statement is not BoundLetStatement local || local.Local.Expression is null ||
                         !DataType(local.Local.Type) ||
-                        !(PureActorData(local.Local.Expression, allowed) || FinishedActorResourceRead(local.Local.Expression, allowed)))
-                        Fail("DS2047", index < sourceBindings.Length ? sourceBindings[index].Name : actorHandle.Method.Name,
+                        !(PureActorData(local.Local.Expression, allowed) || FinishedActorResourceOperation(local.Local.Expression, allowed)))
+                        Fail("DS2047", bindingIndex < sourceBindings.Length ? sourceBindings[bindingIndex].Name : actorHandle.Method.Name,
                             "Actor Handle locals before Invoke must be pure immutable data.");
                     allowed.Add(local.Local.Name);
+                    bindingIndex++;
                 }
                 if (body.Block.Result is not BoundAwait { Operand: BoundActorInvocation invocation } ||
                     !PureActorData(invocation.Message, allowed))
