@@ -15,6 +15,14 @@ Base `aacd6bc1c3d87ae54ade5e0af8b723082d6c8df3` on `main`. [#74](https://github.
 
 Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives. Compare prior identities, repeat the focused tests three times, and attempt exact-base isolated runtime verification and the candidate failure and recovery pilot. Require five exact-head hosted checks and genuine isolated pilots before merge.
 
+### Uncapped read cancellation verification
+
+- A controlled stream canceled as the first data read returned. The resolver observed the caller's token after one 4,096-byte read and before asking for further bytes. A second fixture canceled as the read reached EOF and also raised with the caller's token. Neither performed a separate EOF probe or returned bytes.
+- A real uncapped file spanning multiple chunks resolved its marked UTF-8 settings with an active cancellable token. Domain validation ran once, and the test removed its disposable directory.
+- Standalone runtime verification passed 2 baseline and 494 feature cases in guarded partitions of 290 and 204, retaining all 491 prior feature identities. All three new cases passed three additional runs.
+- Standalone compiler verification passed 18 baseline and 525 feature cases in guarded partitions of 295 and 230, retaining all prior identities.
+- Bootstrap, whitespace, documentation validation for 260 files and 675 local links, and all 130 trusted automation cases passed. The full verifier, exact-base isolated runtime verifier and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted isolation and genuine pilot outcomes remain required.
+
 ## Validate each configuration layer before acquiring the next
 
 Base `6d2604cd7f3b8d3155e81e2c1964ea3aebec7525` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 configuration decision](DEC-07.md#proposed-configuration-and-secret-resolution) require approved layer precedence and rejection of any invalid present source. [#569](https://github.com/gajo357/dsharplang/pull/569) applies defaults, base JSON, profile JSON and mapped environment values in order. [#610](https://github.com/gajo357/dsharplang/pull/610) checks declarations before acquisition, and [#613](https://github.com/gajo357/dsharplang/pull/613) checks environment values as they arrive. The current registration still acquires the environment before reading files, and reads both files before validating lower content. A later acquisition can therefore mask an earlier error and consume sources that cannot produce a usable snapshot. [#253](https://github.com/gajo357/dsharplang/pull/253) supplies the managed runtime and additive tests on SDK 11.0.100.
