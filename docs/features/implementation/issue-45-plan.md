@@ -1,5 +1,31 @@
 # Issue 45: Scoped resource lifetime
 
+## Select an owned scope in a directly awaited actor helper
+
+Base `254ebd8e4986a1489acf277f7940eaec2452aba4` on `main`. Issue #45 permits ordinary awaited resource work before actor Invoke. PR #632 checks one completed owned initializer inside a directly awaited same-actor helper. PRs #624 and #627 check immutable conditional and exhaustive-match selections in Handle. The landed compiler reports `DS2047` for both selectors inside the helper even when each arm finishes its own scope. This blocks a helper whose checked provider choice depends on the forwarded input. The lifetime, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#624](https://github.com/gajo357/dsharplang/pull/624) [#627](https://github.com/gajo357/dsharplang/pull/627) [#632](https://github.com/gajo357/dsharplang/pull/632) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, share the existing owned selection proof with the helper's single immutable initializer. Check selectors and pattern guards against the helper's immutable parameters. Each arm must finish a checked owned scope. Retain the single local, statement-free conditional arm, directly awaited Handle call and same-type input forwarding restrictions.
+2. Add `tests/features/ActorHelperOwnedSelectionTests.cs` and update the implementation status. Use two factories and cover each conditional arm, a guarded union arm, its fallback and a separate union case. Verify that only selected work supplies an immutable value to Invoke.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Ordinary awaited operations before the actor wait | Execute both selectors through their normal Handle entry. Use lexical payload data within a match arm and send the selected result through one dispatcher call. |
+| Ownership and the checked helper boundary | Reject unproven selectors and arguments, nonexhaustive or unchecked arms, escaping values and a live Invoke. Preserve exact input forwarding and allowed literal arguments. |
+| Release ordering and failure precedence | Failed acquisition releases nothing. Selected operation and release faults withhold Invoke, and release failure takes precedence. |
+
+Compare exact landed and candidate CLIs on the same fixtures. Run the focused generated cases, repeat the new case three times and verify cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare guarded prior test identities and attempt isolated exact-base runtime verification and the candidate failure and recovery pilot.
+
+Production provider binding and the replacement declarations needed for fixture migration have separate prerequisites. [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+### Helper owned selection verification
+
+- The exact landed CLI returned `DS2047` for the conditional and match fixtures. The candidate accepted both. Four focused generated tests passed. The new test exercised two conditional arms, a guarded match arm, its fallback and a separate union case. The values `7`, `8`, `7`, `-12` and `6` each reached one Invoke while unselected faulting work stayed unused.
+- Ten rejected forms kept their expected diagnostics. They covered an unproved condition, guard or acquisition argument, nonexhaustiveness, an unchecked arm, an escaping receiver, a live Invoke, an out-of-scope arm payload, an invalid Handle argument and an extra statement before the scope in a conditional arm.
+- Seven generated fault paths withheld Invoke. Failed acquisition left release unused on both factory forms. Selected operation and release faults stopped Invoke. Release failure took precedence over operation failure.
+- Standalone compiler verification passed 18 baseline and 540 feature cases in guarded partitions of 306 and 234, retaining all 539 prior feature identities. The new case passed three additional runs and removed its disposable fixtures.
+- Standalone runtime verification passed 2 baseline and 503 feature cases in guarded partitions of 290 and 213, retaining all prior identities.
+- Bootstrap, whitespace, documentation validation for 260 files and 679 local links, and all 130 trusted automation cases passed. The full verifier, exact-base isolated runtime check and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted verification supplies the remaining isolated evidence.
+
 ## Complete a scoped read inside a directly awaited actor helper
 
 Base `8cd80f376a6819b63f0e883db63beda13bbdc0d7` on `main`. [#45](https://github.com/gajo357/dsharplang/issues/45) allows ordinary awaited owned operations before an actor wait. [#394](https://github.com/gajo357/dsharplang/pull/394) and [#399](https://github.com/gajo357/dsharplang/pull/399) permit a Handle with no resource dependencies to directly await one same-actor helper with the unchanged input and primitive literals. [#422](https://github.com/gajo357/dsharplang/pull/422) checks owned factories before Invoke. The helper path currently rejects a local even when it carries only immutable data out of a completed scope. The lifetime, async and interface prerequisites are merged. [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
