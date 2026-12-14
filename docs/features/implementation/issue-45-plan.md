@@ -17,6 +17,15 @@ Evaluate the same direct control and relay on the exact landed and candidate CLI
 
 Production provider binding and legacy fixture migration retain their existing prerequisites. [#240](https://github.com/gajo357/dsharplang/issues/240)
 
+### Materialized batch relay verification
+
+- Exact main accepted the direct Invoke control and returned `DS2047` for the ordinary relay with the same materialized list and loop. The candidate accepted both CLI fixtures. Four focused generated tests passed.
+- The direct and relayed handlers each accepted an empty reader result and a populated result of two items. The writer consumed the reader's materialized value. The empty list skipped deliberately faulting writer inputs. All four success paths sent the original request through a single awaited Invoke.
+- Seven resource fault scenarios per handler withheld Invoke. Reader release failure preceded a subsequent writer acquisition that would fail. Writer release failure preceded the next acquisition and took precedence over an operation fault. A failed acquisition left its faulting release unused.
+- Seven rejected forms retained located diagnostics for an ordinary or deferred list producer, iteration over a different list, an extra prefix statement, a live actor wait, a changed request and a computed relay argument.
+- Standalone compiler verification passed 18 baseline and 548 feature cases in guarded partitions of 308 and 240. All 547 prior cases remained and the new case passed three more runs with fixture cleanup. Standalone runtime verification passed 2 baseline and 503 feature cases, retaining all prior identities.
+- Bootstrap, whitespace, documentation for 260 files and 679 local links, and all 130 trusted automation cases passed. A retry without competing build suites cleared three initial application build timeouts. The full trusted verifier, exact-base isolated runtime check and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolated execution. Hosted checks supply the remaining exact-head evidence.
+
 ## End a checked resource batch with an immutable result
 
 Base `be966ab6d89496354aafcd47cf71029a5d14764d` on `main`. [#638](https://github.com/gajo357/dsharplang/pull/638) allows one resource to return immutable data for another scope within a list iteration. [#639](https://github.com/gajo357/dsharplang/pull/639) allows that data to select completed work. [#621](https://github.com/gajo357/dsharplang/pull/621) checks a pure early return from inside an owned scope. A batch still cannot return a business error from its per-item condition after the read scope has released. The sequential iteration, lifetime, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#39](https://github.com/gajo357/dsharplang/issues/39) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
