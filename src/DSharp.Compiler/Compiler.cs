@@ -4184,6 +4184,14 @@ public static class Binder
                 { CanComplete: false, EvaluateResult: false, Locals: [], Statements: [BoundReturnStatement returned] } &&
                 PureActorData(returned.Value, allowed);
 
+            static bool EmptyUnit(BoundBlock branch) => branch is
+                { CanComplete: true, EvaluateResult: true, Locals: [], Statements: [], Result: BoundUnit };
+
+            bool PureActorReturnGuard(BoundExpression expression, ISet<string> allowed) =>
+                expression is BoundIf guard && PureActorData(guard.Condition, allowed) &&
+                (ReturnsActorData(guard.Then, allowed) && EmptyUnit(guard.Else) ||
+                 EmptyUnit(guard.Then) && ReturnsActorData(guard.Else, allowed));
+
             // Direct owned resource operations may produce immutable data
             // before an actor wait, once the scope and release complete.
             // Keep this separate from pure message expressions.
@@ -4304,9 +4312,6 @@ public static class Binder
                     var result = Selection(value, available);
                     return (result.Valid && result.HasOperation, result.Valid && result.AlwaysOperates);
                 }
-                static bool EmptyUnit(BoundBlock branch) => branch is
-                    { CanComplete: true, EvaluateResult: true, Locals: [], Statements: [], Result: BoundUnit };
-
                 var read = false;
                 foreach (var statement in owned.Body.Statements)
                 {
@@ -4316,9 +4321,7 @@ public static class Binder
                     {
                         // Only the empty branch continues, so the guard does
                         // not count toward the required owned operation.
-                        if (action.Expression is BoundIf guard && PureActorData(guard.Condition, scopeData) &&
-                            (ReturnsActorData(guard.Then, scopeData) && EmptyUnit(guard.Else) ||
-                             EmptyUnit(guard.Then) && ReturnsActorData(guard.Else, scopeData))) continue;
+                        if (PureActorReturnGuard(action.Expression, scopeData)) continue;
                         if (action.Expression is BoundFor loop)
                         {
                             if (!DataType(loop.SourceType) || !PureActorData(loop.Source, scopeData) ||
@@ -8402,9 +8405,12 @@ public static class Binder
                 var hasCompletedBinding = false;
                 foreach (var preparation in statements.Take(statements.Count - 1))
                 {
-                    if (preparation is BoundExpressionStatement { Expression: BoundUsing { Type: "Unit" } scope })
+                    if (preparation is BoundExpressionStatement action)
                     {
-                        if (!FinishedActorResourceOperation(scope, allowed)) return false;
+                        var checkedAction = action.Expression is BoundUsing { Type: "Unit" } scope
+                            ? FinishedActorResourceOperation(scope, allowed)
+                            : hasCompletedBinding && PureActorReturnGuard(action.Expression, allowed);
+                        if (!checkedAction) return false;
                         previousBinding = null;
                         continue;
                     }
