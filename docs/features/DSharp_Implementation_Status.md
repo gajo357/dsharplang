@@ -799,6 +799,9 @@ A Handle can pass a completed read's immutable value into a separate braced
 Unit write scope before its ordinary Invoke relay. The writer can propagate a
 typed error after release. A release fault takes precedence, and either outcome
 prevents the relay from running.
+The completed read can also feed a checked condition or exhaustive Unit match
+that selects whether to open the writer before the relay. A no-change arm skips
+the writer entirely. The reader releases before either arm can proceed.
 A Unit statement can select a completed scope with an immutable condition or
 an exhaustive match. An empty Unit arm skips acquisition, and the selection
 must include checked owned work. Generated tests cover both selectors, unselected
