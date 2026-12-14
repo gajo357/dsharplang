@@ -817,6 +817,10 @@ An ordinary Invoke relay prefix can destructure the immutable tuple returned
 by a completed reader, including a reader chosen by an immutable condition.
 The writer receives the nested tuple elements after reader release. A typed
 writer refusal or a release fault prevents the relay.
+After an owned value binding completes, the final checked conditional in an
+ordinary Invoke relay prefix can return immutable handler data. The return arm
+skips the writer and Invoke. The continuing arm completes its owned work before
+forwarding the original request.
 A Unit statement can select a completed scope with an immutable condition or
 an exhaustive match. An empty Unit arm skips acquisition, and the selection
 must include checked owned work. Generated tests cover both selectors, unselected
