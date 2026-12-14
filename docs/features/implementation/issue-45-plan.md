@@ -1,5 +1,28 @@
 # Issue 45: Scoped resource lifetime
 
+## Guard later owned work after a completed reader before an Invoke relay
+
+Base `889cbf2a044d9b749ba1b2e19f61f31b93ca7269` on `main`. The landed compiler accepts a completed reader with an early return in the final checked writer selection. Moving the same writer into a following common statement reports `DS2047` for both return arms. Separate decisions let the handler return a typed refusal or an immutable result before opening a common writer. [#45](https://github.com/gajo357/dsharplang/issues/45) [#648](https://github.com/gajo357/dsharplang/pull/648)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the existing pure early return check for a separate conditional after a completed immutable owned binding. Only an empty Unit arm can continue. Keep the final checked owned work and original relay argument proofs. The guard clears the immediate list-binding relation and supplies no owned operation.
+2. Add generated coverage for successive return guards before one checked writer and ordinary relay. Update implementation status. The resource lifetime, async and interface prerequisites are merged. [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Release ownership before an actor wait | The reader releases before either guard or writer. Continuing work releases the writer before one awaited Invoke with the original request. |
+| Preserve early exits and cleanup precedence | A typed refusal and an immutable success skip a would-fault writer and Invoke. Release faults take precedence and no acquisition runs after an earlier exit. |
+| Keep the proof bounded | Keep located diagnostics for unchecked conditions and results, useful work in the continuing guard arm, absent checked work, deferred work, a live actor wait, and changed relay input. |
+
+Compare exact landed and candidate CLIs against the original final conditionals and the separated guards. Run four focused generated tests and three extra runs of the new case with fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare guarded test identities and attempt exact-base runtime isolation and the candidate failure and recovery pilot. Production provider binding and legacy fixture migration are separate. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+### Relay return guard verification
+
+- The exact landed CLI accepted the two final conditional controls and returned `DS2047` for both equivalent separated return guards. The candidate accepted all four. Four focused generated tests passed.
+- The generated Handle executed two separate guards before one shared writer. A negative read returned the exact typed refusal. A zero read returned the immutable value. Both skipped a would-fault writer and Invoke. Two continuing paths awaited one Invoke with the original request after the writer released and returned the exact reply.
+- Six fault paths checked reader failure, release before either early result and writer acquisition, failed writer acquisition and writer cleanup precedence. Eight rejected forms kept located diagnostics for unchecked guards and return values, an extra binding in the continuing arm, absent ownership, a live actor wait and changed relay inputs.
+- Standalone compiler verification passed 18 baseline and 556 feature cases in guarded partitions of 308 and 248. All 555 prior identities remained. The new case passed three additional runs with fixture cleanup. Standalone runtime verification passed 2 baseline and 503 feature cases with all prior identities retained.
+- Bootstrap, whitespace, documentation checks for 260 files and 679 local links, and all 130 trusted automation cases passed. The trusted verifier, exact-base runtime isolation and candidate failure and recovery pilot received `Forbidden` during local pinned SDK image acquisition before isolated execution. Hosted verification supplies the remaining exact-head evidence.
+
 ## Return after a completed reader before an ordinary Invoke relay
 
 Base `66753e85f033a3b56ef963509ae494da41cac251` on `main`. The landed compiler accepts a post-read conditional with a Unit skip arm and a checked writer in the other arm. An explicit return in either arm instead reports `DS2047`. The reader has already released when the decision runs. A business decision may complete the Handle without opening the writer or waiting on another actor. The existing early return inside a live scope and the existing per-item checked return have their own proofs. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
