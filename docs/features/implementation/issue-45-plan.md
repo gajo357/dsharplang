@@ -1,5 +1,20 @@
 # Issue 45: Scoped resource lifetime
 
+## Destructure a completed reader tuple before an ordinary Invoke relay
+
+Base `ec9d04dd074be86dc6e47b7b8c8c06669df4a56e` on `main`. Its compiler accepts nested tuple destructuring of a fixed or selected owned reader before a checked writer and direct Invoke. Both equivalent ordinary relays report `DS2047`. The binder lowers tuple patterns into an immutable tuple binding and pure element projections. An ordinary relay needs to recognize those projections after proving the tuple binding. [#646](https://github.com/gajo357/dsharplang/pull/646)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, recognize immutable generated tuple element projections of already checked relay prefix data. Preserve the checked ownership of the tuple-producing binding, the direct binding relation for materialized loops, and the original request and literal forwarding rules.
+2. Add generated coverage for nested tuple bindings in fixed and conditional reader scopes feeding a writer and ordinary Invoke relay. Exercise released reader values, typed refusal, fault precedence and existing rejection paths with test-owned resources. The lifetime, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Pass immutable data across released ownership scopes | Nested tuple elements produced by a checked reader reach a separate writer after reader release, followed by a single awaited Invoke with the original request. |
+| Preserve failure and cleanup order | Typed writer refusal releases the writer before returning and skips Invoke. Faulting reads and releases exercise cleanup precedence and the unselected reader stays unused. |
+| Reject unchecked actor-boundary work | Keep located diagnostics for unchecked tuple producers and selectors, deferred work, a wait inside a live owned scope and altered relay arguments. |
+
+Compare the exact landed and candidate CLIs for two direct controls and their equivalent ordinary relays. Run the focused generated cases and three additional runs of the new case with fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare guarded identities and attempt exact-base runtime isolation and the candidate failure and recovery pilot. Production provider binding and legacy fixture migration require their own implementation work. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
 ## Select a completed reader before a writer and an ordinary Invoke relay
 
 Base `e59943c74701a9d13f5b5199958feada88f0e7c9` on `main`. Its compiler accepts a conditional or exhaustive match that selects between two owned readers before a writer and direct Invoke. The same checked reader selection before an ordinary Invoke relay reports `DS2047` in both forms. [#644](https://github.com/gajo357/dsharplang/pull/644) and [#645](https://github.com/gajo357/dsharplang/pull/645) check ordered relay prefixes when a binding opens a single fixed scope. A handler that selects a reader from immutable request data needs the same completed ownership proof before using the result.
