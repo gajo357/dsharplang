@@ -1,5 +1,31 @@
 # Issue 45: Scoped resource lifetime
 
+## End a checked resource batch with an immutable result
+
+Base `be966ab6d89496354aafcd47cf71029a5d14764d` on `main`. [#638](https://github.com/gajo357/dsharplang/pull/638) allows one resource to return immutable data for another scope within a list iteration. [#639](https://github.com/gajo357/dsharplang/pull/639) allows that data to select completed work. [#621](https://github.com/gajo357/dsharplang/pull/621) checks a pure early return from inside an owned scope. A batch still cannot return a business error from its per-item condition after the read scope has released. The sequential iteration, lifetime, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#39](https://github.com/gajo357/dsharplang/issues/39) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the immutable return proof on one noncompleting arm of an iteration's checked Unit condition. The continuing path must still prove owned work. Preserve the existing purity, loop lexical scope, immediate await, live-resource and relay checks.
+2. Add generated execution and located diagnostic coverage in `tests/features/PerItemResourceEarlyReturnTests.cs`. Exercise the prior read scope, the optional second scope and the final actor wait in both the direct and ordinary relay paths. Update implementation status for the tested subset.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Return immutable data after scope cleanup | A rejected item returns the typed business reason after its reader finishes. Deliberately faulting writer and later-item inputs remain unused. |
+| Preserve actor wait and release ordering | An empty list or successful batch reaches one Invoke. A reader release fault prevents a business result, and an earlier writer release fault prevents later item work. |
+| Keep handles and unproven work outside the return path | Retain diagnostics for an impure selector or return, missing continuing owned work, a dispatcher call in the branch, and access to a loop local after the loop. |
+
+Compare the exact landed compiler and candidate on the same fixture with a skip-arm control. Run four focused generated cases, repeat the new case three times and check fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare all prior guarded test identities and attempt exact-base isolated runtime verification and the candidate failure and recovery pilot.
+
+Production provider binding and legacy fixture migration retain their existing prerequisites. [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+### Checked batch early-return verification
+
+- Exact main accepted the skip-arm control and returned `DS2047` when an item's checked condition could return the business error. The candidate passed the new generated case and three adjacent ownership cases.
+- The generated direct Handle and ordinary relay each exercised an empty batch, a successful three-item batch, and business rejection on the first or a later item. Both successful cases awaited one Invoke and kept its exact result. A rejected item returned its own typed reason after its reader released, with deliberately faulting writer and later-item inputs unused.
+- Four resource fault paths per caller prevented Invoke. Reader release failure prevented the pending business error, an earlier writer release fault stopped the next iteration, and failed writer acquisition left its faulting release unused.
+- Six negative forms retained located diagnostics for an unproved condition or return, a continuing arm without checked work, an unsupported actor wait, a loop-local value outside the iteration and an unchecked extra binding.
+- Standalone compiler verification passed 18 baseline and 547 feature cases in guarded partitions of 307 and 240, preserving all 546 prior identities. The new case passed three additional runs with fixture cleanup. Standalone runtime verification passed 2 baseline and 503 feature cases, preserving all prior identities.
+- Bootstrap, whitespace, documentation checks for 260 files and 679 local links, and all 130 trusted automation cases passed. The full verifier, exact-base isolated runtime check and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Hosted checks supply remaining exact-head evidence.
+
 ## Select owned work independently for each immutable list item
 
 Base `7e394ca9d5b1a0690aa26c79045c63bdfdcabcea` on `main`. The landed compiler accepts the one-scope loop control and reports `DS2047` when an immutable item condition or exhaustive guarded match selects whether to acquire a scope. An item that needs no work should proceed without acquiring a resource. #637 and #638 establish the list and lifetime proofs. #628 establishes checked optional Unit selection before Invoke. The list, ownership, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#39](https://github.com/gajo357/dsharplang/issues/39) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44) [#628](https://github.com/gajo357/dsharplang/pull/628) [#637](https://github.com/gajo357/dsharplang/pull/637) [#638](https://github.com/gajo357/dsharplang/pull/638)
