@@ -8429,12 +8429,19 @@ public static class Binder
             {
                 if (value is BoundFor loop)
                 {
-                    // Each iteration owns its own scope. An empty list leaves no resource live.
-                    return DataType(loop.SourceType) && PureActorData(loop.Source, allowed) &&
-                        loop.Body is { CanComplete: true, EvaluateResult: true, Locals: [], Statements: [],
-                            Result: BoundUsing { Type: "Unit" } perItem } &&
-                        FinishedActorResourceOperation(perItem,
-                            new HashSet<string>(allowed, StringComparer.Ordinal) { loop.Name });
+                    if (!DataType(loop.SourceType) || !PureActorData(loop.Source, allowed) ||
+                        loop.Body is not { CanComplete: true, EvaluateResult: true,
+                            Result: BoundUsing { Type: "Unit" } perItem }) return false;
+
+                    var iterationData = new HashSet<string>(allowed, StringComparer.Ordinal) { loop.Name };
+                    if (loop.Body is { Locals: [_], Statements: [BoundLetStatement binding] } &&
+                        binding.Local.Expression is BoundUsing readScope && DataType(binding.Local.Type) &&
+                        FinishedActorResourceOperation(readScope, iterationData))
+                        iterationData.Add(binding.Local.Name);
+                    else if (loop.Body is not { Locals: [], Statements: [] }) return false;
+
+                    // A prior scope finishes before its immutable result can feed this acquisition.
+                    return FinishedActorResourceOperation(perItem, iterationData);
                 }
                 if (value is not (BoundUsing { Type: "Unit" } or BoundIf { Type: "Unit" } or BoundMatch { Type: "Unit" }))
                     return false;

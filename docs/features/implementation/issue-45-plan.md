@@ -1,5 +1,31 @@
 # Issue 45: Scoped resource lifetime
 
+## Transfer immutable data between resource scopes for each list item
+
+Base `1fb31b04739e9df62f76f7d272630d5636177313` on `main`. [#637](https://github.com/gajo357/dsharplang/pull/637) permits one completed owned scope per immutable list item before an actor wait. It rejects the common read-then-write form when the first scope returns data for a second scope in the same iteration. [#630](https://github.com/gajo357/dsharplang/pull/630) checks an equivalent handoff in a conditional branch. The sequential iteration and resource prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#39](https://github.com/gajo357/dsharplang/issues/39) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+1. Extend the per-item ownership proof in `src/DSharp.Compiler/Compiler.cs`. Before the final checked Unit scope, allow one lexical binding of immutable data returned by a separately checked braced scope. Prove each scope against its own owner. Add the first scope's value to the allowed data for the second scope only after the first scope is proven and complete. Keep current list source, immediate await, live-scope wait and relay restrictions.
+2. Add `tests/features/PerItemResourceHandoffTests.cs`. Execute generated code for empty and two-item success, independent acquisition, operation and release faults, and rejected escape, impurity and deferred forms. Update implementation status with the tested compiler behavior.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Use ordinary awaited operations in separate owned scopes | The first scope's result feeds the next acquisition and operation on the same item. Empty and two-item lists reach one Invoke with the original input. |
+| Await release before later resource work and Invoke | Distinct faults distinguish acquisition, operation and release order across both scopes and list items. Both operation and release failures suppress Invoke, and release faults take precedence. |
+| Keep results lexical and handles receiver-only | Report located diagnostics for an impure initializer or acquisition, a returned receiver, a deferred call, a live actor wait or a handoff value referenced after the iteration. |
+
+Compare exact landed and candidate compiler output on the same fixture with the one-scope control. Run focused generated tests plus three extra runs of the new case and confirm fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare guarded prior test identities and attempt the exact-base isolated runtime check and candidate failure and recovery pilot.
+
+Production provider binding and legacy fixture migration retain their existing prerequisites. [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+### Per-item resource handoff verification
+
+- Exact main accepted the one-scope control and returned `DS2047` for the same loop with two separate scopes. The candidate accepted both forms. Four focused generated cases passed.
+- The generated host exercised empty and two-item lists. The separate writer checked the read result in both its acquisition and operation. Both successful cases forwarded the original request and waited for one exact Invoke result.
+- Eight fault paths prevented Invoke. A failed acquisition left its faulting release unused. Release superseded an in-flight operation fault on either resource. A reader release fault took precedence over the writer acquisition, and a writer release fault preceded the next reader acquisition.
+- Seven rejected forms kept located diagnostics for an unchecked initializer, receiver escape, deferred operation, additional binding, impure writer acquisition, a live actor wait or a handoff value used outside the iteration.
+- Standalone compiler verification passed 18 baseline and 545 feature cases in guarded partitions of 306 and 239, retaining all 544 prior identities. The new case passed three additional runs with fixture cleanup. Standalone runtime verification passed 2 baseline and 503 feature cases, retaining every prior identity.
+- Bootstrap, whitespace, documentation checks for 260 files and 679 local links, and all 130 trusted automation cases passed. The full verifier, exact-base isolated runtime check and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted checks and genuine pilots remain required.
+
 ## Finish a separate owned scope for each immutable list item before an actor wait
 
 Base `5ad523daec4ac4ceffb9512c45b2f75f97dba6ed` on `main`. The landed compiler reports `DS2047` for a Handle whose `for` over an immutable request list acquires, awaits and releases a fresh resource for each item before a final directly awaited Invoke. The checked loop in #622 operates on one already-owned resource. #628 and #636 provide the checked Unit statement and ordinary relay prerequisites. The lifetime, async and interface prerequisites have landed. [#45](https://github.com/gajo357/dsharplang/issues/45) [#622](https://github.com/gajo357/dsharplang/pull/622) [#628](https://github.com/gajo357/dsharplang/pull/628) [#636](https://github.com/gajo357/dsharplang/pull/636) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
