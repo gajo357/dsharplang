@@ -8494,8 +8494,9 @@ public static class Binder
 
                     var iterationData = new HashSet<string>(allowed, StringComparer.Ordinal) { loop.Name };
                     if (loop.Body is { Locals: [_], Statements: [BoundLetStatement binding] } &&
-                        binding.Local.Expression is BoundUsing readScope && DataType(binding.Local.Type) &&
-                        FinishedActorResourceOperation(readScope, iterationData))
+                        binding.Local.Expression is { } read &&
+                        read is BoundUsing or BoundPropagation { Operand: BoundUsing } &&
+                        DataType(binding.Local.Type) && CompletedOwnedBinding(read, iterationData, allowBranchSequence: false))
                     {
                         iterationData.Add(binding.Local.Name);
                         // A return can use the read value only after the scope has released.
