@@ -8494,26 +8494,31 @@ public static class Binder
 
                     var iterationData = new HashSet<string>(allowed, StringComparer.Ordinal) { loop.Name };
                     var bindings = 0;
+                    var hasCompletedBinding = false;
                     foreach (var statement in loop.Body.Statements)
                     {
                         if (statement is BoundExpressionStatement { Expression: BoundUsing { Type: "Unit" } scope })
                         {
-                            if (bindings == 0 || !FinishedActorResourceOperation(scope, iterationData)) return false;
+                            if (!hasCompletedBinding || !FinishedActorResourceOperation(scope, iterationData)) return false;
                             continue;
                         }
 
                         if (statement is not BoundLetStatement binding ||
-                            binding.Local.Expression is not (BoundUsing or BoundPropagation { Operand: BoundUsing }) ||
-                            !DataType(binding.Local.Type) ||
-                            !CompletedOwnedBinding(binding.Local.Expression, iterationData, allowBranchSequence: false))
-                            return false;
+                            binding.Local.Expression is not { } initializer || !DataType(binding.Local.Type)) return false;
+
+                        if (!hasCompletedBinding || !PureActorData(initializer, iterationData))
+                        {
+                            if (initializer is not (BoundUsing or BoundPropagation { Operand: BoundUsing }) ||
+                                !CompletedOwnedBinding(initializer, iterationData, allowBranchSequence: false)) return false;
+                            hasCompletedBinding = true;
+                        }
 
                         // Later scopes can use the value after its own producer has released.
                         iterationData.Add(binding.Local.Name);
                         bindings++;
                     }
                     if (loop.Body.Locals.Count != bindings) return false;
-                    allowEarlyReturn |= bindings != 0;
+                    allowEarlyReturn |= hasCompletedBinding;
 
                     value = loop.Body.Result;
                     allowed = iterationData;
