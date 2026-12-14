@@ -21,12 +21,13 @@ explicit base and environment-specific JSON paths. Tests read real files, skip
 missing optional sources and return redacted errors for missing required files,
 unreadable sources and invalid contents without yielding a snapshot. A trailing
 separator or terminal directory navigation reports a redacted invalid path
-before source reads. An explicit environment binding maps captured keys to
-declared fields with literal text or JSON conversion. Literal text bindings
-require a field that accepts a JSON string. Incompatible declarations report the
-redacted field path before source acquisition. Tests cover precedence, absent
-keys, and redacted validation of ambiguous bindings and invalid values. Capture
-enumeration and disposal failures
+before source reads. An existing file in the parent directory chain also
+reports an invalid path when the source cannot open. An explicit environment
+binding maps captured keys to declared fields with literal text or JSON
+conversion. Literal text bindings require a field that accepts a JSON string.
+Incompatible declarations report the redacted field path before source
+acquisition. Tests cover precedence, absent keys, and redacted validation of
+ambiguous bindings and invalid values. Capture enumeration and disposal failures
 withhold the snapshot. A disposal failure preserves any earlier typed input
 error or reports a redacted acquisition error when capture succeeded. Caller
 cancellation takes precedence. A valid partial override can merge with required

@@ -153,6 +153,8 @@ internal static class ConfigurationFileResolver
         }
         catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException)
         {
+            var problem = CheckMissingFileParent(file.Path, cancellationToken);
+            if (problem is { } invalidParent) return new(layer, invalidParent, null);
             return file.Required ? new(layer, ConfigurationFileProblem.Missing, null) : null;
         }
         catch (UnauthorizedAccessException)
@@ -167,6 +169,35 @@ internal static class ConfigurationFileResolver
         {
             return new(layer, ConfigurationFileProblem.InvalidPath, null);
         }
+    }
+
+    private static ConfigurationFileProblem? CheckMissingFileParent(string path, CancellationToken cancellationToken)
+    {
+        // A file in the directory chain and a genuinely absent directory can
+        // both surface as DirectoryNotFoundException.
+        for (var parent = Path.GetDirectoryName(Path.GetFullPath(path)); parent is not null;
+            parent = Path.GetDirectoryName(parent))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                var attributes = File.GetAttributes(parent);
+                if (attributes.HasFlag(FileAttributes.Directory)) return null;
+                if (attributes.HasFlag(FileAttributes.ReparsePoint))
+                {
+                    if (File.ResolveLinkTarget(parent, returnFinalTarget: true) is not { } target) return null;
+                    if (File.GetAttributes(target.FullName).HasFlag(FileAttributes.Directory)) return null;
+                }
+                return ConfigurationFileProblem.InvalidPath;
+            }
+            catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException)
+            {
+                // Inspect the next ancestor when this component is absent.
+            }
+            catch (UnauthorizedAccessException) { return ConfigurationFileProblem.AccessDenied; }
+            catch (IOException) { return ConfigurationFileProblem.ReadFailed; }
+        }
+        return null;
     }
 
     internal static byte[]? ReadBounded(Stream stream, int limit, CancellationToken cancellationToken) =>
