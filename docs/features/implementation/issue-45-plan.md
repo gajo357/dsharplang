@@ -1,5 +1,20 @@
 # Issue 45: Scoped resource lifetime
 
+## Check sequential reader and validator scopes for each batch item
+
+Base `eed597d57b8218116407aa93c6958f8ae67a789d` on `main`. The landed compiler accepts one owned read and a separate writer per item before direct or relayed Invoke. Adding a separately owned validator between them reports `DS2047` on both entries. The validator can consume the released reader value and return a typed refusal before the current writer and later items run. [#45](https://github.com/gajo357/dsharplang/issues/45) [#638](https://github.com/gajo357/dsharplang/pull/638) [#652](https://github.com/gajo357/dsharplang/pull/652)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, verify consecutive immutable per-item bindings in order with the existing completed-scope proof. Each binding must come from one checked owned scope, possibly followed by immediate typed propagation. Add a binding to the iteration data only after its scope is proven. Keep the existing final Unit work and the list, owner and relay restrictions.
+2. Add one generated feature case for a reader, an independently acquired validator and a writer. Update implementation status. Lifetime, async and interface prerequisites are merged. [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Check lexical ownership across dependent scopes | Each released reader result goes to its validator, and the released validation value goes to its writer. Empty and successful batches await one Invoke with the original request. |
+| Preserve typed refusal and resource cleanup order | A refused validation releases its resource and skips the writer and following items. Distinct faults prove earlier release before a later acquisition and cleanup taking precedence over a pending outcome. |
+| Keep unchecked work outside the ownership proof | Reject arbitrary and aliased bindings, deferred work, incompatible typed failure, unchecked arguments, live actor waits, and changed relay inputs. |
+
+Compare exact landed and candidate CLIs on the two reader/writer controls and the equivalent batches with validation. Run four focused generated tests, repeat the new case three times and verify fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare guarded test identities and attempt exact-base runtime isolation and the candidate failure and recovery pilot. Production provider binding and legacy fixture migration remain separate. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
 ## Propagate a batch item's Result after its reader releases
 
 Base `a1decdd17e4d8c0b9d681f543c3c50d45269919f` on `main`. Checked batch handlers can propagate a reader operation's typed refusal inside each item's scope before direct or relayed Invoke. Moving the same postfix `?` to the completed scope reports `DS2047` on both entries. A typed refusal must stop the batch after the current reader releases and before the current writer or later items run. [#45](https://github.com/gajo357/dsharplang/issues/45) [#651](https://github.com/gajo357/dsharplang/pull/651)
