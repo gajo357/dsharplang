@@ -8408,8 +8408,9 @@ public static class Binder
                         continue;
                     }
 
-                    if (preparation is not BoundLetStatement read || read.Local.Expression is not BoundUsing reader ||
-                        !DataType(read.Local.Type) || !FinishedActorResourceOperation(reader, allowed)) return false;
+                    if (preparation is not BoundLetStatement read || read.Local.Expression is not { } reader ||
+                        !DataType(read.Local.Type) || !CompletedOwnedSelection(reader, allowed,
+                            FinishedActorResourceOperation, allowBranchSequence: false)) return false;
 
                     // Later work can use the immutable result once the producing scope releases.
                     previousBinding = read.Local.Name;
