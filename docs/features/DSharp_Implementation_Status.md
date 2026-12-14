@@ -809,6 +809,10 @@ returns a typed validation error before opening the writer.
 A separate braced Unit validation scope can follow an immutable scoped binding
 and finish before later work in an ordinary Invoke relay. Its typed refusal
 returns after cleanup and skips the writer and Invoke.
+A conditional or exhaustive match can select a completed owned reader for an
+immutable binding in an ordinary Invoke relay. Each selected arm finishes its
+scope before a later writer can consume the result, and the relay still
+forwards the original request.
 A Unit statement can select a completed scope with an immutable condition or
 an exhaustive match. An empty Unit arm skips acquisition, and the selection
 must include checked owned work. Generated tests cover both selectors, unselected
