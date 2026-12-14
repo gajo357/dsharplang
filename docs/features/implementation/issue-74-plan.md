@@ -1,5 +1,27 @@
 # Issue #74 — Layered configuration snapshot
 
+## Diagnose configuration paths with a non-directory parent
+
+Base `637bd5a1d7244de1aa430a944d880f817f52b9c9` on `main`. A configured file under an existing regular file raises the same missing-path exception as a genuinely absent directory on pinned Linux .NET. The current resolver suppresses both for optional files and calls both missing for required files. Explicit configuration must distinguish an invalid path from an absent optional source. [#74](https://github.com/gajo357/dsharplang/issues/74) [DEC-07](DEC-07.md#proposed-configuration-and-secret-resolution) [#571](https://github.com/gajo357/dsharplang/pull/571) [#654](https://github.com/gajo357/dsharplang/pull/654)
+
+1. In `src/DSharp.Runtime/ConfigurationFileResolver.cs`, check directory components only after a selected file reports missing. Use the same normalized path that the file read uses. A component that resolves to an existing non-directory yields a redacted invalid-path error on that layer. Retain optional and required behavior for actual absence, including an absent link target. Keep the existing cancellation and source order rules.
+2. Add real-filesystem cases in `tests/runtime-features/ConfigurationFileParentTests.cs` and update implementation status. The internal file resolver, codec and runtime test setup are merged. Production startup registration remains outside this slice. [#253](https://github.com/gajo357/dsharplang/pull/253) [#54](https://github.com/gajo357/dsharplang/issues/54) [#58](https://github.com/gajo357/dsharplang/issues/58)
+
+| #74 acceptance | Planned evidence |
+| --- | --- |
+| AC1 | Keep fallback for genuinely absent optional directories, report a genuinely missing required file, and load the same selected file after replacing its obstructing parent with a directory. |
+| AC2 | A regular file used as a directory reports only the source layer and `InvalidPath`. On Linux, a link to a file behaves the same and a dangling directory link remains an absent path. |
+| AC3 | Fail within the affected layer before process acquisition or domain validation and withhold the snapshot. |
+
+Compare the same new fixture on the exact landed sources and candidate. Run the focused resolver cases, repeat the new class three times and verify fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives with SDK 11.0.100. Compare all guarded identities and attempt exact-base runtime isolation and the candidate failure and recovery pilot.
+
+### Configuration parent path verification
+
+- On exact landed sources with the additive fixture, an optional base or selected file below a regular file produced no file error. The same happened with a link to a file on Linux. The genuine absence control passed.
+- The candidate passed all 18 focused tests. It returns the redacted source layer and `InvalidPath` for the obstructing component before process lookup or domain validation. Both optional and required selected files resolve once the parent is corrected. Valid directory links and dangling directory targets retained their existing behavior in the Linux fixture.
+- Standalone runtime verification passed 2 baseline and 514 feature cases in guarded partitions of 290 and 224. All 510 prior identities remained. The four new cases passed three extra runs with fixture cleanup. Standalone compiler verification passed 18 baseline and 560 feature cases with all prior identities retained.
+- Bootstrap, whitespace, documentation checks for 260 files and 682 local links, and all 130 trusted automation cases passed. The trusted verifier, exact-base runtime isolation and candidate failure and recovery pilot received `Forbidden` during local pinned SDK image acquisition before isolation. Exact-head hosted verification supplies the remaining evidence.
+
 ## Reject malformed Unicode in explicit configuration profile names
 
 Base `151833aaf266ae451955a42016991cb320e9a79f` on `main`. The host supplies a configuration profile name and its declared source mapping. The landed resolver accepts a matching selection and declaration with an unpaired UTF-16 code unit, which can publish a snapshot. An unused malformed declaration can also reach acquisition of the selected file. Names must represent well-formed Unicode text before source selection. [#74](https://github.com/gajo357/dsharplang/issues/74) [DEC-07](DEC-07.md#proposed-configuration-and-secret-resolution) [#596](https://github.com/gajo357/dsharplang/pull/596)
