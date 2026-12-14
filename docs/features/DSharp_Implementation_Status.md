@@ -813,6 +813,10 @@ A conditional or exhaustive match can select a completed owned reader for an
 immutable binding in an ordinary Invoke relay. Each selected arm finishes its
 scope before a later writer can consume the result, and the relay still
 forwards the original request.
+An ordinary Invoke relay prefix can destructure the immutable tuple returned
+by a completed reader, including a reader chosen by an immutable condition.
+The writer receives the nested tuple elements after reader release. A typed
+writer refusal or a release fault prevents the relay.
 A Unit statement can select a completed scope with an immutable condition or
 an exhaustive match. An empty Unit arm skips acquisition, and the selection
 must include checked owned work. Generated tests cover both selectors, unselected
