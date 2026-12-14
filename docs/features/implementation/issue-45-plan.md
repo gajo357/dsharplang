@@ -1,5 +1,28 @@
 # Issue 45: Scoped resource lifetime
 
+## Propagate a reader Result after its scope releases before Invoke
+
+Base `90f7848c7da6e07428defbea504b4dfcf3e165df` on `main`. A checked actor can propagate a reader operation's typed error inside its owned scope before either direct or ordinary relay Invoke. Moving the same postfix `?` to the completed reader scope reports `DS2047` on both entries. The handle has already released before the propagation expression inspects the Result. [#45](https://github.com/gajo357/dsharplang/issues/45) [#619](https://github.com/gajo357/dsharplang/pull/619) [#650](https://github.com/gajo357/dsharplang/pull/650)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, recognize a local initialized by postfix propagation whose immediate operand is a single completed checked `using` returning an immutable Result. Reuse the owned receiver, argument, lifetime and error-type checks. Apply the proof to direct and ordinary relay Handle bindings while preserving the relay argument and materialized-list proofs.
+2. Add generated feature coverage and update implementation status. The lifetime, async and interface prerequisites are merged. [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Release before later writer and actor wait | Direct and relay handlers pass the unwrapped immutable value to a separate writer, release it, then await one Invoke with the original request. |
+| Preserve typed failures and cleanup precedence | Propagate the original typed read refusal after release. The writer and Invoke stay unused. A release fault supersedes a refusal or read fault. |
+| Bound the ownership proof | Keep located diagnoses for unrelated propagation, a deferred call, incompatible error type, an unchecked scope argument, a live actor wait and altered relay arguments. |
+
+Compare the exact landed and candidate CLIs on both inside-scope controls and equivalent after-scope propagation. Run four focused generated tests, repeat the new case three times and verify fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare guarded identities and attempt exact-base runtime isolation and the candidate failure and recovery pilot. Production provider binding and legacy fixture migration remain separate. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+### Post-scope Result verification
+
+- The exact landed CLI accepted both inside-scope propagation controls. Applying postfix `?` after the scope reported `DS2047` before direct Invoke and the ordinary relay. The candidate accepted all four. Four focused generated tests passed.
+- Four successful generated paths passed the unwrapped value to a distinct writer and awaited one Invoke with the original request. Both read refusals propagated their original typed errors after release and skipped a writer that would have faulted.
+- Twelve fault paths exercised read failure, release before a later acquisition, and cleanup precedence over both a read refusal and a read or write fault. Eight located rejections cover deferred work, incompatible error data, an unchecked argument, a live actor wait, unrelated or aliased propagation, and changed relay arguments.
+- Standalone compiler verification passed 18 baseline and 558 feature cases in guarded partitions of 310 and 248. All 557 prior identities remained. The new case passed three additional runs with fixture cleanup. Standalone runtime verification passed 2 baseline and 503 feature cases with all prior identities retained.
+- Bootstrap, whitespace, documentation checks for 260 files and 679 local links, and all 130 trusted automation cases passed. The trusted verifier, exact-base runtime isolation and candidate failure and recovery pilot received `Forbidden` during local pinned SDK image acquisition before isolated execution. Hosted verification supplies remaining exact-head evidence.
+
 ## Derive immutable writer input after a completed relay reader
 
 Base `b0b25f8199811a012d84f7dec405d93e9e462d39` on `main`. Its compiler accepts a checked reader whose immutable result is transformed by a conditional or exhaustive match, then placed in a separate writer input record before a direct Invoke. Both equivalent ordinary relays report `DS2047`. The existing relay supports checked scoped results, tuple projections and separate return guards. It needs the established immutable data proof for values derived between a released reader and a checked writer. [#45](https://github.com/gajo357/dsharplang/issues/45) [#647](https://github.com/gajo357/dsharplang/pull/647) [#649](https://github.com/gajo357/dsharplang/pull/649)

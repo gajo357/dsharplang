@@ -8427,8 +8427,7 @@ public static class Binder
                         continue;
                     }
 
-                    if (!CompletedOwnedSelection(reader, allowed,
-                        FinishedActorResourceOperation, allowBranchSequence: false)) return false;
+                    if (!CompletedOwnedBinding(reader, allowed, allowBranchSequence: false)) return false;
 
                     // Later work can use the immutable result once the producing scope releases.
                     previousBinding = read.Local.Name;
@@ -8440,6 +8439,15 @@ public static class Binder
                     (loop.Source is not BoundReference list || list.Name != previousBinding)) return false;
                 return CompletedOwnedStatement(next.Expression, allowed,
                     allowEarlyReturn: hasCompletedBinding && next.Expression is BoundIf);
+            }
+
+            bool CompletedOwnedBinding(BoundExpression value, ISet<string> allowed, bool allowBranchSequence)
+            {
+                // The propagation tests the Result after the operand's using has released.
+                if (value is BoundPropagation { Operand: BoundUsing scope } propagation)
+                    return DataType(propagation.OperandType) && FinishedActorResourceOperation(scope, allowed);
+
+                return CompletedOwnedSelection(value, allowed, FinishedActorResourceOperation, allowBranchSequence);
             }
 
             bool CompletedOwnedSelection(BoundExpression value, ISet<string> allowed,
@@ -8536,7 +8544,7 @@ public static class Binder
                     if (statement is not BoundLetStatement local || local.Local.Expression is null ||
                         !DataType(local.Local.Type) ||
                         !(PureActorData(local.Local.Expression, allowed) ||
-                            CompletedOwnedSelection(local.Local.Expression, allowed, FinishedActorResourceOperation,
+                            CompletedOwnedBinding(local.Local.Expression, allowed,
                                 allowBranchSequence: local.Local.Expression is BoundIf { Type: not "Unit" })))
                         Fail("DS2047", bindingIndex < sourceBindings.Length ? sourceBindings[bindingIndex].Name : actorHandle.Method.Name,
                             "Actor Handle locals before Invoke must be pure immutable data.");
