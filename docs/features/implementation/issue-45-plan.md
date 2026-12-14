@@ -17,6 +17,15 @@ Compare exact landed and candidate CLIs with the direct control. Run four focuse
 
 Production provider binding and legacy fixture migration still depend on their corresponding implementation work. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
 
+### Unit validation relay verification
+
+- The exact landed CLI accepted the direct Invoke control and returned `DS2047` for the ordinary relay with the same separately owned scopes. The candidate accepted both CLI fixtures. Four focused generated tests passed.
+- Both generated entry points used two distinct immutable reader values in their validator and writer scopes. All four successes forwarded the original request and awaited one exact Invoke result. Both typed validation refusals released the validator and withheld the writer and Invoke.
+- Nine exception scenarios per entry checked acquisition and operation faults, release before the next scope, and release failure taking precedence over typed refusal or a writer fault.
+- Eleven rejected forms kept located diagnostics for unproved inputs, deferred work, a live actor wait, changed or computed relay arguments, a prefix without a preceding immutable binding and a materialized loop separated from its source binding by Unit work. The direct materialized control still passed.
+- Standalone compiler verification passed 18 baseline and 552 feature cases in guarded partitions of 308 and 244. All 551 prior identities remained. The new case passed three additional runs and its temporary fixtures were removed. Standalone runtime verification passed 2 baseline and 503 feature cases with all prior identities retained.
+- Bootstrap, whitespace, documentation checks for 260 files and 679 local links, and all 130 trusted automation cases passed. The full trusted verifier, exact-base runtime check and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolated execution. Hosted verification supplies the remaining exact-head evidence.
+
 ## Complete dependent resource scopes before an ordinary Invoke relay
 
 Base `9ea90bb87ba108f607698438a46fe4a75749af15` on `main`. [#642](https://github.com/gajo357/dsharplang/pull/642) passes a released reader's immutable result to a separate writer before an ordinary relay. [#643](https://github.com/gajo357/dsharplang/pull/643) checks an optional writer. A Handle can directly Invoke after separate read, validation and write scopes, but the equivalent ordinary relay rejects the additional scoped binding. [#619](https://github.com/gajo357/dsharplang/pull/619) supplies typed error propagation inside owned scopes. The lifetime, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
