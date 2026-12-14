@@ -8492,19 +8492,21 @@ public static class Binder
                     if (!DataType(loop.SourceType) || !PureActorData(loop.Source, allowed) ||
                         !loop.Body.CanComplete || !loop.Body.EvaluateResult) return false;
 
+                    if (loop.Body.Locals.Count != loop.Body.Statements.Count) return false;
                     var iterationData = new HashSet<string>(allowed, StringComparer.Ordinal) { loop.Name };
-                    if (loop.Body is { Locals: [_], Statements: [BoundLetStatement binding] } &&
-                        binding.Local.Expression is { } read &&
-                        read is BoundUsing or BoundPropagation { Operand: BoundUsing } &&
-                        DataType(binding.Local.Type) && CompletedOwnedBinding(read, iterationData, allowBranchSequence: false))
+                    foreach (var statement in loop.Body.Statements)
                     {
-                        iterationData.Add(binding.Local.Name);
-                        // A return can use the read value only after the scope has released.
-                        allowEarlyReturn = true;
-                    }
-                    else if (loop.Body is not { Locals: [], Statements: [] }) return false;
+                        if (statement is not BoundLetStatement binding ||
+                            binding.Local.Expression is not (BoundUsing or BoundPropagation { Operand: BoundUsing }) ||
+                            !DataType(binding.Local.Type) ||
+                            !CompletedOwnedBinding(binding.Local.Expression, iterationData, allowBranchSequence: false))
+                            return false;
 
-                    // A prior scope finishes before its immutable result can feed this item's work.
+                        // Later scopes can use the value after its own producer has released.
+                        iterationData.Add(binding.Local.Name);
+                    }
+                    allowEarlyReturn |= loop.Body.Statements.Count != 0;
+
                     value = loop.Body.Result;
                     allowed = iterationData;
                 }
