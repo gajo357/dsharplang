@@ -8430,8 +8430,7 @@ public static class Binder
                 if (value is BoundFor loop)
                 {
                     if (!DataType(loop.SourceType) || !PureActorData(loop.Source, allowed) ||
-                        loop.Body is not { CanComplete: true, EvaluateResult: true,
-                            Result: BoundUsing { Type: "Unit" } perItem }) return false;
+                        !loop.Body.CanComplete || !loop.Body.EvaluateResult) return false;
 
                     var iterationData = new HashSet<string>(allowed, StringComparer.Ordinal) { loop.Name };
                     if (loop.Body is { Locals: [_], Statements: [BoundLetStatement binding] } &&
@@ -8440,8 +8439,9 @@ public static class Binder
                         iterationData.Add(binding.Local.Name);
                     else if (loop.Body is not { Locals: [], Statements: [] }) return false;
 
-                    // A prior scope finishes before its immutable result can feed this acquisition.
-                    return FinishedActorResourceOperation(perItem, iterationData);
+                    // A prior scope finishes before its immutable result can feed this item's work.
+                    value = loop.Body.Result;
+                    allowed = iterationData;
                 }
                 if (value is not (BoundUsing { Type: "Unit" } or BoundIf { Type: "Unit" } or BoundMatch { Type: "Unit" }))
                     return false;

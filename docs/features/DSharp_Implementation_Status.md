@@ -782,6 +782,11 @@ Each iteration can bind immutable data from a completed scope before acquiring
 its final Unit scope. Generated execution checks that a read result feeds the
 separate writer's acquisition and operation, and that each release finishes
 before the next acquisition. The result binding is lexical to its iteration.
+An immutable condition or exhaustive match can select whether each item needs a
+scope. Only the selected scope acquires and releases a resource. Guards and
+payload bindings use the same checked lexical rules as other scope selections.
+Generated tests exercise skipped items with faulting inputs and release before
+the next selected item or actor wait.
 A Unit statement can select a completed scope with an immutable condition or
 an exhaustive match. An empty Unit arm skips acquisition, and the selection
 must include checked owned work. Generated tests cover both selectors, unselected
