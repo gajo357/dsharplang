@@ -8508,8 +8508,7 @@ public static class Binder
 
                         if (!hasCompletedBinding || !PureActorData(initializer, iterationData))
                         {
-                            if (initializer is not (BoundUsing or BoundPropagation { Operand: BoundUsing }) ||
-                                !CompletedOwnedBinding(initializer, iterationData, allowBranchSequence: false)) return false;
+                            if (!CompletedOwnedBinding(initializer, iterationData, allowBranchSequence: false)) return false;
                             hasCompletedBinding = true;
                         }
 

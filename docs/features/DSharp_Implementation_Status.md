@@ -804,6 +804,11 @@ input for the rest of that item. Generated direct and ordinary relay handlers
 pass this input to separate validator and writer scopes, and keep the original
 request at the Invoke boundary. A validation refusal or cleanup fault prevents
 the writer, remaining items and Invoke.
+Each item can select a value-producing reader using an immutable condition or
+exhaustive match, then pass the selected reader's released value to its separate
+writer. Generated direct and relayed handlers check mixed batches, a faulting
+unselected reader and typed refusal after cleanup. A selected reader's release
+fault takes precedence and prevents writer acquisition and the actor wait.
 An immutable condition or exhaustive match can select whether each item needs a
 scope. Only the selected scope acquires and releases a resource. Guards and
 payload bindings use the same checked lexical rules as other scope selections.
