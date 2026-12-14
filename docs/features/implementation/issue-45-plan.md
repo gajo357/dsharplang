@@ -15,6 +15,14 @@ Base `eed597d57b8218116407aa93c6958f8ae67a789d` on `main`. The landed compiler a
 
 Compare exact landed and candidate CLIs on the two reader/writer controls and the equivalent batches with validation. Run four focused generated tests, repeat the new case three times and verify fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare guarded test identities and attempt exact-base runtime isolation and the candidate failure and recovery pilot. Production provider binding and legacy fixture migration remain separate. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
 
+### Sequential batch validation verification
+
+- The exact landed CLI accepted both reader/writer controls and reported `DS2047` for the equivalent batches with a separate validation scope. The candidate accepted all four. Four focused generated tests passed.
+- Four successful paths covered empty and two-item batches through direct Invoke and an ordinary relay. Each writer received the expected normalized value. Both typed validation refusals preserved the original error and skipped the would-fault writer, the later item and Invoke.
+- Sixteen fault paths exercised reader release before validator acquisition, failed validator acquisition, validator release before the writer and cleanup precedence over refusal or an operation fault. Nine rejected forms kept located diagnostics for unchecked or aliased bindings, deferred work, incompatible errors, live actor waits and changed relay arguments.
+- Standalone compiler verification passed 18 baseline and 560 feature cases in guarded partitions of 311 and 249. All 559 prior identities remained. The new case passed three additional runs with fixture cleanup. Standalone runtime verification passed 2 baseline and 503 feature cases with all prior identities retained.
+- Bootstrap, whitespace, documentation checks for 260 files and 679 links, and all 130 trusted automation cases passed. The trusted verifier, exact-base runtime isolation and candidate failure and recovery pilot received `Forbidden` during local pinned SDK image acquisition before isolated execution. Hosted verification supplies remaining exact-head evidence.
+
 ## Propagate a batch item's Result after its reader releases
 
 Base `a1decdd17e4d8c0b9d681f543c3c50d45269919f` on `main`. Checked batch handlers can propagate a reader operation's typed refusal inside each item's scope before direct or relayed Invoke. Moving the same postfix `?` to the completed scope reports `DS2047` on both entries. A typed refusal must stop the batch after the current reader releases and before the current writer or later items run. [#45](https://github.com/gajo357/dsharplang/issues/45) [#651](https://github.com/gajo357/dsharplang/pull/651)
