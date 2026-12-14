@@ -1,5 +1,20 @@
 # Issue 45: Scoped resource lifetime
 
+## Select a completed reader before a writer and an ordinary Invoke relay
+
+Base `e59943c74701a9d13f5b5199958feada88f0e7c9` on `main`. Its compiler accepts a conditional or exhaustive match that selects between two owned readers before a writer and direct Invoke. The same checked reader selection before an ordinary Invoke relay reports `DS2047` in both forms. [#644](https://github.com/gajo357/dsharplang/pull/644) and [#645](https://github.com/gajo357/dsharplang/pull/645) check ordered relay prefixes when a binding opens a single fixed scope. A handler that selects a reader from immutable request data needs the same completed ownership proof before using the result.
+
+1. Reuse the compiler's checked owned selection for immutable scoped value bindings in an ordinary relay prefix. Require every selectable arm to complete one checked scope with an immutable result. Keep the original input and literal relay rules, the materialized-list relation and the existing checks on subsequent work.
+2. Add generated evidence for conditional and exhaustive match selectors feeding a separate writer. Update implementation status and use only test-owned resources. The lifetime, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Keep scoped values immutable and finish ownership before a cross-actor wait | Each selector opens only its chosen reader. Its immutable result feeds a separate writer; the original request reaches one awaited Invoke. |
+| Preserve propagation and cleanup order | Reader release precedes writer acquisition. Typed writer refusal returns after release and skips Invoke. Fault pairs prove cleanup precedence and that the unselected reader is skipped. |
+| Reject unchecked work at the boundary | Reject a computed selector or guard, an unchecked or incomplete arm, a deferred owned operation, a wait inside an owned scope and changed relay arguments. |
+
+Compare the exact landed and candidate CLIs for the two direct controls and equivalent ordinary relays. Run the focused generated cases and three additional runs of the new case with fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare guarded identities and attempt exact-base runtime isolation and the candidate failure and recovery pilot. Production provider binding and legacy fixture migration require their own implementation work. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
 ## Complete a Unit validation scope between a read and a write before an Invoke relay
 
 Base `25040826a6293db22d715f6fff0bf082f6244384` on `main`. The landed compiler accepts a completed immutable read, a separate Unit validation scope and a writer before a direct Invoke. The equivalent ordinary relay reports `DS2047`. #644 checks sequential scoped value bindings. A validation can complete without returning new data, and its typed refusal must leave the writer and relay uncalled. The ownership, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44) [#619](https://github.com/gajo357/dsharplang/pull/619) [#641](https://github.com/gajo357/dsharplang/pull/641) [#644](https://github.com/gajo357/dsharplang/pull/644)
