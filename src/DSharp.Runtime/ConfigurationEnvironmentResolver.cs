@@ -70,9 +70,10 @@ internal static class ConfigurationEnvironmentResolver
             var target = ResolveTarget(schema, binding);
             if (target is null)
                 return Reject(ConfigurationEnvironmentProblem.InvalidBinding);
-            if (string.IsNullOrEmpty(binding.SourceKey) || !Enum.IsDefined(binding.Format) ||
+            if (string.IsNullOrEmpty(binding.SourceKey) || !JsonScalarCodec.IsValidUtf16(binding.SourceKey) ||
+                !Enum.IsDefined(binding.Format) ||
                 (binding.Format == ConfigurationEnvironmentFormat.Text && !target.AcceptsLiteralText) ||
-                (processReader is not null && !IsProcessKey(binding.SourceKey)))
+                (processReader is not null && binding.SourceKey.AsSpan().IndexOfAny('=', '\0') >= 0))
                 return Reject(ConfigurationEnvironmentProblem.InvalidBinding, target.Path);
             if (!bySourceKey.TryAdd(binding.SourceKey, target) || ancestorPaths.Contains(target.Path) ||
                 !registeredPaths.Add(target.Path))
@@ -226,14 +227,6 @@ internal static class ConfigurationEnvironmentResolver
             foreach (var (name, child) in children) fields.Add(new(name, child.ToValue()));
             return JsonFieldValue.MapFromBuffer(fields);
         }
-    }
-
-    private static bool IsProcessKey(string key)
-    {
-        if (key.AsSpan().IndexOfAny('=', '\0') >= 0) return false;
-        try { JsonScalarCodec.ValidateUtf16(key); }
-        catch (ArgumentException) { return false; }
-        return true;
     }
 
     private static JsonFieldValue? Decode(string raw, ConfigurationEnvironmentFormat format, int containingObjects)
