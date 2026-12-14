@@ -8399,6 +8399,7 @@ public static class Binder
                     return false;
 
                 string? previousBinding = null;
+                var hasCompletedBinding = false;
                 foreach (var preparation in statements.Take(statements.Count - 1))
                 {
                     if (preparation is BoundExpressionStatement { Expression: BoundUsing { Type: "Unit" } scope })
@@ -8426,11 +8427,13 @@ public static class Binder
                     // Later work can use the immutable result once the producing scope releases.
                     previousBinding = read.Local.Name;
                     allowed.Add(previousBinding);
+                    hasCompletedBinding = true;
                 }
 
                 if (next.Expression is BoundFor loop &&
                     (loop.Source is not BoundReference list || list.Name != previousBinding)) return false;
-                return CompletedOwnedStatement(next.Expression, allowed);
+                return CompletedOwnedStatement(next.Expression, allowed,
+                    allowEarlyReturn: hasCompletedBinding && next.Expression is BoundIf);
             }
 
             bool CompletedOwnedSelection(BoundExpression value, ISet<string> allowed,
@@ -8468,9 +8471,8 @@ public static class Binder
                     _ => acceptsArm(value, allowed)
                 };
             }
-            bool CompletedOwnedStatement(BoundExpression value, ISet<string> allowed)
+            bool CompletedOwnedStatement(BoundExpression value, ISet<string> allowed, bool allowEarlyReturn = false)
             {
-                var allowEarlyReturn = false;
                 if (value is BoundFor loop)
                 {
                     if (!DataType(loop.SourceType) || !PureActorData(loop.Source, allowed) ||

@@ -1,5 +1,28 @@
 # Issue 45: Scoped resource lifetime
 
+## Return after a completed reader before an ordinary Invoke relay
+
+Base `66753e85f033a3b56ef963509ae494da41cac251` on `main`. The landed compiler accepts a post-read conditional with a Unit skip arm and a checked writer in the other arm. An explicit return in either arm instead reports `DS2047`. The reader has already released when the decision runs. A business decision may complete the Handle without opening the writer or waiting on another actor. The existing early return inside a live scope and the existing per-item checked return have their own proofs. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the existing immutable return proof for the final conditional of a checked ordinary relay prefix after a completed owned value binding. Require the continuing arm to finish checked owned work. Keep direct Invoke proof, per-item proof and the existing original-input and literal relay rules.
+2. Add generated success, early success or refusal, and negative tests in `tests/features/PostReadReturnRelayTests.cs`. Update implementation status with the exact scope.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Complete ownership before an actor wait | The reader releases before either returning or opening a writer. The continuing arm releases its writer before one awaited Invoke with the original request. |
+| Preserve early exit and cleanup precedence | Return a typed refusal or the immutable read result without opening a would-fault writer or invoking. Reader release failure takes precedence and prevents either path. |
+| Keep the proof bounded | Retain located diagnostics for unchecked selectors or returns, an early return without an owned prefix, a missing checked continuing arm, a live wait or a changed relay argument. |
+
+Compare exact landed and candidate CLIs against the Unit skip control and early return in both branches. Run four focused generated tests and three additional runs of the new case with fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare guarded identities and attempt exact-base runtime isolation and the candidate failure and recovery pilot. Provider binding and legacy fixture migration remain separate. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+### Post-read return relay verification
+
+- The exact landed CLI accepted the ordinary relay with a Unit skip and returned `DS2047` for both explicit return arms. The candidate accepted all three. Four focused generated tests passed.
+- Four continuing paths forwarded the original request, awaited one Invoke and returned its exact result. Two early exits returned a typed refusal or the immutable read result while skipping a would-fault writer and Invoke.
+- Ten fault paths covered failed reads, reader release preceding both the early result and writer acquisition, writer acquisition failure, and release precedence. Eight rejected cases retained located diagnostics for unchecked decisions, missing ownership, a live actor wait and altered relay arguments.
+- Standalone compiler verification passed 18 baseline and 555 feature cases in guarded partitions of 308 and 247. All 554 prior identities remained. The new case passed three additional runs and removed its temporary fixtures. Standalone runtime verification passed 2 baseline and 503 feature cases with all prior identities retained.
+- Bootstrap, whitespace, documentation checks for 260 files and 679 local links, and all 130 trusted automation cases passed. The local trusted verifier, exact-base runtime isolation and candidate failure and recovery pilot returned `Forbidden` pulling the pinned SDK image before isolation. Hosted verification supplies the remaining exact-head evidence.
+
 ## Destructure a completed reader tuple before an ordinary Invoke relay
 
 Base `ec9d04dd074be86dc6e47b7b8c8c06669df4a56e` on `main`. Its compiler accepts nested tuple destructuring of a fixed or selected owned reader before a checked writer and direct Invoke. Both equivalent ordinary relays report `DS2047`. The binder lowers tuple patterns into an immutable tuple binding and pure element projections. An ordinary relay needs to recognize those projections after proving the tuple binding. [#646](https://github.com/gajo357/dsharplang/pull/646)
