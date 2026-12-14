@@ -24,7 +24,9 @@ separator or terminal directory navigation reports a redacted invalid path
 before source reads. An existing file in the parent directory chain also
 reports an invalid path when the source cannot open. An explicit environment
 binding maps captured keys to declared fields with literal text or JSON
-conversion. Literal text bindings require a field that accepts a JSON string.
+conversion. Approved keys must contain well-formed UTF-16. Malformed key
+declarations report the redacted target field before acquisition. Literal
+text bindings require a field that accepts a JSON string.
 Incompatible declarations report the redacted field path before source
 acquisition. Tests cover precedence, absent keys, and redacted validation of
 ambiguous bindings and invalid values. Capture enumeration and disposal failures
