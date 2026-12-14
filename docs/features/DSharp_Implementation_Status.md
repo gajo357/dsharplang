@@ -778,6 +778,10 @@ separate braced Unit resource scope for each item of a proven immutable list.
 The item is lexical to its iteration. Each scope releases before the next
 acquisition, and an empty list skips all acquisitions. Generated tests verify
 that acquisition, operation and release faults prevent the actor wait.
+Each iteration can bind immutable data from a completed scope before acquiring
+its final Unit scope. Generated execution checks that a read result feeds the
+separate writer's acquisition and operation, and that each release finishes
+before the next acquisition. The result binding is lexical to its iteration.
 A Unit statement can select a completed scope with an immutable condition or
 an exhaustive match. An empty Unit arm skips acquisition, and the selection
 must include checked owned work. Generated tests cover both selectors, unselected
