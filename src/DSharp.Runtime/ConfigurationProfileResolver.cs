@@ -37,13 +37,15 @@ internal static class ConfigurationProfileResolver
         string? profileName, ReadOnlySpan<ConfigurationFileProfile> profiles, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (string.IsNullOrWhiteSpace(profileName)) return Reject(ConfigurationProfileProblem.InvalidSelection);
+        if (string.IsNullOrWhiteSpace(profileName) || !JsonScalarCodec.IsValidUtf16(profileName))
+            return Reject(ConfigurationProfileProblem.InvalidSelection);
 
         var names = new HashSet<string>(StringComparer.Ordinal);
         ConfigurationJsonFile? selected = null;
         foreach (var profile in profiles)
         {
-            if (string.IsNullOrWhiteSpace(profile.Name)) return Reject(ConfigurationProfileProblem.InvalidDeclaration);
+            if (string.IsNullOrWhiteSpace(profile.Name) || !JsonScalarCodec.IsValidUtf16(profile.Name))
+                return Reject(ConfigurationProfileProblem.InvalidDeclaration);
             if (!names.Add(profile.Name)) return Reject(ConfigurationProfileProblem.DuplicateDeclaration);
             if (string.Equals(profileName, profile.Name, StringComparison.Ordinal)) selected = profile.EnvironmentJson;
         }

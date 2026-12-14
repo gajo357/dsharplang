@@ -47,6 +47,8 @@ bindings fail before process reads, and nested value diagnostics show only the
 declared path. An internal profile resolver selects a caller-declared environment
 JSON file by explicit name before acquiring configuration sources. Invalid or
 duplicate declarations and unknown profiles return redacted diagnostics.
+Unpaired UTF-16 code units in a selected or declared name fail this preflight.
+Well-formed names select their declared sources by exact ordinal identity.
 Internal configuration registrations copy profile and key declarations and
 default bytes before source resolution. Tests cover caller mutation, independent
 registrations and preserved file and default errors. Caller cancellation is

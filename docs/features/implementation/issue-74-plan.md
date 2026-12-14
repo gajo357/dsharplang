@@ -1,5 +1,27 @@
 # Issue #74 — Layered configuration snapshot
 
+## Reject malformed Unicode in explicit configuration profile names
+
+Base `151833aaf266ae451955a42016991cb320e9a79f` on `main`. The host supplies a configuration profile name and its declared source mapping. The landed resolver accepts a matching selection and declaration with an unpaired UTF-16 code unit, which can publish a snapshot. An unused malformed declaration can also reach acquisition of the selected file. Names must represent well-formed Unicode text before source selection. [#74](https://github.com/gajo357/dsharplang/issues/74) [DEC-07](DEC-07.md#proposed-configuration-and-secret-resolution) [#596](https://github.com/gajo357/dsharplang/pull/596)
+
+1. In `src/DSharp.Runtime/ConfigurationProfileResolver.cs`, reuse `JsonScalarCodec.IsValidUtf16` during the existing profile preflight. Return the existing redacted `InvalidSelection` or `InvalidDeclaration` before delegating to the file or environment resolver. Keep exact ordinal identity for all well-formed names.
+2. Add three focused runtime cases and update implementation status. Use explicit process and captured values and real temporary JSON files. The checked internal registration, profile and codec prerequisites are merged. Production startup requires the existing host-registration prerequisites. [#54](https://github.com/gajo357/dsharplang/issues/54) [#58](https://github.com/gajo357/dsharplang/issues/58) [#78](https://github.com/gajo357/dsharplang/issues/78)
+
+| #74 acceptance | Planned evidence |
+| --- | --- |
+| AC1 | Well-formed names with supplementary characters and distinct composed and decomposed spellings select their own files exactly. |
+| AC2 | Isolated high or low UTF-16 code units produce the existing typed profile error without including the source name or path. |
+| AC3 | Invalid selections and declarations stop before file acquisition, process lookup, capture iteration and domain validation, and withhold the snapshot. |
+
+Run the additive fixture on exact landed sources and the candidate. Run focused profile and adjacent tests, repeat the new class three times, and verify fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare prior guarded test identities and attempt exact-base runtime isolation and the candidate failure and recovery pilot.
+
+### Profile name Unicode verification
+
+- On the exact landed sources with the additive fixture, a matching malformed selection accepted the configuration. An unused malformed declaration let the selected missing file supply the error. The well-formed ordinal-selection control passed.
+- The candidate rejects isolated high and low UTF-16 code units in selections and declarations with redacted typed diagnostics before acquiring configuration. No snapshot or host callback is produced. Composed and decomposed names with supplementary characters still resolve their own real files. All 15 focused cases passed.
+- Standalone runtime verification passed 2 baseline and 510 feature cases in guarded partitions of 290 and 220. All 507 prior identities remained. All three additions passed three extra runs with fixture cleanup. Standalone compiler verification passed 18 baseline and 560 feature cases with all prior identities retained.
+- Bootstrap, whitespace, documentation checks for 260 files and 681 local links, and all 130 trusted automation cases passed. The trusted verifier, exact-base runtime isolation and candidate failure and recovery pilot received `Forbidden` during local pinned SDK image acquisition before isolated execution. Hosted verification supplies remaining exact-head evidence.
+
 ## Reject directory-only spellings for explicit JSON filenames
 
 Base `57835c1ced30177202a5635b43d47060bd012b39` on `main`. The adopted configuration resolver accepts explicitly selected absolute JSON filenames and distinguishes a missing optional file from an invalid declaration. On pinned .NET on Linux, a trailing separator after a regular file raises `DirectoryNotFoundException`, which the optional path treats as absence. A terminal `.` after a regular file can instead open that file after normalization. The selected path must name a file before defaults, any file reads, or process values are acquired. [#74](https://github.com/gajo357/dsharplang/issues/74) [DEC-07](DEC-07.md#proposed-configuration-and-secret-resolution) [#571](https://github.com/gajo357/dsharplang/pull/571) [#610](https://github.com/gajo357/dsharplang/pull/610) [#625](https://github.com/gajo357/dsharplang/pull/625)
