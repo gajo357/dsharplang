@@ -1,5 +1,22 @@
 # Issue 45: Scoped resource lifetime
 
+## Select or skip a second scope after an owned read before an Invoke relay
+
+Base `923c0be134187c55b7d769b27c1bff08451a6a15` on `main`. The landed compiler accepts a read followed by a conditional or exhaustively matched second scope before a direct Invoke. Both forms report `DS2047` before an ordinary relay. #642 permits the relay after an unconditional second scope. This slice lets a released reader's immutable outcome determine whether a writer needs to be acquired. #628 supplies the optional Unit selection proof. Ownership, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44) [#628](https://github.com/gajo357/dsharplang/pull/628) [#642](https://github.com/gajo357/dsharplang/pull/642)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, apply the existing Unit statement proof to a conditional or match in the second position of the checked relay prefix. Preserve proof of the reader, immutable selector and lexical match data, selected acquisitions and operations, and the original relay input and literal arguments.
+2. Add generated execution and diagnostic tests in `tests/features/OptionalWriteRelayTests.cs`. Update implementation status with the checked scope and selected or skipped writer behavior.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Release ownership before later work and an actor wait | A completed read selects the writer or skips acquisition, including deliberately faulting unused writer inputs. Successful paths await one relay using the original request. |
+| Preserve lifetime and outcome precedence | A reader release fault prevents the selected or skipped relay path. Writer failure or typed refusal withholds Invoke, and release failure takes precedence. |
+| Keep selector and relay restrictions | Reject an unproved condition or guard, an incomplete match, unchecked or absent owned work, a live actor wait, and payload use outside the selected arm. |
+
+Compare exact landed and candidate CLIs for both selections and their direct controls. Run focused generated tests and three additional runs with fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare guarded prior identities and attempt the exact-base runtime verifier and candidate failure and recovery pilot.
+
+Production provider binding and legacy fixture migration retain their implemented prerequisites. [#240](https://github.com/gajo357/dsharplang/issues/240)
+
 ## Pass a completed read to a second scope before an ordinary Invoke relay
 
 Base `9b3a6e60a814f4a348518af49db4893a2943ece7` on `main`. A Handle can read immutable data in one scope, complete a checked write in a separate scope, and await Invoke directly. The ordinary relay still rejects that prefix. [#641](https://github.com/gajo357/dsharplang/pull/641) checks a materialized list followed by an owned loop. [#619](https://github.com/gajo357/dsharplang/pull/619) checks typed error propagation inside owned operations. Use those proofs for a read and an independently acquired write before a relay. Lifetime, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44) [#636](https://github.com/gajo357/dsharplang/pull/636)
