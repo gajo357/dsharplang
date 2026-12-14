@@ -1,5 +1,27 @@
 # Issue 45: Scoped resource lifetime
 
+## Propagate a named batch reader Result after release
+
+Base `6deaa19f98bd1bca4cfe83b71f203cee77064ab0` on `main`. A batch can select an owned reader with a conditional or exhaustive match, and propagate a typed result inside the selected scope. Naming the completed selection's Result and applying `?` in a later item binding currently produces `DS2047` with either direct Invoke or an ordinary relay. This leaves no checked way to inspect a completed item's named Result as immutable data and then propagate its error after release. [#45](https://github.com/gajo357/dsharplang/issues/45) [#652](https://github.com/gajo357/dsharplang/pull/652) [#659](https://github.com/gajo357/dsharplang/pull/659) [#660](https://github.com/gajo357/dsharplang/pull/660)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, track directly checked completed reader selections within each item. Admit later typed propagation from that lexical conditional or match binding. Keep the single-scope immediate propagation proof and reuse existing checked acquisition, immutable result and error typing, list-source, writer, live-wait and original request checks.
+2. Add `tests/features/BatchCompletedResultTests.cs` and record compiler behavior in implementation status. The iteration, lifetime, async and interface prerequisites are implemented. [#39](https://github.com/gajo357/dsharplang/issues/39) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Use immutable data after the selected owner releases | Generated direct and relay handlers inspect the named result and pass success values to the later writer. Exercise empty and mixed batches and confirm one awaited Invoke with the original request on success. |
+| Keep typed failures and cleanup precedence | The original typed refusal leaves the completed binding before the current writer, later item or Invoke. A cleanup fault supersedes refusal and prevents the next acquisition. |
+| Restrict the proof to scoped values | Reject propagation from a pure alias or unrelated result, an unchecked selector, a live Invoke and changed relay input. |
+
+Compare the exact landed inside-scope controls and named propagation on the candidate. Run neighboring ownership cases, three further repetitions of the new fixture and check temporary fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives with SDK 11.0.100. Compare prior guarded identities and attempt exact-base runtime isolation and the candidate failure and recovery pilot. Durable actor binding and service fixture migration remain separate. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+### Completed batch Result verification
+
+- The exact landed CLI accepted both inside-scope controls and reported `DS2047` when either entry propagated from a named completed selection. The candidate accepted all four CLI fixtures. Five focused generated cases passed.
+- Six successful generated paths exercised empty and mixed batches. The writer received the value observed in the named Result and the dispatcher received the original request exactly once. Four typed refusals retained the selected reader's error and skipped the would-fault writer, the following item and Invoke. Fourteen fault paths and five located rejections preserved ownership, cleanup precedence and relay guards.
+- Standalone compiler verification passed 18 baseline and 564 feature cases across guarded partitions of 314 and 250. All 563 prior identities remained. The new case passed three further runs and removed its temporary fixtures. Runtime verification passed 2 baseline and 517 feature cases with all prior identities retained.
+- Bootstrap, whitespace, 260 documentation files and 683 local links, and all 130 trusted automation cases passed. Local trusted isolation, exact-base runtime isolation and the candidate failure and recovery pilot encountered `Forbidden` acquiring the pinned SDK image before isolated execution. Hosted verification supplies the remaining exact-head evidence.
+
 ## Select a completed reader independently for each batch item
 
 Base `bf963ce9c0e717a650b67b2f31951c6e0e3485f2` on `main`. The compiler supports a fixed owned reader feeding a later writer inside a batch and can select a value-producing owned reader before a non-batch Invoke. A batch that selects a reader from each item's immutable routing data still rejects the binding because its initializer must be a direct scope. Work routed to different readers must release the selected reader before using its immutable result, and the unselected reader must remain unused. [#45](https://github.com/gajo357/dsharplang/issues/45) [#646](https://github.com/gajo357/dsharplang/pull/646) [#659](https://github.com/gajo357/dsharplang/pull/659)

@@ -8493,6 +8493,7 @@ public static class Binder
                         !loop.Body.CanComplete || !loop.Body.EvaluateResult) return false;
 
                     var iterationData = new HashSet<string>(allowed, StringComparer.Ordinal) { loop.Name };
+                    var completedSelections = new HashSet<string>(StringComparer.Ordinal);
                     var bindings = 0;
                     var hasCompletedBinding = false;
                     foreach (var statement in loop.Body.Statements)
@@ -8506,13 +8507,16 @@ public static class Binder
                         if (statement is not BoundLetStatement binding ||
                             binding.Local.Expression is not { } initializer || !DataType(binding.Local.Type)) return false;
 
-                        if (!hasCompletedBinding || !PureActorData(initializer, iterationData))
+                        // The selection holds the Result after its chosen scope has released.
+                        var propagatesSelection = initializer is BoundPropagation { Operand: BoundReference result } propagation &&
+                            completedSelections.Contains(result.Name) && DataType(propagation.OperandType);
+                        if (!propagatesSelection && (!hasCompletedBinding || !PureActorData(initializer, iterationData)))
                         {
                             if (!CompletedOwnedBinding(initializer, iterationData, allowBranchSequence: false)) return false;
+                            if (initializer is BoundIf or BoundMatch) completedSelections.Add(binding.Local.Name);
                             hasCompletedBinding = true;
                         }
 
-                        // Later scopes can use the value after its own producer has released.
                         iterationData.Add(binding.Local.Name);
                         bindings++;
                     }

@@ -809,6 +809,11 @@ exhaustive match, then pass the selected reader's released value to its separate
 writer. Generated direct and relayed handlers check mixed batches, a faulting
 unselected reader and typed refusal after cleanup. A selected reader's release
 fault takes precedence and prevents writer acquisition and the actor wait.
+An item can also bind and inspect the selected reader's immutable Result after
+release, then propagate its typed error in a subsequent binding. Success feeds
+the separately owned writer. A refusal skips that writer, later items and both
+direct and relayed Invoke. This post-release binding proof applies to a
+directly checked conditional or exhaustive match that selects the reader.
 An immutable condition or exhaustive match can select whether each item needs a
 scope. Only the selected scope acquires and releases a resource. Guards and
 payload bindings use the same checked lexical rules as other scope selections.
