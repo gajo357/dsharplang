@@ -1,5 +1,22 @@
 # Issue 45: Scoped resource lifetime
 
+## Complete a Unit validation scope between a read and a write before an Invoke relay
+
+Base `25040826a6293db22d715f6fff0bf082f6244384` on `main`. The landed compiler accepts a completed immutable read, a separate Unit validation scope and a writer before a direct Invoke. The equivalent ordinary relay reports `DS2047`. #644 checks sequential scoped value bindings. A validation can complete without returning new data, and its typed refusal must leave the writer and relay uncalled. The ownership, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44) [#619](https://github.com/gajo357/dsharplang/pull/619) [#641](https://github.com/gajo357/dsharplang/pull/641) [#644](https://github.com/gajo357/dsharplang/pull/644)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, check standalone braced Unit scope statements after the initial immutable scoped binding in an ordinary relay prefix. Each scope must acquire, operate and release through the existing ownership proof. A Unit statement adds no value binding. The final materialized loop still requires its list from the immediately preceding proved binding.
+2. Add generated execution and diagnostic tests in `tests/features/UnitScopeRelayTests.cs` and update implementation status. Keep the existing relay input and literal limits and the live-resource checks.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Complete ordinary work and release each resource before an actor wait | The read result feeds validation and a separate writer. The relay awaits one Invoke with the original request. |
+| Preserve refusal and cleanup precedence | A typed Unit validation refusal skips the writer and Invoke after release. Resource faults distinguish the order and show release failure superseding refusal or operation failure. |
+| Keep the prefix and its inputs checked | Reject unproved Unit work or selectors, an escaping or deferred operation, a live wait, and altered relay inputs. Keep the existing materialized-list and all-Unit prefix boundaries. |
+
+Compare exact landed and candidate CLIs with the direct control. Run four focused generated cases and three additional runs of the new case with fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare guarded identities and attempt exact-base runtime isolation and the candidate failure and recovery pilot.
+
+Production provider binding and legacy fixture migration still depend on their corresponding implementation work. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
 ## Complete dependent resource scopes before an ordinary Invoke relay
 
 Base `9ea90bb87ba108f607698438a46fe4a75749af15` on `main`. [#642](https://github.com/gajo357/dsharplang/pull/642) passes a released reader's immutable result to a separate writer before an ordinary relay. [#643](https://github.com/gajo357/dsharplang/pull/643) checks an optional writer. A Handle can directly Invoke after separate read, validation and write scopes, but the equivalent ordinary relay rejects the additional scoped binding. [#619](https://github.com/gajo357/dsharplang/pull/619) supplies typed error propagation inside owned scopes. The lifetime, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
