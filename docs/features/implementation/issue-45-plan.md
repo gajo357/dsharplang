@@ -1,5 +1,22 @@
 # Issue 45: Scoped resource lifetime
 
+## Materialize an owned work list before an ordinary Invoke relay
+
+Base `604fa6818374254ea8db81781aa08e11ed926b52` on `main`. A Handle can release an owned reader, process its immutable list in separate per-item scopes, and directly await Invoke. The exact landed CLI returns `DS2047` when the otherwise identical Handle awaits an ordinary relay. #636 establishes the relay boundary, #637 establishes the per-item ownership proof, and #638 proves immutable handoffs between separate resources. The sequential iteration, ownership, async, interface and module prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#39](https://github.com/gajo357/dsharplang/issues/39) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44) [#46](https://github.com/gajo357/dsharplang/issues/46) [#636](https://github.com/gajo357/dsharplang/pull/636) [#637](https://github.com/gajo357/dsharplang/pull/637) [#638](https://github.com/gajo357/dsharplang/pull/638)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, recognize one checked braced scope that yields a lexical immutable list followed by one checked loop that directly consumes that binding. Prove reader completion and the per-item scopes using the existing checks. The final ordinary async relay still directly awaits the operation and forwards the unchanged input and only eligible literals.
+2. Add `tests/features/MaterializedBatchRelayTests.cs` and update implementation status. Exercise the direct control, the new relay, and rejection of altered data, unchecked effects and live resources.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Permit ordinary awaits and keep scopes separate | The generated reader can yield an empty or populated list. Each selected item consumes the materialized value through its own scope, and the relay receives the unchanged request. |
+| Release before further acquisition and the actor wait | A reader release fault precedes a faulting writer acquisition. A writer release fault precedes the next item and takes precedence over an operation fault. Failed acquisition leaves release unused. |
+| Keep the lifetime, lexical and relay restrictions | Reject unchecked or deferred list producers, a different list, an extra prefix statement, a live actor wait and a rebuilt relay argument. |
+
+Evaluate the same direct control and relay on the exact landed and candidate CLIs. Run focused generated execution and three additional runs with fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare prior guarded test identities and attempt the exact-base isolated runtime verifier and candidate failure and recovery pilot.
+
+Production provider binding and legacy fixture migration retain their existing prerequisites. [#240](https://github.com/gajo357/dsharplang/issues/240)
+
 ## End a checked resource batch with an immutable result
 
 Base `be966ab6d89496354aafcd47cf71029a5d14764d` on `main`. [#638](https://github.com/gajo357/dsharplang/pull/638) allows one resource to return immutable data for another scope within a list iteration. [#639](https://github.com/gajo357/dsharplang/pull/639) allows that data to select completed work. [#621](https://github.com/gajo357/dsharplang/pull/621) checks a pure early return from inside an owned scope. A batch still cannot return a business error from its per-item condition after the read scope has released. The sequential iteration, lifetime, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#39](https://github.com/gajo357/dsharplang/issues/39) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
