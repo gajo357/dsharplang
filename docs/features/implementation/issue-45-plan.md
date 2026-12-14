@@ -1,5 +1,32 @@
 # Issue 45: Scoped resource lifetime
 
+## Pass a completed read to a second scope before an ordinary Invoke relay
+
+Base `9b3a6e60a814f4a348518af49db4893a2943ece7` on `main`. A Handle can read immutable data in one scope, complete a checked write in a separate scope, and await Invoke directly. The ordinary relay still rejects that prefix. [#641](https://github.com/gajo357/dsharplang/pull/641) checks a materialized list followed by an owned loop. [#619](https://github.com/gajo357/dsharplang/pull/619) checks typed error propagation inside owned operations. Use those proofs for a read and an independently acquired write before a relay. Lifetime, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44) [#636](https://github.com/gajo357/dsharplang/pull/636)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, recognize a second directly checked braced Unit scope after one immutable binding from a completed read. Prove the acquisition and operation of each scope against its own immutable arguments. Keep the materialized-list relay proof and the ordinary relay's original-input, primitive literal, immediate await and live-owner checks.
+2. Add `tests/features/ResourceHandoffRelayTests.cs` and document the tested behavior. Compare the direct and relayed entry shapes, including an awaited write that returns a typed business error before the relay.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Use ordinary operations before the later actor wait | A completed reader supplies the writer with an immutable result. Healthy work releases both resources and awaits one Invoke with the original request. |
+| Preserve cleanup and business result precedence | A typed writer error prevents Invoke and survives successful release. A release fault takes precedence. A reader release fault prevents the writer acquisition. |
+| Keep both ownership and relay boundaries | Retain located diagnostics for unchecked producers and arguments, a deferred operation, an extra binding, a live actor wait and a changed or impure relay argument. |
+
+Compare the exact landed and candidate compiler on the direct control and relay. Run four focused generated cases and repeat the new case three times with fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare guarded prior identities and attempt exact-base runtime isolation and the candidate failure and recovery pilot.
+
+Production provider binding and legacy fixture migration retain their existing prerequisites. [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+### Resource handoff relay verification
+
+- Exact main accepted the direct Invoke control and returned `DS2047` for the same owned prefix before an ordinary relay. The candidate accepted both entry shapes and passed the new generated case and three adjacent cases.
+- Both generated entries executed the write with two distinct immutable read values, then awaited one Invoke with the original request and forwarded its exact result. A typed writer error returned unchanged after release and withheld Invoke.
+- Six fault paths per entry covered read failure, reader release before writer acquisition, writer acquisition without release, writer operation failure, and release failure taking precedence over either the operation fault or its typed error.
+- Seven located rejections retained the checks for an unchecked producer or acquisition argument, a deferred read, an extra binding, a live actor wait, a changed request and a calculated relay argument.
+- Standalone compiler verification passed 18 baseline and 549 feature cases in guarded partitions of 308 and 241, retaining all 548 prior identities. The new case passed three additional runs with fixture cleanup. Standalone runtime verification passed 2 baseline and 503 feature cases, retaining all prior identities.
+- A Cloud reconnect interrupted the second compiler partition. Verification rechecked the exact archive and the retained baseline and first-partition reports, then ran the complementary partition and the focused repetitions.
+- Bootstrap, whitespace, documentation checks for 260 files and 679 local links, and all 130 trusted automation cases passed. The full verifier, exact-base isolated runtime check and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Hosted checks supply remaining exact-head evidence.
+
 ## Materialize an owned work list before an ordinary Invoke relay
 
 Base `604fa6818374254ea8db81781aa08e11ed926b52` on `main`. A Handle can release an owned reader, process its immutable list in separate per-item scopes, and directly await Invoke. The exact landed CLI returns `DS2047` when the otherwise identical Handle awaits an ordinary relay. #636 establishes the relay boundary, #637 establishes the per-item ownership proof, and #638 proves immutable handoffs between separate resources. The sequential iteration, ownership, async, interface and module prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#39](https://github.com/gajo357/dsharplang/issues/39) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44) [#46](https://github.com/gajo357/dsharplang/issues/46) [#636](https://github.com/gajo357/dsharplang/pull/636) [#637](https://github.com/gajo357/dsharplang/pull/637) [#638](https://github.com/gajo357/dsharplang/pull/638)
