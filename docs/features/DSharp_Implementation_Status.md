@@ -802,6 +802,10 @@ prevents the relay from running.
 The completed read can also feed a checked condition or exhaustive Unit match
 that selects whether to open the writer before the relay. A no-change arm skips
 the writer entirely. The reader releases before either arm can proceed.
+The Handle can also bind immutable results from multiple completed scopes in
+order before its final checked work and ordinary Invoke relay. A generated
+read, validation and write sequence checks release between acquisitions and
+returns a typed validation error before opening the writer.
 A Unit statement can select a completed scope with an immutable condition or
 an exhaustive match. An empty Unit arm skips acquisition, and the selection
 must include checked owned work. Generated tests cover both selectors, unselected

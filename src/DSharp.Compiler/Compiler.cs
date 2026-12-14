@@ -8395,21 +8395,21 @@ public static class Binder
                 var allowed = new HashSet<string>(StringComparer.Ordinal) { input };
                 if (statements is [BoundExpressionStatement statement])
                     return CompletedOwnedStatement(statement.Expression, allowed);
-                if (statements is not [BoundLetStatement source, BoundExpressionStatement next] ||
-                    source.Local.Expression is not BoundUsing reader || !DataType(source.Local.Type) ||
-                    !FinishedActorResourceOperation(reader, allowed)) return false;
+                if (statements is not [.., BoundLetStatement lastRead, BoundExpressionStatement next])
+                    return false;
 
-                // The next scope can use the immutable result after the producing scope has released.
-                allowed.Add(source.Local.Name);
-                return next.Expression switch
+                foreach (var preparation in statements.Take(statements.Count - 1))
                 {
-                    BoundUsing { Type: "Unit" } scope => FinishedActorResourceOperation(scope, allowed),
-                    BoundIf { Type: "Unit" } or BoundMatch { Type: "Unit" } =>
-                        CompletedOwnedStatement(next.Expression, allowed),
-                    BoundFor { Source: BoundReference list } loop when list.Name == source.Local.Name =>
-                        CompletedOwnedStatement(loop, allowed),
-                    _ => false
-                };
+                    if (preparation is not BoundLetStatement read || read.Local.Expression is not BoundUsing reader ||
+                        !DataType(read.Local.Type) || !FinishedActorResourceOperation(reader, allowed)) return false;
+
+                    // Later work can use the immutable result once the producing scope releases.
+                    allowed.Add(read.Local.Name);
+                }
+
+                if (next.Expression is BoundFor loop &&
+                    (loop.Source is not BoundReference list || list.Name != lastRead.Local.Name)) return false;
+                return CompletedOwnedStatement(next.Expression, allowed);
             }
 
             bool CompletedOwnedSelection(BoundExpression value, ISet<string> allowed,

@@ -1,5 +1,31 @@
 # Issue 45: Scoped resource lifetime
 
+## Complete dependent resource scopes before an ordinary Invoke relay
+
+Base `9ea90bb87ba108f607698438a46fe4a75749af15` on `main`. [#642](https://github.com/gajo357/dsharplang/pull/642) passes a released reader's immutable result to a separate writer before an ordinary relay. [#643](https://github.com/gajo357/dsharplang/pull/643) checks an optional writer. A Handle can directly Invoke after separate read, validation and write scopes, but the equivalent ordinary relay rejects the additional scoped binding. [#619](https://github.com/gajo357/dsharplang/pull/619) supplies typed error propagation inside owned scopes. The lifetime, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, check the prefix's scoped value bindings in order. Each checked `using` must produce immutable data before that binding becomes available to later acquisitions. Keep the existing final checked Unit work, the materialized-loop source relation, and the original input and literal forwarding rules.
+2. Add `tests/features/SequentialScopeRelayTests.cs` and update implementation status. Exercise separate readers and writers in compiled Handle bodies. A checked middle operation may return a typed business refusal, then release before the handler exits.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Finish owned scopes before a cross-actor wait | Successful read, validation and write use their respective checked data and release before one Invoke with the original request. |
+| Preserve failure and cleanup precedence | Typed validation failure returns after the validator releases and skips the writer and relay. Fault pairs establish release before the next acquisition and cleanup precedence over the pending outcome. |
+| Keep data and resource ownership checked | Retain located diagnostics for unchecked initializers or arguments, deferred work, a wait within a scope, and altered or computed relay inputs. |
+
+Compare the exact landed and candidate compiler with a direct Invoke control. Run four focused generated cases and three extra runs of the new case with fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare prior guarded identities and attempt isolated exact-base runtime verification and the candidate failure and recovery pilot.
+
+Production provider binding and legacy fixture migration retain their existing prerequisites. [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+### Sequential resource scope relay verification
+
+- Exact main accepted the direct Invoke control and returned `DS2047` for the same three scopes before an ordinary relay. The candidate accepted both entries and passed the new generated case and three adjacent scope and relay cases.
+- Both generated entries passed two sets of distinct read and validation values to the writer. The successful handler awaited one Invoke with the original request and forwarded its exact result. A typed validation refusal returned after the validator released and skipped the deliberately faulting writer.
+- Eight fault paths per entry withheld Invoke. They checked first release before validator acquisition, validator release before writer acquisition, an operation fault in the validator, faulting releases left unused after failed acquisitions and cleanup precedence over a typed refusal or write fault.
+- Nine rejected forms retained located diagnostics for unchecked initializers and inputs, deferred owned work, an extra unproved binding, a live actor wait, a changed request and a computed relay argument.
+- Standalone compiler verification passed 18 baseline and 551 feature cases in guarded partitions of 308 and 243, retaining all 550 prior identities. The new case passed three additional runs with fixture cleanup. Standalone runtime verification passed 2 baseline and 503 feature cases, retaining all prior identities.
+- Bootstrap, whitespace, documentation checks for 260 files and 679 local links, and all 130 trusted automation cases passed. The full verifier, exact-base isolated runtime check and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolation. Exact-head hosted verification supplies remaining isolation evidence.
+
 ## Select or skip a second scope after an owned read before an Invoke relay
 
 Base `923c0be134187c55b7d769b27c1bff08451a6a15` on `main`. The landed compiler accepts a read followed by a conditional or exhaustively matched second scope before a direct Invoke. Both forms report `DS2047` before an ordinary relay. #642 permits the relay after an unconditional second scope. This slice lets a released reader's immutable outcome determine whether a writer needs to be acquired. #628 supplies the optional Unit selection proof. Ownership, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44) [#628](https://github.com/gajo357/dsharplang/pull/628) [#642](https://github.com/gajo357/dsharplang/pull/642)
