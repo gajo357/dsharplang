@@ -4180,6 +4180,10 @@ public static class Binder
                 BoundInt or BoundInteger or BoundDecimal or BoundFloat32 or BoundFloat64 or BoundBool or BoundText or BoundUnit => true,
                 _ => false
             };
+            bool ReturnsActorData(BoundBlock branch, ISet<string> allowed) => branch is
+                { CanComplete: false, EvaluateResult: false, Locals: [], Statements: [BoundReturnStatement returned] } &&
+                PureActorData(returned.Value, allowed);
+
             // Direct owned resource operations may produce immutable data
             // before an actor wait, once the scope and release complete.
             // Keep this separate from pure message expressions.
@@ -4300,9 +4304,6 @@ public static class Binder
                     var result = Selection(value, available);
                     return (result.Valid && result.HasOperation, result.Valid && result.AlwaysOperates);
                 }
-                bool ReturnsData(BoundBlock branch) => branch is
-                    { CanComplete: false, EvaluateResult: false, Locals: [], Statements: [BoundReturnStatement returned] } &&
-                    PureActorData(returned.Value, scopeData);
                 static bool EmptyUnit(BoundBlock branch) => branch is
                     { CanComplete: true, EvaluateResult: true, Locals: [], Statements: [], Result: BoundUnit };
 
@@ -4316,8 +4317,8 @@ public static class Binder
                         // Only the empty branch continues, so the guard does
                         // not count toward the required owned operation.
                         if (action.Expression is BoundIf guard && PureActorData(guard.Condition, scopeData) &&
-                            (ReturnsData(guard.Then) && EmptyUnit(guard.Else) ||
-                             EmptyUnit(guard.Then) && ReturnsData(guard.Else))) continue;
+                            (ReturnsActorData(guard.Then, scopeData) && EmptyUnit(guard.Else) ||
+                             EmptyUnit(guard.Then) && ReturnsActorData(guard.Else, scopeData))) continue;
                         if (action.Expression is BoundFor loop)
                         {
                             if (!DataType(loop.SourceType) || !PureActorData(loop.Source, scopeData) ||
@@ -8393,11 +8394,12 @@ public static class Binder
 
             bool CompletedOwnedSelection(BoundExpression value, ISet<string> allowed,
                 Func<BoundExpression, ISet<string>, bool> acceptsArm,
-                bool allowBranchSequence)
+                bool allowBranchSequence, bool allowEarlyReturn = false)
             {
                 bool CompletedBranch(BoundBlock branch)
                 {
-                    if (!branch.CanComplete || !branch.EvaluateResult) return false;
+                    if (!branch.CanComplete || !branch.EvaluateResult)
+                        return allowEarlyReturn && ReturnsActorData(branch, allowed);
                     if (!allowBranchSequence)
                         return branch is { Locals: [], Statements: [] } && acceptsArm(branch.Result, allowed);
 
@@ -8427,6 +8429,7 @@ public static class Binder
             }
             bool CompletedOwnedStatement(BoundExpression value, ISet<string> allowed)
             {
+                var allowEarlyReturn = false;
                 if (value is BoundFor loop)
                 {
                     if (!DataType(loop.SourceType) || !PureActorData(loop.Source, allowed) ||
@@ -8436,7 +8439,11 @@ public static class Binder
                     if (loop.Body is { Locals: [_], Statements: [BoundLetStatement binding] } &&
                         binding.Local.Expression is BoundUsing readScope && DataType(binding.Local.Type) &&
                         FinishedActorResourceOperation(readScope, iterationData))
+                    {
                         iterationData.Add(binding.Local.Name);
+                        // A return can use the read value only after the scope has released.
+                        allowEarlyReturn = true;
+                    }
                     else if (loop.Body is not { Locals: [], Statements: [] }) return false;
 
                     // A prior scope finishes before its immutable result can feed this item's work.
@@ -8455,7 +8462,8 @@ public static class Binder
                     hasScope = true;
                     return true;
                 }
-                return CompletedOwnedSelection(value, allowed, CompletedArm, allowBranchSequence: true) && hasScope;
+                return CompletedOwnedSelection(value, allowed, CompletedArm,
+                    allowBranchSequence: true, allowEarlyReturn: allowEarlyReturn) && hasScope;
             }
             if (requiresDispatcher && actorMethodsByBody.TryGetValue(function.Name.Text, out var actorContext) &&
                 actorContext.Methods.TryGetValue("Handle", out var actorHandle) && actorHandle.Id == function.Name.Text)

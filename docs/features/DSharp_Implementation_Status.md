@@ -787,6 +787,10 @@ scope. Only the selected scope acquires and releases a resource. Guards and
 payload bindings use the same checked lexical rules as other scope selections.
 Generated tests exercise skipped items with faulting inputs and release before
 the next selected item or actor wait.
+After an item's read scope releases, a checked condition can return immutable
+handler data instead of opening the second scope. Generated tests carry the
+item's business error through a direct Handle or a Handle with an ordinary
+Invoke relay, before any later item or Invoke runs.
 A Unit statement can select a completed scope with an immutable condition or
 an exhaustive match. An empty Unit arm skips acquisition, and the selection
 must include checked owned work. Generated tests cover both selectors, unselected
