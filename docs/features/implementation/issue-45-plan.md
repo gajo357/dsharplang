@@ -1,5 +1,28 @@
 # Issue 45: Scoped resource lifetime
 
+## Complete Unit validation between a batch reader and writer
+
+Base `91d5c7950dc62dafdc5094a1c748acc8a67396e1` on `main`. Checked batches can bind successive reader and validator results before an item writer. A separate validator whose operation succeeds with Unit has no value to pass onward. The corresponding statement between reader and writer reports `DS2047` before direct or ordinary relay Invoke. A typed validation refusal must release the validator and skip writing this and subsequent items. [#45](https://github.com/gajo357/dsharplang/issues/45) [#645](https://github.com/gajo357/dsharplang/pull/645) [#653](https://github.com/gajo357/dsharplang/pull/653)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, recognize a checked Unit scope statement among per-item preparations after a completed immutable value binding. Use the same owned receiver, argument and release proof as existing standalone Unit scopes. Retain the number of actual bound locals and keep the final owned work, item source and relay arguments checked.
+2. Add generated reader/validator/writer evidence in `tests/features/BatchUnitValidationTests.cs` and update implementation status. The lifetime, async and ordinary interface prerequisites are merged. [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Finish each scope before the next acquisition and actor wait | Every continuing item validates after reader release and its writer uses the original immutable reader result. Both entry forms forward the original request and await one Invoke. |
+| Preserve typed refusal and cleanup precedence | Unit validation refusal releases its scope and skips a would-fault writer, the following item and Invoke. Real acquisition, operation and release faults establish ordering. |
+| Keep the batch and relay proofs bounded | Reject unchecked Unit work or bindings, a validation prefix without the completed binding, incompatible types, deferred work, a live actor wait and altered relay inputs. |
+
+Compare both exact landed CLI controls and equivalent Unit validation entries on the candidate. Run four focused generated tests, repeat the new case three times and verify fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives with SDK 11.0.100. Compare guarded test identities and attempt exact-base runtime isolation and the candidate failure and recovery pilot. Production provider binding and legacy fixture migration remain separate. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+### Per-item Unit validation verification
+
+- The exact landed CLI accepted both value-returning validation controls and reported `DS2047` for the equivalent Unit validation statements before direct and ordinary relay Invoke. The candidate accepted all four CLI fixtures. Four focused generated cases passed.
+- Four successful generated paths exercised empty and two-item batches. The validator released before the writer used the original reader value. Both typed refusals preserved their original error and skipped the would-fault writer, the next item and Invoke.
+- Sixteen resource fault paths verified acquisition and release order, cleanup precedence over operation failure or refusal, and no actor wait after a failure. Nine rejected cases kept located diagnostics for unchecked work, missing preceding ownership, incompatible failure types, deferred operations, live waits and altered relay arguments.
+- Standalone compiler verification passed 18 baseline and 561 feature cases in guarded partitions of 312 and 249. All 560 prior identities remained. The new case passed three additional runs and removed its temporary fixtures. Standalone runtime verification passed 2 baseline and 517 feature cases with all prior identities retained.
+- Bootstrap, whitespace, documentation checks for 260 files and 683 local links, and all 130 trusted automation cases passed. The local trusted verifier, exact-base runtime isolation and failure and recovery pilot received `Forbidden` during pinned SDK image acquisition before isolation. Hosted verification supplies the remaining exact-head evidence.
+
 ## Check sequential reader and validator scopes for each batch item
 
 Base `eed597d57b8218116407aa93c6958f8ae67a789d` on `main`. The landed compiler accepts one owned read and a separate writer per item before direct or relayed Invoke. Adding a separately owned validator between them reports `DS2047` on both entries. The validator can consume the released reader value and return a typed refusal before the current writer and later items run. [#45](https://github.com/gajo357/dsharplang/issues/45) [#638](https://github.com/gajo357/dsharplang/pull/638) [#652](https://github.com/gajo357/dsharplang/pull/652)

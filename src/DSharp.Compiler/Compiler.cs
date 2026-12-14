@@ -8492,10 +8492,16 @@ public static class Binder
                     if (!DataType(loop.SourceType) || !PureActorData(loop.Source, allowed) ||
                         !loop.Body.CanComplete || !loop.Body.EvaluateResult) return false;
 
-                    if (loop.Body.Locals.Count != loop.Body.Statements.Count) return false;
                     var iterationData = new HashSet<string>(allowed, StringComparer.Ordinal) { loop.Name };
+                    var bindings = 0;
                     foreach (var statement in loop.Body.Statements)
                     {
+                        if (statement is BoundExpressionStatement { Expression: BoundUsing { Type: "Unit" } scope })
+                        {
+                            if (bindings == 0 || !FinishedActorResourceOperation(scope, iterationData)) return false;
+                            continue;
+                        }
+
                         if (statement is not BoundLetStatement binding ||
                             binding.Local.Expression is not (BoundUsing or BoundPropagation { Operand: BoundUsing }) ||
                             !DataType(binding.Local.Type) ||
@@ -8504,8 +8510,10 @@ public static class Binder
 
                         // Later scopes can use the value after its own producer has released.
                         iterationData.Add(binding.Local.Name);
+                        bindings++;
                     }
-                    allowEarlyReturn |= loop.Body.Statements.Count != 0;
+                    if (loop.Body.Locals.Count != bindings) return false;
+                    allowEarlyReturn |= bindings != 0;
 
                     value = loop.Body.Result;
                     allowed = iterationData;
