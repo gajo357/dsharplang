@@ -118,7 +118,8 @@ internal static class ConfigurationFileResolver
     {
         if (input is not { } file) return null;
         if (string.IsNullOrWhiteSpace(file.Path) || file.Path.Contains('\0') ||
-            !JsonScalarCodec.IsValidUtf16(file.Path) || !Path.IsPathFullyQualified(file.Path))
+            !JsonScalarCodec.IsValidUtf16(file.Path) || !Path.IsPathFullyQualified(file.Path) ||
+            Path.GetFileName(file.Path) is "" or "." or "..")
             return new(layer, ConfigurationFileProblem.InvalidPath, null);
         return file.MaximumBytes is <= 0 ? new(layer, ConfigurationFileProblem.InvalidSizeLimit, null) : null;
     }
