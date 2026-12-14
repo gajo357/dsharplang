@@ -15,6 +15,14 @@ Base `66753e85f033a3b56ef963509ae494da41cac251` on `main`. The landed compiler a
 
 Compare exact landed and candidate CLIs against the Unit skip control and early return in both branches. Run four focused generated tests and three additional runs of the new case with fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare guarded identities and attempt exact-base runtime isolation and the candidate failure and recovery pilot. Provider binding and legacy fixture migration remain separate. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
 
+### Post-read return relay verification
+
+- The exact landed CLI accepted the ordinary relay with a Unit skip and returned `DS2047` for both explicit return arms. The candidate accepted all three. Four focused generated tests passed.
+- Four continuing paths forwarded the original request, awaited one Invoke and returned its exact result. Two early exits returned a typed refusal or the immutable read result while skipping a would-fault writer and Invoke.
+- Ten fault paths covered failed reads, reader release preceding both the early result and writer acquisition, writer acquisition failure, and release precedence. Eight rejected cases retained located diagnostics for unchecked decisions, missing ownership, a live actor wait and altered relay arguments.
+- Standalone compiler verification passed 18 baseline and 555 feature cases in guarded partitions of 308 and 247. All 554 prior identities remained. The new case passed three additional runs and removed its temporary fixtures. Standalone runtime verification passed 2 baseline and 503 feature cases with all prior identities retained.
+- Bootstrap, whitespace, documentation checks for 260 files and 679 local links, and all 130 trusted automation cases passed. The local trusted verifier, exact-base runtime isolation and candidate failure and recovery pilot returned `Forbidden` pulling the pinned SDK image before isolation. Hosted verification supplies the remaining exact-head evidence.
+
 ## Destructure a completed reader tuple before an ordinary Invoke relay
 
 Base `ec9d04dd074be86dc6e47b7b8c8c06669df4a56e` on `main`. Its compiler accepts nested tuple destructuring of a fixed or selected owned reader before a checked writer and direct Invoke. Both equivalent ordinary relays report `DS2047`. The binder lowers tuple patterns into an immutable tuple binding and pure element projections. An ordinary relay needs to recognize those projections after proving the tuple binding. [#646](https://github.com/gajo357/dsharplang/pull/646)
