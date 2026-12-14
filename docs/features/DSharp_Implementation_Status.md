@@ -796,6 +796,9 @@ An iteration can bind successive immutable results from separately checked
 scopes before its final owned work. A completed reader can supply a validator,
 whose released result feeds a writer. A typed validation refusal returns after
 its release and skips the writer and remaining items.
+A checked Unit validation scope can also finish between the item's completed
+reader and writer. On success the writer still uses the original reader value.
+A typed refusal releases the validator and skips the writer and subsequent items.
 An immutable condition or exhaustive match can select whether each item needs a
 scope. Only the selected scope acquires and releases a resource. Guards and
 payload bindings use the same checked lexical rules as other scope selections.
