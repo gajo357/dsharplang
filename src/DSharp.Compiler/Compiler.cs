@@ -8409,8 +8409,19 @@ public static class Binder
                     }
 
                     if (preparation is not BoundLetStatement read || read.Local.Expression is not { } reader ||
-                        !DataType(read.Local.Type) || !CompletedOwnedSelection(reader, allowed,
-                            FinishedActorResourceOperation, allowBranchSequence: false)) return false;
+                        !DataType(read.Local.Type)) return false;
+
+                    // Tuple bindings project immutable data from an already checked binding.
+                    if (reader is BoundTupleItem)
+                    {
+                        if (!PureActorData(reader, allowed)) return false;
+                        allowed.Add(read.Local.Name);
+                        previousBinding = null;
+                        continue;
+                    }
+
+                    if (!CompletedOwnedSelection(reader, allowed,
+                        FinishedActorResourceOperation, allowBranchSequence: false)) return false;
 
                     // Later work can use the immutable result once the producing scope releases.
                     previousBinding = read.Local.Name;
