@@ -795,6 +795,10 @@ A Handle can also materialize a list in one completed reader scope, then use the
 immutable binding as the source of a checked per-item loop before its ordinary
 Invoke relay. Generated execution checks release before later acquisitions and
 keeps the original request at the relay boundary.
+A Handle can pass a completed read's immutable value into a separate braced
+Unit write scope before its ordinary Invoke relay. The writer can propagate a
+typed error after release. A release fault takes precedence, and either outcome
+prevents the relay from running.
 A Unit statement can select a completed scope with an immutable condition or
 an exhaustive match. An empty Unit arm skips acquisition, and the selection
 must include checked owned work. Generated tests cover both selectors, unselected

@@ -8395,14 +8395,19 @@ public static class Binder
                 var allowed = new HashSet<string>(StringComparer.Ordinal) { input };
                 if (statements is [BoundExpressionStatement statement])
                     return CompletedOwnedStatement(statement.Expression, allowed);
-                if (statements is not [BoundLetStatement source, BoundExpressionStatement { Expression: BoundFor loop }] ||
-                    source.Local.Expression is not BoundUsing reader ||
-                    loop.Source is not BoundReference list || list.Name != source.Local.Name ||
+                if (statements is not [BoundLetStatement source, BoundExpressionStatement next] ||
+                    source.Local.Expression is not BoundUsing reader || !DataType(source.Local.Type) ||
                     !FinishedActorResourceOperation(reader, allowed)) return false;
 
-                // The loop consumes the immutable list after the producing scope has released.
+                // The next scope can use the immutable result after the producing scope has released.
                 allowed.Add(source.Local.Name);
-                return CompletedOwnedStatement(loop, allowed);
+                return next.Expression switch
+                {
+                    BoundUsing { Type: "Unit" } scope => FinishedActorResourceOperation(scope, allowed),
+                    BoundFor { Source: BoundReference list } loop when list.Name == source.Local.Name =>
+                        CompletedOwnedStatement(loop, allowed),
+                    _ => false
+                };
             }
 
             bool CompletedOwnedSelection(BoundExpression value, ISet<string> allowed,
