@@ -825,6 +825,9 @@ Separate early return guards can also follow the completed reader before a
 common checked writer in an ordinary Invoke relay. Each guard returns immutable
 handler data or continues through an empty Unit arm. The writer and relay run
 only when the guards continue.
+After a checked reader releases, an ordinary Invoke relay prefix can derive
+immutable locals from its result. A conditional or exhaustive match can shape a
+separate writer input record, and the relay still forwards the original request.
 A Unit statement can select a completed scope with an immutable condition or
 an exhaustive match. An empty Unit arm skips acquisition, and the selection
 must include checked owned work. Generated tests cover both selectors, unselected

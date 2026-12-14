@@ -8418,10 +8418,10 @@ public static class Binder
                     if (preparation is not BoundLetStatement read || read.Local.Expression is not { } reader ||
                         !DataType(read.Local.Type)) return false;
 
-                    // Tuple bindings project immutable data from an already checked binding.
-                    if (reader is BoundTupleItem)
+                    // Tuple projections and values derived after a completed
+                    // scope do not supply the immediately materialized list.
+                    if ((hasCompletedBinding || reader is BoundTupleItem) && PureActorData(reader, allowed))
                     {
-                        if (!PureActorData(reader, allowed)) return false;
                         allowed.Add(read.Local.Name);
                         previousBinding = null;
                         continue;
