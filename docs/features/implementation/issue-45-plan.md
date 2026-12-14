@@ -1,5 +1,20 @@
 # Issue 45: Scoped resource lifetime
 
+## Select a completed reader independently for each batch item
+
+Base `bf963ce9c0e717a650b67b2f31951c6e0e3485f2` on `main`. The compiler supports a fixed owned reader feeding a later writer inside a batch and can select a value-producing owned reader before a non-batch Invoke. A batch that selects a reader from each item's immutable routing data still rejects the binding because its initializer must be a direct scope. Work routed to different readers must release the selected reader before using its immutable result, and the unselected reader must remain unused. [#45](https://github.com/gajo357/dsharplang/issues/45) [#646](https://github.com/gajo357/dsharplang/pull/646) [#659](https://github.com/gajo357/dsharplang/pull/659)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, use the existing completed-owned-binding proof for each value-producing iteration initializer. Require checked ownership in every continuing arm and use the existing immutable conditional, exhaustive match and guard checks. Keep receiver-only awaited operations, lexical arm and item data, and the proven binding requirement before the later scope. Keep the existing check of the original request forwarded to the relay.
+2. Add `tests/features/SelectedBatchReaderTests.cs` and update implementation status. The lifetime, async, interface and immutable list prerequisites are implemented. [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Complete checked work before an actor wait | A mixed batch selects the corresponding reader per item, releases it and supplies its value to that item's separately owned writer. Direct and relayed handlers await one Invoke with the original request. |
+| Preserve cleanup and typed failure semantics | The unselected reader has a would-fault input. A selected release failure takes precedence over the reader fault and prevents writer acquisition. Typed refusal returns after cleanup and skips the writer, later items and Invoke. |
+| Keep handles receiver-only and data immutable | Reject an unchecked selector, an arm without owned work, deferred operations, a live actor wait and changed relay arguments. |
+
+Compare the fixed-reader controls and selected readers against the exact landed and candidate compilers. Run the focused generated cases, repeat the new case three more times, and check fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare exact test IDs and attempt trusted runtime isolation and the genuine failure and recovery pilot. Production provider binding and obsolete fixture migration keep their own implementation prerequisites. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
 ## Derive immutable inputs from a released batch reader
 
 Base `0216de2fabda147294149f6fcf6128648b943aa6` on `main`. A batch may pass a reader's raw immutable result to a separate Unit validator and writer. The landed compiler reports `DS2047` when the same item builds a checked immutable value from that result before those scopes. This prevents ordinary per-item normalization at the point where the reader has already released. Direct and ordinary relay Invoke both reproduce the gap. [#45](https://github.com/gajo357/dsharplang/issues/45) [#650](https://github.com/gajo357/dsharplang/pull/650) [#658](https://github.com/gajo357/dsharplang/pull/658)
