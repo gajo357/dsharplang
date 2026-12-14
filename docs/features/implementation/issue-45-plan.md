@@ -17,6 +17,15 @@ Compare exact landed and candidate CLIs for both selections and their direct con
 
 Production provider binding and legacy fixture migration retain their implemented prerequisites. [#240](https://github.com/gajo357/dsharplang/issues/240)
 
+### Optional writer relay verification
+
+- The exact landed CLI accepted both direct Invoke controls and returned `DS2047` for the conditional and matched write before an ordinary relay. The candidate accepted all four CLI fixtures. Four focused generated tests passed.
+- Both relays acquired a writer for two distinct immutable read values and skipped deliberately faulting writer inputs on the no-change path. Each success forwarded the original request and awaited one exact Invoke result.
+- Both selected typed refusals withheld Invoke and preserved the writer error after release. Seven exception scenarios per relay checked failed acquisition, operation faults, reader release failure on either branch, and writer release failure taking precedence over an operation fault or typed refusal.
+- Eight rejected sources validated the existing diagnostics for unproved conditions and guards, an incomplete match, absent owned work, an unchecked branch, a live actor wait, an arm payload used outside the arm and an unproved reader.
+- Standalone compiler verification passed 18 baseline and 550 feature cases in guarded partitions of 308 and 242. All 549 prior identities remained. The new case passed three more runs with fixture cleanup. Standalone runtime verification passed 2 baseline and 503 feature cases with all prior identities retained.
+- Bootstrap, whitespace, documentation for 260 files and 679 local links, and all 130 trusted automation cases passed. The full trusted verifier, exact-base isolated runtime check and candidate failure and recovery pilot received `Forbidden` pulling the pinned SDK image before isolated execution. Hosted checks supply the remaining exact-head evidence.
+
 ## Pass a completed read to a second scope before an ordinary Invoke relay
 
 Base `9b3a6e60a814f4a348518af49db4893a2943ece7` on `main`. A Handle can read immutable data in one scope, complete a checked write in a separate scope, and await Invoke directly. The ordinary relay still rejects that prefix. [#641](https://github.com/gajo357/dsharplang/pull/641) checks a materialized list followed by an owned loop. [#619](https://github.com/gajo357/dsharplang/pull/619) checks typed error propagation inside owned operations. Use those proofs for a read and an independently acquired write before a relay. Lifetime, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44) [#636](https://github.com/gajo357/dsharplang/pull/636)
