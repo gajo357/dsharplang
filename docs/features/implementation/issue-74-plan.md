@@ -1,5 +1,20 @@
 # Issue #74 — Layered configuration snapshot
 
+## Reject malformed Unicode in approved captured configuration keys
+
+Base `88439f72123af9901c4903d450ac0ecac42dfd77` on `main`. The process resolver checks that approved names are well-formed UTF-16 before acquisition. Its captured counterpart accepts an approved key with an unpaired code unit and can publish a matching override. When the malformed key is registered but unused, file acquisition can mask the invalid declaration. [#74](https://github.com/gajo357/dsharplang/issues/74) [DEC-07](DEC-07.md#proposed-configuration-and-secret-resolution) [#572](https://github.com/gajo357/dsharplang/pull/572) [#574](https://github.com/gajo357/dsharplang/pull/574)
+
+1. In `src/DSharp.Runtime/ConfigurationEnvironmentResolver.cs`, apply the existing well-formed text check to all approved source keys during binding preflight. Return the existing redacted `InvalidBinding` at the declared target. Keep exact ordinal matching for supplied captures and the existing additional process-key and platform matching rules.
+2. Add focused runtime cases and update implementation status. The internal registration, environment resolver and codecs are merged. Production startup still requires the existing host-registration prerequisites. [#54](https://github.com/gajo357/dsharplang/issues/54) [#58](https://github.com/gajo357/dsharplang/issues/58) [#78](https://github.com/gajo357/dsharplang/issues/78)
+
+| #74 acceptance | Planned evidence |
+| --- | --- |
+| AC1 | Well-formed composed and decomposed keys with supplementary characters retain distinct overrides, and an absent capture preserves the selected file value. |
+| AC2 | Isolated high and low UTF-16 code units produce redacted `InvalidBinding` containing only the source layer and declared target path. |
+| AC3 | Even an unused invalid binding stops file acquisition, capture iteration and domain validation and withholds the configuration snapshot. |
+
+Compare the additive fixture on exact landed sources and the candidate. Run the focused resolver cases, repeat the new class three times with fixture cleanup, and run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives using SDK 11.0.100. Compare prior guarded identities and attempt exact-base runtime isolation and the candidate failure and recovery pilot.
+
 ## Diagnose configuration paths with a non-directory parent
 
 Base `637bd5a1d7244de1aa430a944d880f817f52b9c9` on `main`. A configured file under an existing regular file raises the same missing-path exception as a genuinely absent directory on pinned Linux .NET. The current resolver suppresses both for optional files and calls both missing for required files. Explicit configuration must distinguish an invalid path from an absent optional source. [#74](https://github.com/gajo357/dsharplang/issues/74) [DEC-07](DEC-07.md#proposed-configuration-and-secret-resolution) [#571](https://github.com/gajo357/dsharplang/pull/571) [#654](https://github.com/gajo357/dsharplang/pull/654)
