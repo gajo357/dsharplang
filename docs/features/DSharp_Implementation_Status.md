@@ -828,6 +828,10 @@ only when the guards continue.
 After a checked reader releases, an ordinary Invoke relay prefix can derive
 immutable locals from its result. A conditional or exhaustive match can shape a
 separate writer input record, and the relay still forwards the original request.
+A Handle can apply postfix Result propagation to a completed checked reader
+scope before direct or ordinary relay Invoke. Release finishes before a typed
+refusal is returned. A successful value can feed a separate writer after the
+reader releases.
 A Unit statement can select a completed scope with an immutable condition or
 an exhaustive match. An empty Unit arm skips acquisition, and the selection
 must include checked owned work. Generated tests cover both selectors, unselected
