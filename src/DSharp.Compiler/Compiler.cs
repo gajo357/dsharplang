@@ -8384,13 +8384,26 @@ public static class Binder
             }
             var body = BindBlock(sourceBody, true, function.ReturnType.Text);
             // Record the ownership proof before dispatcher effects are resolved across calls.
-            if (body.Block.Statements is [BoundExpressionStatement relayStatement] &&
-                body.Block.Result is BoundAwait { Operand: BoundCall } &&
+            if (body.Block.Result is BoundAwait { Operand: BoundCall } &&
                 actorMethodsByBody.TryGetValue(function.Name.Text, out var relayOwner) &&
                 relayOwner.Methods.TryGetValue("Handle", out var relayHandle) && relayHandle.Id == function.Name.Text &&
-                CompletedOwnedStatement(relayStatement.Expression,
-                    new HashSet<string>(StringComparer.Ordinal) { relayHandle.Method.Parameters[0].Name.Text }))
+                CompletedRelayPrefix(body.Block.Statements, relayHandle.Method.Parameters[0].Name.Text))
                 handlesWithCheckedScopeStatement.Add(function.Name.Text);
+
+            bool CompletedRelayPrefix(IReadOnlyList<BoundStatement> statements, string input)
+            {
+                var allowed = new HashSet<string>(StringComparer.Ordinal) { input };
+                if (statements is [BoundExpressionStatement statement])
+                    return CompletedOwnedStatement(statement.Expression, allowed);
+                if (statements is not [BoundLetStatement source, BoundExpressionStatement { Expression: BoundFor loop }] ||
+                    source.Local.Expression is not BoundUsing reader ||
+                    loop.Source is not BoundReference list || list.Name != source.Local.Name ||
+                    !FinishedActorResourceOperation(reader, allowed)) return false;
+
+                // The loop consumes the immutable list after the producing scope has released.
+                allowed.Add(source.Local.Name);
+                return CompletedOwnedStatement(loop, allowed);
+            }
 
             bool CompletedOwnedSelection(BoundExpression value, ISet<string> allowed,
                 Func<BoundExpression, ISet<string>, bool> acceptsArm,

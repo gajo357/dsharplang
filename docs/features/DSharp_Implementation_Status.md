@@ -791,6 +791,10 @@ After an item's read scope releases, a checked condition can return immutable
 handler data instead of opening the second scope. Generated tests carry the
 item's business error through a direct Handle or a Handle with an ordinary
 Invoke relay, before any later item or Invoke runs.
+A Handle can also materialize a list in one completed reader scope, then use the
+immutable binding as the source of a checked per-item loop before its ordinary
+Invoke relay. Generated execution checks release before later acquisitions and
+keeps the original request at the relay boundary.
 A Unit statement can select a completed scope with an immutable condition or
 an exhaustive match. An empty Unit arm skips acquisition, and the selection
 must include checked owned work. Generated tests cover both selectors, unselected
