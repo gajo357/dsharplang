@@ -799,6 +799,11 @@ its release and skips the writer and remaining items.
 A checked Unit validation scope can also finish between the item's completed
 reader and writer. On success the writer still uses the original reader value.
 A typed refusal releases the validator and skips the writer and subsequent items.
+After a completed per-item reader binding, a batch can derive a checked immutable
+input for the rest of that item. Generated direct and ordinary relay handlers
+pass this input to separate validator and writer scopes, and keep the original
+request at the Invoke boundary. A validation refusal or cleanup fault prevents
+the writer, remaining items and Invoke.
 An immutable condition or exhaustive match can select whether each item needs a
 scope. Only the selected scope acquires and releases a resource. Guards and
 payload bindings use the same checked lexical rules as other scope selections.
