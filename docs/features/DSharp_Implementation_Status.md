@@ -806,6 +806,9 @@ The Handle can also bind immutable results from multiple completed scopes in
 order before its final checked work and ordinary Invoke relay. A generated
 read, validation and write sequence checks release between acquisitions and
 returns a typed validation error before opening the writer.
+A separate braced Unit validation scope can follow an immutable scoped binding
+and finish before later work in an ordinary Invoke relay. Its typed refusal
+returns after cleanup and skips the writer and Invoke.
 A Unit statement can select a completed scope with an immutable condition or
 an exhaustive match. An empty Unit arm skips acquisition, and the selection
 must include checked owned work. Generated tests cover both selectors, unselected
