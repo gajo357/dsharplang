@@ -8404,6 +8404,8 @@ public static class Binder
                 return next.Expression switch
                 {
                     BoundUsing { Type: "Unit" } scope => FinishedActorResourceOperation(scope, allowed),
+                    BoundIf { Type: "Unit" } or BoundMatch { Type: "Unit" } =>
+                        CompletedOwnedStatement(next.Expression, allowed),
                     BoundFor { Source: BoundReference list } loop when list.Name == source.Local.Name =>
                         CompletedOwnedStatement(loop, allowed),
                     _ => false
