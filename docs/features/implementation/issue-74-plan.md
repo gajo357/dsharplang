@@ -1,5 +1,20 @@
 # Issue #74 — Layered configuration snapshot
 
+## Reject directory-only spellings for explicit JSON filenames
+
+Base `57835c1ced30177202a5635b43d47060bd012b39` on `main`. The adopted configuration resolver accepts explicitly selected absolute JSON filenames and distinguishes a missing optional file from an invalid declaration. On pinned .NET on Linux, a trailing separator after a regular file raises `DirectoryNotFoundException`, which the optional path treats as absence. A terminal `.` after a regular file can instead open that file after normalization. The selected path must name a file before defaults, any file reads, or process values are acquired. [#74](https://github.com/gajo357/dsharplang/issues/74) [DEC-07](DEC-07.md#proposed-configuration-and-secret-resolution) [#571](https://github.com/gajo357/dsharplang/pull/571) [#610](https://github.com/gajo357/dsharplang/pull/610) [#625](https://github.com/gajo357/dsharplang/pull/625)
+
+1. In `src/DSharp.Runtime/ConfigurationFileResolver.cs`, reject an empty filename component or terminal directory navigation in the existing selected-file declaration validation. Return the source layer and redacted `InvalidPath` before source acquisition. Preserve optional missing files, ordinary intermediate path segments and precedence.
+2. Add exact configuration resolver regressions in `tests/runtime-features/ConfigurationExplicitFilenameTests.cs` and update implementation status. The internal resolver, JSON codecs and package-free runtime test setup are merged. Production startup registration remains gated by the actual host and registration implementation. [#253](https://github.com/gajo357/dsharplang/pull/253) [#54](https://github.com/gajo357/dsharplang/issues/54) [#58](https://github.com/gajo357/dsharplang/issues/58)
+
+| #74 acceptance | Planned evidence |
+| --- | --- |
+| AC1 | A valid filename reached through ordinary intermediate directory segments still resolves. A genuinely absent optional source still falls back. |
+| AC2 | A trailing separator, terminal `.` or terminal `..` reports only the affected layer and `InvalidPath`. |
+| AC3 | Declared directory-only paths yield no validated snapshot or callbacks. Validation of the selected file precedes reading a missing required base file. |
+
+Compare the new regression tests on the exact landed sources and candidate, run the focused resolver cases and repeat the new class three times with fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare guarded test identities and attempt exact-base runtime isolation and the candidate failure and recovery pilot.
+
 ## Validate literal environment conversion targets before acquisition
 
 Base `1f7d74b985ebcc115eb3bdf63ac0dd7174a96735` on `main`. [#74](https://github.com/gajo357/dsharplang/issues/74) and the [DEC-07 configuration decision](DEC-07.md#proposed-configuration-and-secret-resolution) require checked conversion declarations and redacted startup errors. Literal Text produces a JSON string. The resolver currently lets a descriptor target a field that cannot decode any JSON string, so an absent key can publish defaults despite an invalid declaration. [#612](https://github.com/gajo357/dsharplang/pull/612) and [#613](https://github.com/gajo357/dsharplang/pull/613) check present process and captured values. [#253](https://github.com/gajo357/dsharplang/pull/253) enables the package-free runtime and additive tests on SDK 11.0.100.
