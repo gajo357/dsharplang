@@ -785,6 +785,10 @@ before the next acquisition. The result binding is lexical to its iteration.
 An item can propagate a typed Result immediately after its checked reader
 releases. A refusal skips the item's writer, the remaining items, and direct or
 relayed Invoke. A release fault takes precedence over the pending refusal.
+An iteration can bind successive immutable results from separately checked
+scopes before its final owned work. A completed reader can supply a validator,
+whose released result feeds a writer. A typed validation refusal returns after
+its release and skips the writer and remaining items.
 An immutable condition or exhaustive match can select whether each item needs a
 scope. Only the selected scope acquires and releases a resource. Guards and
 payload bindings use the same checked lexical rules as other scope selections.
