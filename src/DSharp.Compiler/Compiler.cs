@@ -8672,20 +8672,23 @@ public static class Binder
                         return next;
                     }
 
-                    int ConsumeReturnGuard(int next) => statements.Count > next &&
-                        statements[next] is BoundExpressionStatement guard && PureActorReturnGuard(guard.Expression, allowed)
+                    int ConsumeReturnGuard(IReadOnlyList<BoundStatement> preparation, int next, ISet<string> data) =>
+                        preparation.Count > next && preparation[next] is BoundExpressionStatement guard &&
+                        PureActorReturnGuard(guard.Expression, data)
                         ? next + 1 : next;
 
                     bool CheckedBatchArm(BoundBlock arm)
                     {
                         if (arm is not { CanComplete: true, EvaluateResult: true,
                             Statements: [BoundLetStatement reader, ..], Result: BoundFor loop } ||
-                            arm.Locals.Count != arm.Statements.Count || !CheckedOwnedLocal(reader))
+                            !CheckedOwnedLocal(reader))
                             return false;
 
                         var armData = new HashSet<string>(allowed, StringComparer.Ordinal) { reader.Local.Name };
                         var armSources = new HashSet<string>(StringComparer.Ordinal) { reader.Local.Name };
-                        return ConsumeMaterializedProjections(arm.Statements, 1, armData, armSources) == arm.Statements.Count &&
+                        var afterProjections = ConsumeMaterializedProjections(arm.Statements, 1, armData, armSources);
+                        return arm.Locals.Count == afterProjections &&
+                            ConsumeReturnGuard(arm.Statements, afterProjections, armData) == arm.Statements.Count &&
                             MaterializedLoopSource(loop) is { } source && armSources.Contains(source) &&
                             CompletedOwnedStatement(loop, armData);
                     }
@@ -8705,7 +8708,8 @@ public static class Binder
                         // Only the newly completed reader supplies the next batch source.
                         materialized.Clear();
                         materialized.Add(second.Local.Name);
-                        next = ConsumeReturnGuard(ConsumeMaterializedProjections(statements, next + 1, allowed, materialized));
+                        next = ConsumeMaterializedProjections(statements, next + 1, allowed, materialized);
+                        next = ConsumeReturnGuard(statements, next, allowed);
                         return statements.Count == next + 1 &&
                             statements[next] is BoundExpressionStatement { Expression: BoundFor secondBatch } &&
                             MaterializedLoopSource(secondBatch) is { } source && materialized.Contains(source) &&
@@ -8714,7 +8718,7 @@ public static class Binder
 
                     var next = ConsumeMaterializedProjections(statements, 1, allowed, materialized);
                     var hasProjections = next > 1;
-                    next = ConsumeReturnGuard(next);
+                    next = ConsumeReturnGuard(statements, next, allowed);
                     const string error = "Actor helper requires checked owned work before Invoke.";
                     if (statements.Count > next && statements[next] is BoundExpressionStatement { Expression: BoundFor firstBatch })
                     {
@@ -8722,7 +8726,7 @@ public static class Binder
                             !CompletedOwnedStatement(firstBatch, allowed))
                             Fail("DS2047", helper.Name, error);
                         next++;
-                        if (statements.Count > next && !CheckedSecondStage(ConsumeReturnGuard(next)))
+                        if (statements.Count > next && !CheckedSecondStage(ConsumeReturnGuard(statements, next, allowed)))
                             Fail("DS2047", helper.Name, error);
                     }
                     else if (hasProjections || statements.Count > next)
