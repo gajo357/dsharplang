@@ -1,5 +1,20 @@
 # Issue 45: Scoped resource lifetime
 
+## Complete two independently materialized batches inside an awaited actor helper
+
+Base `38b5428b29dad9820ca702c784c366501786ef29` on `main`. A direct Handle and an ordinary relay can finish one reader and its per-item writers before acquiring a second reader and processing its separate batch. An awaited same-actor helper accepts one completed batch but reports `DS2047` when a second independently materialized batch follows. [#45](https://github.com/gajo357/dsharplang/issues/45) [#667](https://github.com/gajo357/dsharplang/pull/667) [#675](https://github.com/gajo357/dsharplang/pull/675)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the helper's checked first batch and allow a following completed owned binding with a separate checked materialized loop. Root that second loop in the second released binding. Retain the existing pure guard, lexical provenance and original input checks, and finish both batches before the final directly awaited Invoke.
+2. Add `tests/features/ActorHelperSequentialBatchTests.cs` and record the tested behavior in implementation status. Lifetime, async and ordinary interface prerequisites are implemented. [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Check each completed batch and its provenance | Compare direct, ordinary relay and single helper controls to two helper batches. The second reader supplies its own immutable list or record field. Each batch can independently be empty. |
+| Finish first-batch work before the second acquisition | Distinguishable first and second faults prove release order and that a first failure skips a would-fault second acquisition. A checked early return skips both batches after the first reader releases. One awaited Invoke follows successful batches and preserves the original request and reply. |
+| Retain ownership, scope and actor restrictions | Reject a reused or request-derived list, a missing reader or writer, an unrelated binding, a third batch, a live Invoke, deferred resource work and altered helper inputs. |
+
+Compare exact landed and candidate CLI results, run focused generated tests and repeat the new case three times with fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified archives with SDK 11.0.100. Compare retained test identities and attempt exact-base runtime isolation and the runtime failure and recovery pilot. Registry/provider integration and legacy fixture migration follow their tracked prerequisites. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
 ## Destructure released reader data for a batch inside an actor helper
 
 Base `37cab148991322b282b48e21dcb2ff7f555d9cb5` on `main`. A Handle and an ordinary relay can destructure a released reader's tuple, then destructure a record field containing the immutable list and per-item writer metadata. A directly awaited same-actor helper can already iterate the reader's list or a list field. It reports `DS2047` when it uses the same destructured values before that one loop. Tuple destructuring, sequential iteration, lifetime, async and ordinary interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#36](https://github.com/gajo357/dsharplang/issues/36) [#39](https://github.com/gajo357/dsharplang/issues/39) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44) [#666](https://github.com/gajo357/dsharplang/pull/666) [#674](https://github.com/gajo357/dsharplang/pull/674)
