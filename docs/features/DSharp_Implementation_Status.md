@@ -1012,6 +1012,10 @@ A pure guard in that arm can use the released reader's immutable data to
 return before opening the second writers. Generated tests exercise both
 arm positions, including continuing Invoke, skipped acquisition and faults
 that take precedence over the guarded return.
+The first reader and its writer loop can also be conditional when the second
+batch has its own checked reader and writer loop on continuation. Generated
+tests cover both arm positions, unused first acquisitions, the second
+reader's typed return guard, and scope faults before Invoke.
 A Handle can complete one braced Unit scope before its final directly awaited
 same-actor helper call. Generated tests verify release before the helper's
 separate scope and failure before the target Invoke.

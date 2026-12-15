@@ -8654,10 +8654,7 @@ public static class Binder
                         DataType(binding.Local.Type) && CompletedOwnedBinding(initializer, allowed, allowBranchSequence: false);
 
                     var statements = body.Block.Statements;
-                    if (statements is not [BoundLetStatement local, ..] || !CheckedOwnedLocal(local))
-                        Fail("DS2047", helper.Name, "Actor helper locals before Invoke must hold one immutable result from a completed owned scope.");
-                    allowed.Add(local.Local.Name);
-                    var materialized = new HashSet<string>(StringComparer.Ordinal) { local.Local.Name };
+                    var materialized = new HashSet<string>(StringComparer.Ordinal);
                     int ConsumeMaterializedProjections(IReadOnlyList<BoundStatement> preparation, int next,
                         ISet<string> data, ISet<string> sources)
                     {
@@ -8693,14 +8690,15 @@ public static class Binder
                             CompletedOwnedStatement(loop, armData);
                     }
 
+                    bool CheckedOptionalBatch(int next) => statements.Count > next &&
+                        statements[next] is BoundExpressionStatement { Expression: BoundIf { Type: "Unit" } selection } &&
+                        PureActorData(selection.Condition, allowed) &&
+                        (EmptyUnit(selection.Then) && CheckedBatchArm(selection.Else) ||
+                         CheckedBatchArm(selection.Then) && EmptyUnit(selection.Else));
+
                     bool CheckedSecondStage(int next)
                     {
-                        if (statements.Count == next + 1 && statements[next] is BoundExpressionStatement
-                            { Expression: BoundIf { Type: "Unit" } selection })
-                            return PureActorData(selection.Condition, allowed) &&
-                                (EmptyUnit(selection.Then) && CheckedBatchArm(selection.Else) ||
-                                 CheckedBatchArm(selection.Then) && EmptyUnit(selection.Else));
-
+                        if (statements.Count == next + 1 && CheckedOptionalBatch(next)) return true;
                         if (statements.Count == next || statements[next] is not BoundLetStatement second ||
                             !CheckedOwnedLocal(second)) return false;
 
@@ -8716,18 +8714,31 @@ public static class Binder
                             CompletedOwnedStatement(secondBatch, allowed);
                     }
 
-                    var next = ConsumeMaterializedProjections(statements, 1, allowed, materialized);
-                    var hasProjections = next > 1;
+                    var optionalFirstBatch = CheckedOptionalBatch(0);
+                    var readerIndex = optionalFirstBatch ? 1 : 0;
+                    if (statements.Count <= readerIndex || statements[readerIndex] is not BoundLetStatement local ||
+                        !CheckedOwnedLocal(local))
+                        Fail("DS2047", helper.Name, "Actor helper locals before Invoke must hold one immutable result from a completed owned scope.");
+                    allowed.Add(local.Local.Name);
+                    materialized.Add(local.Local.Name);
+                    var next = ConsumeMaterializedProjections(statements, readerIndex + 1, allowed, materialized);
+                    var hasProjections = next > readerIndex + 1;
                     next = ConsumeReturnGuard(statements, next, allowed);
                     const string error = "Actor helper requires checked owned work before Invoke.";
-                    if (statements.Count > next && statements[next] is BoundExpressionStatement { Expression: BoundFor firstBatch })
+                    if (statements.Count > next && statements[next] is BoundExpressionStatement { Expression: BoundFor requiredBatch })
                     {
-                        if (MaterializedLoopSource(firstBatch) is not { } source || !materialized.Contains(source) ||
-                            !CompletedOwnedStatement(firstBatch, allowed))
+                        if (MaterializedLoopSource(requiredBatch) is not { } source || !materialized.Contains(source) ||
+                            !CompletedOwnedStatement(requiredBatch, allowed))
                             Fail("DS2047", helper.Name, error);
                         next++;
-                        if (statements.Count > next && !CheckedSecondStage(ConsumeReturnGuard(statements, next, allowed)))
+                        if (statements.Count > next &&
+                            (optionalFirstBatch || !CheckedSecondStage(ConsumeReturnGuard(statements, next, allowed))))
                             Fail("DS2047", helper.Name, error);
+                    }
+                    else if (optionalFirstBatch)
+                    {
+                        // Skipping the first batch still requires a separately checked reader and writer loop.
+                        Fail("DS2047", helper.Name, error);
                     }
                     else if (hasProjections || statements.Count > next)
                     {
