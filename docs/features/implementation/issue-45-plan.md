@@ -1,5 +1,27 @@
 # Issue 45: Scoped resource lifetime
 
+## Forward a released writer receipt from a directly awaited actor helper
+
+Base `a033e5bba3b935fd138a764b1b2b3b89746988e8` on `main`. A direct Handle can bind a released reader's immutable value, feed it to a separate writer and construct a typed Invoke message from the released writer's receipt. A directly awaited helper accepts the Unit writer control but reports `DS2047` when the second scope supplies an immutable binding. [#45](https://github.com/gajo357/dsharplang/issues/45) [#670](https://github.com/gajo357/dsharplang/pull/670) [#671](https://github.com/gajo357/dsharplang/pull/671)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, use the existing completed owned binding proof for a second immutable local in the helper. Feed the released result into the final Invoke message proof. Retain one optional pure return guard after the reader, the existing completed Unit scope path, the same-type request identity rule and the literal argument check.
+2. Add `tests/features/ActorHelperResultHandoffTests.cs` and update implementation status. The lifetime, async and ordinary interface prerequisites are implemented. [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Transfer immutable values across completed scopes | The reader supplies the separate writer's acquisition and operation inputs. The writer receipt supplies a distinct typed message for one awaited Invoke. Compare direct and Unit control shapes with typed propagation inside and after the writer. |
+| Finish cleanup before any actor wait | Reader refusal and the checked guard avoid the writer. Writer refusal and each acquisition, operation and release fault avoid Invoke. Paired faults prove release precedence. |
+| Enforce proven data and helper input rules | Reject an unchecked receipt source, additional bindings, an effectful acquisition, an incompatible error type, a deferred operation, live Invoke and rewritten or nonliteral inputs. |
+
+Compare exact landed and candidate CLI output, run generated ownership tests and repeat the new case three times with fixture cleanup and retained test identities. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives using SDK 11.0.100. Attempt exact-base runtime isolation and the runtime failure and recovery pilot. Registry/provider binding and legacy service fixture migration keep their tracked prerequisites. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+### Actor helper result handoff verification
+
+- The exact landed CLI accepted direct receipt forwarding and the Unit helper control. The two helper receipt forms reported `DS2047`. The candidate accepted all four and passed seven focused generated cases.
+- The new generated host checked four Invokes carrying the completed writer receipt in a distinct typed contract, four typed refusals, one guarded outcome, and twenty resource fault paths. Both return forms retained release precedence and the exact awaited Invoke reply. Nine rejected sources retained located ownership, type and helper diagnostics.
+- Standalone compiler verification passed 18 baseline and 575 feature cases in guarded partitions of 324 and 251. It retained all 574 prior identities. The new case passed three further runs with fixture cleanup. Runtime verification passed 2 baseline and 517 feature cases with all prior identities retained.
+- Bootstrap, whitespace, documentation checks for 260 files and 683 local links, and all 130 unchanged trusted automation checks passed. The pinned SDK image configuration returned `Forbidden` before trusted compiler isolation, exact-base runtime isolation and the runtime failure and recovery pilot.
+
 ## Pass a released reader value to a separate writer inside an actor helper
 
 Base `d32c3c9591ce5d392bcf823eb51c31bafab90ea1` on `main`. A direct Handle can use an immutable reader result in a separately acquired writer before Invoke. A directly awaited same-actor helper accepts the first completed binding and an optional pure return guard. Adding a following owned writer reports `DS2047`. Check the corresponding lexical handoff inside the helper. The resource, async, interface, direct handoff and post-release typed Result prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44) [#642](https://github.com/gajo357/dsharplang/pull/642) [#670](https://github.com/gajo357/dsharplang/pull/670)
