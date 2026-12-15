@@ -15,6 +15,13 @@ Base `ba1edb23851abd1a1dc6a0ea6d8671c0f5d4425f` on `main`. The direct and ordina
 
 Compare exact base and candidate CLI output and run focused generated tests. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives using SDK `11.0.100`. Compare prior test identities, repeat the new test three further times with fixture cleanup and attempt exact-base runtime isolation and the runtime failure and recovery pilot.
 
+### Second actor helper batch projection verification
+
+- The exact landed CLI accepted both direct and ordinary relay forms with the projected second reader and the existing unprojected two-batch helper. The two projected helpers reported `DS2047`. The candidate accepted all five and passed seven focused generated cases.
+- The new host checked eight continuing Invokes across empty and populated combinations, one pure guard, twenty-three acquisition, body and release fault paths, and thirteen located rejections. It verified the projected list, threshold and origin, faults stopping later work in either batch, cleanup precedence and unchanged request and reply value.
+- Standalone compiler verification passed 18 baseline and 580 feature cases in guarded partitions of 329 and 251. It retained all 579 prior feature identities and repeated the new case three further times with fixture cleanup. Runtime verification passed 2 baseline and 517 feature cases with all prior identities retained.
+- Bootstrap, 260 documentation files, 683 local links, all 130 unchanged trusted automation cases and whitespace passed. The pinned SDK image configuration returned `Forbidden` before the local trusted compiler, exact-base runtime and runtime failure and recovery checks could execute in isolation.
+
 ## Complete two independently materialized batches inside an awaited actor helper
 
 Base `38b5428b29dad9820ca702c784c366501786ef29` on `main`. A direct Handle and an ordinary relay can finish one reader and its per-item writers before acquiring a second reader and processing its separate batch. An awaited same-actor helper accepts one completed batch but reports `DS2047` when a second independently materialized batch follows. [#45](https://github.com/gajo357/dsharplang/issues/45) [#667](https://github.com/gajo357/dsharplang/pull/667) [#675](https://github.com/gajo357/dsharplang/pull/675)
