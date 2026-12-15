@@ -15,6 +15,13 @@ Base `8ce3a1a934dc20a0a53d668e22fe6734e530d76d` on `main`. A directly awaited ac
 
 Run the exact base and candidate probes, focused generated cases, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives with SDK `11.0.100`. Check retention of prior test identities and repeat the new test three times with fixture cleanup. Attempt exact-base runtime isolation and the runtime failure and recovery pilot.
 
+### Common actor helper data verification
+
+- The exact landed compiler accepted both guarded optional-first controls and reported `DS2047` when common immutable locals supplied the return guard and second acquisition. The candidate accepted all four CLI probes and passed eleven focused generated tests.
+- The generated host exercised eight continuing Invokes, four common guarded returns, four retained second-reader returns, sixteen resource fault paths and ten located rejections. It checked that normalized input reached the required reader after either first-arm result. The required writer loop kept its source in the newly released second reader.
+- Standalone compiler verification passed 18 baseline and 588 feature cases across guarded partitions of 337 and 251. All 587 prior feature identities remained, and the new case passed three further runs with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities retained.
+- Bootstrap, whitespace, documentation checks for 260 files and 683 local links, and all 130 unchanged trusted automation checks passed. The pinned SDK image configuration returned `Forbidden` before local compiler isolation, exact-base runtime isolation and its failure and recovery pilot.
+
 ## Check a common return guard after the optional first batch
 
 Base `7aba23020af88bfd6e4920ce27b8dad19c06368c` on `main`. A directly awaited helper can select or skip its first checked reader and writer batch, then run a required second batch. The unconditional first form permits an inter-batch decision. With an optional first batch, both branch positions report `DS2047` when the helper uses the same pure return guard after the first selection and before the required reader. The two controls pass on the exact landed compiler. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#683](https://github.com/gajo357/dsharplang/pull/683)
