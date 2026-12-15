@@ -1,5 +1,27 @@
 # Issue 45: Scoped resource lifetime
 
+## Preserve released batch data through record and tuple projections
+
+Base `30a7addb8fc8697d48f894e51c3304d6ae2fd2d7` on `main`. A reader can return a page and an origin value as a tuple, with the page holding a nested tuple for its items and write limit. Direct Handle can destructure the page's tuple and complete checked writes. The ordinary relay loses the owned-source proof at the intervening record fields, even though every component comes from the released reader. [#45](https://github.com/gajo357/dsharplang/issues/45) [#664](https://github.com/gajo357/dsharplang/pull/664) [#665](https://github.com/gajo357/dsharplang/pull/665)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, trace a checked tuple projection through pure record fields and tuple components to a still-proven released binding. Mark the binder's single-evaluation destructuring temporary so direct field destructuring preserves provenance while an explicit alias clears it. Reuse the existing immutable data, lexical, loop source, effect, lifetime and original-request relay checks.
+2. Add `tests/features/BatchMixedProjectionTests.cs` and update implementation status. Lifetime, immutable iteration, async and ordinary interface prerequisites are implemented. [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Use immutable data after releasing ownership | Both direct and relayed handlers use the page's extracted list and write limit plus the outer origin value. Successful calls await one Invoke with the original request. |
+| Keep release and fault ordering | An empty list skips a would-fault writer. Selected list data and sibling metadata govern writes. Reader release precedes writing, and a writer fault prevents later work and Invoke. |
+| Bound provenance and effects | Reject an unrelated request record, a repacked or aliased page, a superseded source, computed list input, a live actor wait and changed relay arguments. |
+
+Compare the exact landed and candidate CLIs on the previous tuple relay control, direct mixed projection and mixed relay. Run focused generated cases and three repeats with fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives with SDK 11.0.100. Compare retained test identities and attempt trusted isolation and failure and recovery. Production provider integration and obsolete fixture migration require their implemented prerequisites. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+### Mixed batch projection verification
+
+- Exact landed CLI accepted the earlier tuple relay and the mixed-projection direct handler. The mixed-projection relay reported `DS2047`. The candidate accepted all three. Five focused generated cases passed.
+- The new generated host exercised four successes and eighteen faults across both entries. It checked the nested list and rejection limit with the outer reader metadata, empty-list short-circuiting, reader and writer cleanup precedence, and one awaited Invoke with the original request. Nine rejected sources retained located diagnostics for unrelated, aliased, repacked or superseded data, computed list sources, live waits and changed relay inputs.
+- Standalone compiler verification passed 18 baseline and 569 feature cases in guarded partitions of 319 and 250. All 568 prior identities remained. The new case passed three additional runs with its temporary projects removed. Standalone runtime verification passed 2 baseline and 517 feature cases with all prior identities retained.
+- Bootstrap, whitespace, documentation checks for 260 files and 683 local links, and 130 unchanged trusted automation checks passed. The local pinned SDK image pull returned `Forbidden` before trusted isolation and the runtime failure and recovery pilot. Exact-head hosted workflows supply that evidence.
+
 ## Iterate a list unpacked from a completed reader tuple
 
 Base `a400ce4e8f4aa702a547c7be082d5896f3289de6` on `main`. A checked reader can return an immutable tuple containing a list and application metadata for its per-item writers. The nested destructuring form works with direct Invoke. An ordinary relay reports `DS2047` because the generated component bindings lose the completed reader relation when the list becomes the loop source. The direct record-field relay control passes. [#45](https://github.com/gajo357/dsharplang/issues/45) [#641](https://github.com/gajo357/dsharplang/pull/641) [#647](https://github.com/gajo357/dsharplang/pull/647) [#664](https://github.com/gajo357/dsharplang/pull/664)

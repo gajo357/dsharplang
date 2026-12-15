@@ -843,6 +843,9 @@ An ordinary Invoke relay can also follow a checked per-item loop over a list
 unpacked from the immediately completed reader's tuple. Generated execution
 passes the list and sibling immutable metadata to separate writers after
 release, and keeps the original request at the relay boundary.
+These checked projections can also unpack an immutable tuple nested inside a
+released reader's page record. Generated direct and relayed handlers use the
+nested list and its write limit with the outer tuple's reader metadata.
 A Handle can pass a completed read's immutable value into a separate braced
 Unit write scope before its ordinary Invoke relay. The writer can propagate a
 typed error after release. A release fault takes precedence, and either outcome
