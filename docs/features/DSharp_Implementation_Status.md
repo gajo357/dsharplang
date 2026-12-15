@@ -1004,6 +1004,10 @@ the independently checked second batch.
 After the first batch, the helper can use an immutable condition to select
 the second reader and its writer loop or skip both. Either continuing path
 can await Invoke with the original request.
+The selected arm can destructure the released reader's tuple and a nested
+record field into the immutable list and writer inputs. Generated tests
+cover selected and skipped acquisition in both arm positions and verify
+that the projected data stays within the selected arm.
 A Handle can complete one braced Unit scope before its final directly awaited
 same-actor helper call. Generated tests verify release before the helper's
 separate scope and failure before the target Invoke.

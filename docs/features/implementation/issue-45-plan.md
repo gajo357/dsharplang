@@ -1,5 +1,27 @@
 # Issue 45: Scoped resource lifetime
 
+## Destructure a released reader in the selected second helper batch
+
+Base `ba4c7bf4adf9619dc952c10ac462530db726e33d` on `main`. A directly awaited helper can skip its second reader and writer batch or select both. The selected arm can already use the reader's direct immutable list or record field. Both arm positions report `DS2047` when the selected reader returns a tuple that supplies the list and per-item metadata through immutable projections. Direct and ordinary relay controls already accept the projected second reader. The scoped ownership, tuple, iteration and helper prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#36](https://github.com/gajo357/dsharplang/issues/36) [#39](https://github.com/gajo357/dsharplang/issues/39) [#677](https://github.com/gajo357/dsharplang/pull/677) [#680](https://github.com/gajo357/dsharplang/pull/680)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the immutable projection proof with the selected arm's lexical data and fresh reader provenance. Require its final checked writer loop to derive its source from that reader. Preserve the pure selector, one empty arm, checked inter-batch guard, original request identity, and single final directly awaited Invoke.
+2. Add `tests/features/ActorHelperOptionalBatchProjectionTests.cs` and update implementation status. Use existing D# forms and the current runtime ABI. Production provider binding and obsolete service fixtures remain separately tracked. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Use only the selected reader's released data | Compare direct, ordinary relay and simple optional helper controls with projected readers in both arm positions. Generated execution checks the immutable list and two writer input values in selected batches. |
+| Finish scopes before an actor wait and skip unused acquisition | Reaching Invoke through the empty arm skips a deliberately faulting second reader. Continuing selected paths include empty and populated lists. First-batch failures prevent later work, and selected writer release failures retain precedence. |
+| Keep lexical ownership and original argument checks | Reject previous or unrelated list sources, ordinary aliases, extra work, live waits, impure selectors, exposed arm locals and changed helper or Invoke inputs. |
+
+Run exact base and candidate probes and focused generated cases. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives with SDK `11.0.100`. Compare all prior test identities and repeat the new test three times with fixture cleanup. Attempt exact-base runtime isolation and the runtime failure and recovery pilot.
+
+### Actor helper selected batch projection verification
+
+- The exact landed CLI accepted the direct, ordinary relay and unprojected optional helper controls. Both helpers with projected selected readers reported `DS2047`. The candidate accepted all five and passed seven focused generated cases.
+- Fourteen continuing Invokes, one guarded return and twenty-five resource fault paths exercised both selected arm positions, empty lists, deliberately faulting skipped acquisitions, writer inputs derived from the released reader and fault precedence. Fifteen rejected sources retained located condition, provenance, ownership and helper diagnostics.
+- Standalone compiler verification passed 18 baseline and 584 feature cases across guarded partitions of 333 and 251. All 583 prior test identities remained, and the new case passed three further runs with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities retained.
+- Bootstrap, whitespace, documentation checks for 260 files and 683 local links, and all 130 unchanged trusted automation checks passed. The pinned SDK image configuration returned `Forbidden` before local trusted compiler and runtime isolation and the runtime failure and recovery pilot.
+
 ## Select an optional second batch in a directly awaited actor helper
 
 Base `3da7f4d8809e0d5473aceb40c60c0a3f64e622b7` on `main`. A directly awaited helper can finish two independently materialized batches and can return between them. It reports `DS2047` when an immutable condition skips the second reader and its writers but still continues to Invoke. [#45](https://github.com/gajo357/dsharplang/issues/45) [#676](https://github.com/gajo357/dsharplang/pull/676) [#679](https://github.com/gajo357/dsharplang/pull/679)

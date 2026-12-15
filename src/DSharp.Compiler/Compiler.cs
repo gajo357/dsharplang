@@ -8658,14 +8658,15 @@ public static class Binder
                         Fail("DS2047", helper.Name, "Actor helper locals before Invoke must hold one immutable result from a completed owned scope.");
                     allowed.Add(local.Local.Name);
                     var materialized = new HashSet<string>(StringComparer.Ordinal) { local.Local.Name };
-                    int ConsumeMaterializedProjections(int next)
+                    int ConsumeMaterializedProjections(IReadOnlyList<BoundStatement> preparation, int next,
+                        ISet<string> data, ISet<string> sources)
                     {
-                        while (statements.Count > next && statements[next] is BoundLetStatement projection &&
+                        while (preparation.Count > next && preparation[next] is BoundLetStatement projection &&
                             projection.Local.Expression is { } value && DataType(projection.Local.Type) &&
-                            PureActorData(value, allowed) && IsMaterializedTupleProjection(projection.Local, value, materialized))
+                            PureActorData(value, data) && IsMaterializedTupleProjection(projection.Local, value, sources))
                         {
-                            materialized.Add(projection.Local.Name);
-                            allowed.Add(projection.Local.Name);
+                            sources.Add(projection.Local.Name);
+                            data.Add(projection.Local.Name);
                             next++;
                         }
                         return next;
@@ -8677,13 +8678,16 @@ public static class Binder
 
                     bool CheckedBatchArm(BoundBlock arm)
                     {
-                        if (arm is not { CanComplete: true, EvaluateResult: true, Locals: [_],
-                            Statements: [BoundLetStatement reader], Result: BoundFor loop } ||
-                            !CheckedOwnedLocal(reader) || MaterializedLoopSource(loop) != reader.Local.Name)
+                        if (arm is not { CanComplete: true, EvaluateResult: true,
+                            Statements: [BoundLetStatement reader, ..], Result: BoundFor loop } ||
+                            arm.Locals.Count != arm.Statements.Count || !CheckedOwnedLocal(reader))
                             return false;
 
                         var armData = new HashSet<string>(allowed, StringComparer.Ordinal) { reader.Local.Name };
-                        return CompletedOwnedStatement(loop, armData);
+                        var armSources = new HashSet<string>(StringComparer.Ordinal) { reader.Local.Name };
+                        return ConsumeMaterializedProjections(arm.Statements, 1, armData, armSources) == arm.Statements.Count &&
+                            MaterializedLoopSource(loop) is { } source && armSources.Contains(source) &&
+                            CompletedOwnedStatement(loop, armData);
                     }
 
                     bool CheckedSecondStage(int next)
@@ -8701,14 +8705,14 @@ public static class Binder
                         // Only the newly completed reader supplies the next batch source.
                         materialized.Clear();
                         materialized.Add(second.Local.Name);
-                        next = ConsumeReturnGuard(ConsumeMaterializedProjections(next + 1));
+                        next = ConsumeReturnGuard(ConsumeMaterializedProjections(statements, next + 1, allowed, materialized));
                         return statements.Count == next + 1 &&
                             statements[next] is BoundExpressionStatement { Expression: BoundFor secondBatch } &&
                             MaterializedLoopSource(secondBatch) is { } source && materialized.Contains(source) &&
                             CompletedOwnedStatement(secondBatch, allowed);
                     }
 
-                    var next = ConsumeMaterializedProjections(1);
+                    var next = ConsumeMaterializedProjections(statements, 1, allowed, materialized);
                     var hasProjections = next > 1;
                     next = ConsumeReturnGuard(next);
                     const string error = "Actor helper requires checked owned work before Invoke.";
