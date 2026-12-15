@@ -15,6 +15,13 @@ Base `65f04c3778a36f36898bb96446bc2abe45aaa30f` on `main`. The directly awaited 
 
 Compare exact base and candidate CLI results and run the generated tests using SDK `11.0.100`. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives. Verify prior test identities, repeat the new case three times with fixture cleanup, and attempt exact-base runtime isolation and the runtime failure and recovery pilot.
 
+### Actor helper inter-batch guard verification
+
+- The exact landed CLI accepted the direct guard, unguarded helper and guard after the second reader. Both inter-batch helper guards reported `DS2047`. The candidate accepted all five forms and passed seven focused generated cases.
+- The new host checked eight continuing Invokes, three early outcomes, twenty-eight resource fault paths and fifteen located rejections. A typed refusal or success after the first batch skipped an intentionally faulting second acquisition. First-batch body and release failures preempted an otherwise-returning guard. Continuing paths preserved independent ownership, original request identity and the exact Invoke reply.
+- Standalone compiler verification passed 18 baseline and 582 feature cases in guarded partitions of 331 and 251. It retained all 581 prior feature identities. The new case passed three further runs with fixture cleanup. Runtime verification passed 2 baseline and 517 feature cases with all prior identities retained.
+- Bootstrap, whitespace, documentation for 260 files and 683 local links, and all 130 unchanged trusted automation cases passed. The pinned SDK image configuration returned `Forbidden` before the local trusted compiler, exact-base runtime and runtime failure and recovery checks could execute in isolation.
+
 ## Check a typed return guard after the second reader releases in an actor helper
 
 Base `0bfb9dcc81345c1db9d561e3e67431b2503c325a` on `main`. A direct Handle can return a typed outcome using projections from its newly released second reader. A directly awaited helper can run both checked batches and use a pure guard after the first reader, but reports `DS2047` when a guard uses the second reader's data before its writers. [#45](https://github.com/gajo357/dsharplang/issues/45) [#676](https://github.com/gajo357/dsharplang/pull/676) [#677](https://github.com/gajo357/dsharplang/pull/677)
