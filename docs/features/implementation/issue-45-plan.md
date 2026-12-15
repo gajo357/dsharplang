@@ -1,5 +1,20 @@
 # Issue 45: Scoped resource lifetime
 
+## Destructure the second released reader in sequential actor helper batches
+
+Base `ba1edb23851abd1a1dc6a0ea6d8671c0f5d4425f` on `main`. The direct and ordinary relay paths accept two sequential batches when the second released reader supplies a tuple and a record field holding its immutable list and writer inputs. A directly awaited helper also supports two independent batches, and its first batch can use checked projections. The second batch still reports `DS2047` when it uses the second reader's destructured values. Sequential iteration, tuple destructuring, async and lifetime requirements are implemented. [#45](https://github.com/gajo357/dsharplang/issues/45) [#36](https://github.com/gajo357/dsharplang/issues/36) [#39](https://github.com/gajo357/dsharplang/issues/39) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#667](https://github.com/gajo357/dsharplang/pull/667) [#675](https://github.com/gajo357/dsharplang/pull/675) [#676](https://github.com/gajo357/dsharplang/pull/676)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the helper's checked immutable tuple projection proof after the second owned read. Reestablish the loop's source proof at that newly completed binding. Keep the first batch's ordinary immutable data, the current pure guard, the two-stage limit, direct await and exact same-type forwarding.
+2. Add `tests/features/ActorHelperSecondBatchProjectionTests.cs` and update implementation status. Prove both ownership boundaries with test-owned readers and writers and the existing runtime ABI. Production provider binding and obsolete service fixture migration remain separately tracked. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Complete the scopes before later work and Invoke | Compare direct, ordinary relay and unprojected helper controls with a mixed second batch and a helper projecting both batches. Execute empty and populated combinations. Verify that writer inputs come from each reader and the helper awaits one Invoke with the unchanged request. |
+| Preserve release and failure order | A failed first batch prevents the second reader from opening. The projected second batch's failures prevent Invoke, and cleanup faults take precedence. The existing pure guard still skips later work. |
+| Keep the second batch tied to its own completed source | Reject reusing first-batch projections, fallback lists, ordinary aliases, extra owned batches, live waits and changed helper or Invoke inputs. |
+
+Compare exact base and candidate CLI output and run focused generated tests. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives using SDK `11.0.100`. Compare prior test identities, repeat the new test three further times with fixture cleanup and attempt exact-base runtime isolation and the runtime failure and recovery pilot.
+
 ## Complete two independently materialized batches inside an awaited actor helper
 
 Base `38b5428b29dad9820ca702c784c366501786ef29` on `main`. A direct Handle and an ordinary relay can finish one reader and its per-item writers before acquiring a second reader and processing its separate batch. An awaited same-actor helper accepts one completed batch but reports `DS2047` when a second independently materialized batch follows. [#45](https://github.com/gajo357/dsharplang/issues/45) [#667](https://github.com/gajo357/dsharplang/pull/667) [#675](https://github.com/gajo357/dsharplang/pull/675)
