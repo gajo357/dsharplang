@@ -1,5 +1,27 @@
 # Issue 45: Scoped resource lifetime
 
+## Check a common return guard after the optional first batch
+
+Base `7aba23020af88bfd6e4920ce27b8dad19c06368c` on `main`. A directly awaited helper can select or skip its first checked reader and writer batch, then run a required second batch. The unconditional first form permits an inter-batch decision. With an optional first batch, both branch positions report `DS2047` when the helper uses the same pure return guard after the first selection and before the required reader. The two controls pass on the exact landed compiler. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#683](https://github.com/gajo357/dsharplang/pull/683)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the existing checked typed guard after the optional first batch, with the outer immutable input proof. A selected first batch must finish releasing its reader and per-item writers. On continuation, the independently acquired second reader and its checked writer loop still finish before Invoke.
+2. Add `tests/features/ActorHelperOptionalFirstGuardTests.cs` and record the tested boundary in implementation status. The existing ownership, provider, runtime and syntax contracts apply. Production binding and the service fixture migration remain within their owners' scopes. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Check the early result after finishing or skipping the first batch | Compile both selected arm positions and run the generated helper. A returning guard skips a faulting second acquisition and Invoke on either path. First-reader and first-writer cleanup faults take precedence when selected. |
+| Complete required work before Invoke on continuation | Continuing paths use the second reader's immutable list, await writer release and invoke once with the original request. Preserve the existing guard after the required reader, and verify that continuing paths surface second-batch faults. |
+| Preserve proof and scope boundaries | Reject impure and repeated guards, out-of-scope first-arm data, a missing or optional second batch, live owned waits and changed same-type Invoke inputs. |
+
+Run the exact base and candidate probes, focused generated tests, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` from byte-verified external archives with SDK `11.0.100`. Compare guarded TRX identities and repeat the new case three times with fixture cleanup. Attempt the exact-base runtime isolation and runtime verifier pilot.
+
+### Optional first batch guard verification
+
+- Exact landed `7aba23020af88bfd6e4920ce27b8dad19c06368c` accepts the unguarded optional and guarded required-first controls. The guarded optional forms report `DS2047` in both arm positions. The byte-verified candidate accepts all four.
+- Ten focused generated tests pass. The added test covers four awaited Invokes, four typed outcomes before second acquisition, four retained post-reader outcomes, fourteen faults and nine located rejections. Selected first-batch releases precede the guard, and continuing paths verify second-batch failures and original request identity. Temporary projects are cleaned.
+- Pinned `dotnet 11.0.100`, `bash scripts/verify-compiler.sh` and `bash scripts/verify-runtime.sh` pass 18 compiler baseline and 587 compiler feature cases (336/251), and 2 runtime baseline and 517 runtime feature cases (290/227). The guarded TRX reports preserve all 586 previous compiler and 517 previous runtime feature identities. The added test passes three additional runs with cleanup.
+- The exact-base `bash .github/ai/bootstrap.sh` and `bash .github/ai/verify.sh <byte-verified-candidate>` pass documentation (260 files, 683 local links) and all 130 automation cases. Compiler isolation, exact-base runtime isolation and the runtime pilot baseline receive `Forbidden` on the pinned SDK configuration download before execution. Whitespace checks pass. The sealed change after the tested source only records this evidence.
+
 ## Skip the first batch while keeping the second batch required
 
 Base `e02d06c444192c8e4873d608a0c3107c0fc31d05` on `main`. A directly awaited actor helper can run two reader/writer batches in order and conditionally skip the second. It reports `DS2047` when either arm placement skips the first batch while a separately checked second reader still always runs on continuation. The direct ownership, branch, iteration and helper prerequisites are implemented. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#680](https://github.com/gajo357/dsharplang/pull/680) [#682](https://github.com/gajo357/dsharplang/pull/682)
