@@ -1,5 +1,27 @@
 # Issue 45: Scoped resource lifetime
 
+## Process a released immutable batch inside a directly awaited actor helper
+
+Base `6bfebb5f11ce6419b2d1d1099c44614bc6354933` on `main`. A direct Handle and an ordinary relay can use a completed reader's immutable list for separately scoped writes per item. The same preparation in a directly awaited actor helper reports `DS2047`, although its existing fixed-writer form works. [#45](https://github.com/gajo357/dsharplang/issues/45) [#641](https://github.com/gajo357/dsharplang/pull/641) [#673](https://github.com/gajo357/dsharplang/pull/673)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, let the helper's checked immutable binding supply one materialized loop before its final Invoke. Reuse the existing loop-source proof for an immutable list or record field rooted in the released reader, and the existing proof for completing each item's owned work. The helper's optional pure return guard, input identity and literal argument checks still apply.
+2. Add `tests/features/ActorHelperMaterializedBatchTests.cs` and record the tested shape in implementation status. The lifetime, async and interface prerequisites are implemented. [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Use immutable materialized data after release | Compare direct-list, ordinary record-field relay and fixed helper controls with both batch helper shapes. Nonempty and empty batches finish with one awaited Invoke using the original request. |
+| Finish cleanup before the next acquisition or Invoke | Empty input and a checked early return avoid the writer. A writer refusal or resource fault stops the batch and skips Invoke. Fault pairs verify release precedence and item ordering. |
+| Keep the source provenance and actor boundaries | Reject a computed or aliased list, unrelated local, deferred operation, missing writer, live Invoke, second loop and altered helper or Invoke input. |
+
+Compare the exact landed and candidate CLI results. Run focused generated tests and repeat the new case three times with fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives with SDK 11.0.100. Compare retained test identities and attempt exact-base runtime isolation and the runtime failure and recovery pilot. Registry/provider binding and legacy fixture migration have their own tracked prerequisites. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+### Actor helper materialized batch verification
+
+- The exact landed CLI accepted the direct list, ordinary record-field relay and fixed-writer helper controls. Both batch helper forms reported `DS2047`. The candidate accepted all five and passed seven focused generated cases.
+- The new host exercised four Invokes after empty or nonempty batches, four typed writer refusals, one early guard and seventeen resource fault paths. It checked original request and reply identity, item ordering and release precedence. Twelve rejected sources retained located provenance, ownership and helper diagnostics.
+- Standalone compiler verification passed 18 baseline and 577 feature cases in guarded partitions of 326 and 251. All 576 prior identities remained, and the new case passed three further runs with temporary project cleanup. Runtime verification passed 2 baseline and 517 feature cases with every prior identity retained.
+- Bootstrap, whitespace, documentation checks for 260 files and 683 local links, and all 130 unchanged trusted automation checks passed. The pinned SDK image configuration returned `Forbidden` before trusted compiler isolation, exact-base runtime isolation and the runtime failure and recovery pilot.
+
 ## Select an optional writer inside a directly awaited actor helper
 
 Base `128083f1aef6ac1118ecb10253a5d7bb5b270a83` on `main`. Direct Handle supports a conditional or exhaustive match that uses the released reader's immutable value to decide whether a separate writer is needed. A directly awaited same-actor helper supports a fixed second writer. The helper reports `DS2047` for both optional forms, where the skipped writer should leave the final Invoke reachable. The lifetime, async, interface, completed helper handoff and checked Unit selection prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44) [#628](https://github.com/gajo357/dsharplang/pull/628) [#671](https://github.com/gajo357/dsharplang/pull/671) [#672](https://github.com/gajo357/dsharplang/pull/672)
