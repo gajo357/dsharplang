@@ -1,5 +1,20 @@
 # Issue 45: Scoped resource lifetime
 
+## Select an optional writer inside a directly awaited actor helper
+
+Base `128083f1aef6ac1118ecb10253a5d7bb5b270a83` on `main`. Direct Handle supports a conditional or exhaustive match that uses the released reader's immutable value to decide whether a separate writer is needed. A directly awaited same-actor helper supports a fixed second writer. The helper reports `DS2047` for both optional forms, where the skipped writer should leave the final Invoke reachable. The lifetime, async, interface, completed helper handoff and checked Unit selection prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44) [#628](https://github.com/gajo357/dsharplang/pull/628) [#671](https://github.com/gajo357/dsharplang/pull/671) [#672](https://github.com/gajo357/dsharplang/pull/672)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, use the existing completed owned Unit proof for the helper's optional single trailing operation. Check pure selections and require a real checked owned scope in at least one arm. Continue to reject further preparation or branch-local statement sequences. Preserve direct await, pure return guard, immutable binding, unchanged same-type message and helper argument checks.
+2. Add `tests/features/ActorHelperOptionalWriterTests.cs` and record the tested behavior in implementation status. Use existing D# forms, generated code and test-owned resources. Production provider binding and obsolete service fixture migration remain separately tracked. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Finish owned work before an actor wait | Compare direct conditional and match controls and the fixed helper writer with the two optional helper forms. Generated execution checks selected writer input, deliberately faulting unused writer input on the skip path, and one awaited Invoke with the original request and exact reply for each path. |
+| Preserve refusal and release ordering | A typed read refusal prevents writer acquisition. A selected write refusal returns after its release. Reader release takes precedence before a would-fault writer, and writer release takes precedence over a body fault or refusal. |
+| Preserve lexical ownership and purity | Reject effectful selectors or empty alternatives, a nonexhaustive match, a selection with no owned work, deferred work, live Invoke, an escaped match binding, and changed or nonliteral helper inputs. |
+
+Compare exact-landed and candidate CLI output, run focused generated execution and repeat the new case three times with fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives with SDK `11.0.100`. Verify retained test identities and attempt exact-base runtime isolation and the runtime failure and recovery pilot.
+
 ## Forward a released writer receipt from a directly awaited actor helper
 
 Base `a033e5bba3b935fd138a764b1b2b3b89746988e8` on `main`. A direct Handle can bind a released reader's immutable value, feed it to a separate writer and construct a typed Invoke message from the released writer's receipt. A directly awaited helper accepts the Unit writer control but reports `DS2047` when the second scope supplies an immutable binding. [#45](https://github.com/gajo357/dsharplang/issues/45) [#670](https://github.com/gajo357/dsharplang/pull/670) [#671](https://github.com/gajo357/dsharplang/pull/671)
