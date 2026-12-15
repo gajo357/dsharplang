@@ -8466,13 +8466,17 @@ public static class Binder
 
                 bool CompletedMaterializedLoop(BoundFor batch)
                 {
-                    // The loop proof checks the field path's immutable types.
-                    // Its source still comes from the immediately completed scope.
-                    var source = batch.Source;
-                    while (source is BoundFieldAccess field) source = field.Receiver;
-                    return source is BoundReference local && materialized.Contains(local.Name) &&
+                    return MaterializedLoopSource(batch) is { } source && materialized.Contains(source) &&
                         CompletedOwnedStatement(batch, allowed);
                 }
+            }
+
+            static string? MaterializedLoopSource(BoundFor batch)
+            {
+                // The ownership proof checks the field path's immutable types.
+                var source = batch.Source;
+                while (source is BoundFieldAccess field) source = field.Receiver;
+                return (source as BoundReference)?.Name;
             }
 
             bool CompletedOwnedBinding(BoundExpression value, ISet<string> allowed, bool allowBranchSequence)
@@ -8657,12 +8661,15 @@ public static class Binder
                         PureActorReturnGuard(guard.Expression, allowed)) next++;
                     if (statements.Count > next)
                     {
-                        const string error = "Actor helper may use a checked return guard and one further completed owned scope.";
+                        const string error = "Actor helper may use a checked return guard and one further owned scope or materialized owned loop.";
                         if (statements.Count != next + 1) Fail("DS2047", helper.Name, error);
                         if (statements[next] is BoundLetStatement receipt && CheckedOwnedLocal(receipt))
                             allowed.Add(receipt.Local.Name);
-                        else if (statements[next] is not BoundExpressionStatement action ||
-                            !CompletedOwnedUnitStatement(action.Expression, allowed, allowBranchSequence: false))
+                        else if (statements[next] is not BoundExpressionStatement action || !(action.Expression switch
+                        {
+                            BoundFor batch => MaterializedLoopSource(batch) == local.Local.Name && CompletedOwnedStatement(batch, allowed),
+                            _ => CompletedOwnedUnitStatement(action.Expression, allowed, allowBranchSequence: false)
+                        }))
                             Fail("DS2047", helper.Name, error);
                     }
                 }
