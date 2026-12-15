@@ -15,6 +15,13 @@ Base `128083f1aef6ac1118ecb10253a5d7bb5b270a83` on `main`. Direct Handle support
 
 Compare exact-landed and candidate CLI output, run focused generated execution and repeat the new case three times with fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives with SDK `11.0.100`. Verify retained test identities and attempt exact-base runtime isolation and the runtime failure and recovery pilot.
 
+### Actor helper optional writer verification
+
+- The exact landed CLI accepted both direct selectors and the fixed writer helper. Both optional-writer helper forms reported `DS2047`. The candidate accepted all five forms and passed seven focused generated cases.
+- The generated host checked six continuing paths, including skipped acquisitions with intentionally faulting writer input. It verified four typed refusals, one early guard, twenty acquisition, body and release fault paths, and twelve located rejections. Both selectors kept immutable operation inputs, release precedence, and the original request and exact Invoke reply.
+- Standalone compiler verification passed 18 baseline and 576 feature cases across guarded partitions of 325 and 251. It retained all 575 prior feature identities. The new execution passed three additional runs with fixture cleanup. Runtime verification passed 2 baseline and 517 feature cases with every prior identity retained.
+- Bootstrap, whitespace, 260 documentation files and 683 local links, and all 130 unchanged trusted automation cases passed. The pinned SDK image configuration returned `Forbidden` before the local trusted compiler, exact-base runtime isolation and the runtime failure and recovery pilot could execute in isolation.
+
 ## Forward a released writer receipt from a directly awaited actor helper
 
 Base `a033e5bba3b935fd138a764b1b2b3b89746988e8` on `main`. A direct Handle can bind a released reader's immutable value, feed it to a separate writer and construct a typed Invoke message from the released writer's receipt. A directly awaited helper accepts the Unit writer control but reports `DS2047` when the second scope supplies an immutable binding. [#45](https://github.com/gajo357/dsharplang/issues/45) [#670](https://github.com/gajo357/dsharplang/pull/670) [#671](https://github.com/gajo357/dsharplang/pull/671)
