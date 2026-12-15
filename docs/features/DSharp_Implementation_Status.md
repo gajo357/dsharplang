@@ -823,6 +823,10 @@ After an item's read scope releases, a checked condition can return immutable
 handler data instead of opening the second scope. Generated tests carry the
 item's business error through a direct Handle or a Handle with an ordinary
 Invoke relay, before any later item or Invoke runs.
+A standalone guard after the reader can also return the item's business error
+before a shared validator and writer. Continuing items run both checked scopes.
+Generated direct and relayed handlers verify that reader cleanup takes
+precedence over the guard and that a rejected item skips the shared scopes.
 A Handle can also materialize a list in one completed reader scope, then use the
 immutable binding as the source of a checked per-item loop before its ordinary
 Invoke relay. Generated execution checks release before later acquisitions and
