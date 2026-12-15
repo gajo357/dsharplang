@@ -831,6 +831,9 @@ A standalone guard after the reader can also return the item's business error
 before a shared validator and writer. Continuing items run both checked scopes.
 Generated direct and relayed handlers verify that reader cleanup takes
 precedence over the guard and that a rejected item skips the shared scopes.
+A direct Handle can use standalone return guards after a completed reader value
+binding. Generated handlers check typed refusal and immutable completion before
+shared validation and writing, with a reader's release fault taking precedence.
 A Handle can also materialize a list in one completed reader scope, then use the
 immutable binding as the source of a checked per-item loop before its ordinary
 Invoke relay. Generated execution checks release before later acquisitions and
