@@ -976,6 +976,10 @@ The separate writer can return an immutable receipt that the helper binds after
 release. Generated tests cover typed propagation inside and after that scope,
 use of the receipt in a distinct target message, and resource failures before
 the actor wait.
+The helper can use a checked conditional or exhaustive match after the read
+to select one separate Unit writer or skip its acquisition. Generated tests
+verify that both paths can reach Invoke with the original request, and a
+selected writer finishes release before that wait.
 A Handle can complete one braced Unit scope before its final directly awaited
 same-actor helper call. Generated tests verify release before the helper's
 separate scope and failure before the target Invoke.
