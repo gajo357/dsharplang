@@ -8593,24 +8593,32 @@ public static class Binder
                     ? actorHandle.Method.Body.Statements.OfType<LetStatementSyntax>().Select(statement => statement.Binding).ToArray()
                     : actorHandle.Method.Body.Bindings.ToArray();
                 var bindingIndex = 0;
+                var hasCompletedBinding = false;
                 foreach (var statement in body.Block.Statements)
                 {
                     if (statement is BoundExpressionStatement action)
                     {
-                        if (!CompletedOwnedStatement(action.Expression, allowed))
+                        if (!(hasCompletedBinding && PureActorReturnGuard(action.Expression, allowed)) &&
+                            !CompletedOwnedStatement(action.Expression, allowed))
                             Fail("DS2047", actorHandle.Method.Name,
                                 "Actor Handle statements before Invoke must complete a checked owned resource operation.");
                         continue;
                     }
-                    if (statement is not BoundLetStatement local || local.Local.Expression is null ||
-                        !DataType(local.Local.Type) ||
-                        !(PureActorData(local.Local.Expression, allowed) ||
-                            CompletedOwnedBinding(local.Local.Expression, allowed,
-                                allowBranchSequence: local.Local.Expression is BoundIf { Type: not "Unit" })))
-                        Fail("DS2047", bindingIndex < sourceBindings.Length ? sourceBindings[bindingIndex].Name : actorHandle.Method.Name,
-                            "Actor Handle locals before Invoke must be pure immutable data.");
-                    allowed.Add(local.Local.Name);
-                    bindingIndex++;
+                    if (statement is BoundLetStatement local && local.Local.Expression is { } initializer &&
+                        DataType(local.Local.Type))
+                    {
+                        var pure = PureActorData(initializer, allowed);
+                        if (pure || CompletedOwnedBinding(initializer, allowed,
+                            allowBranchSequence: initializer is BoundIf { Type: not "Unit" }))
+                        {
+                            hasCompletedBinding |= !pure;
+                            allowed.Add(local.Local.Name);
+                            bindingIndex++;
+                            continue;
+                        }
+                    }
+                    Fail("DS2047", bindingIndex < sourceBindings.Length ? sourceBindings[bindingIndex].Name : actorHandle.Method.Name,
+                        "Actor Handle locals before Invoke must be pure immutable data.");
                 }
                 if (body.Block.Result is not BoundAwait { Operand: BoundActorInvocation invocation } ||
                     !PureActorData(invocation.Message, allowed))
