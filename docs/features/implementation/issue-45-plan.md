@@ -15,6 +15,13 @@ Base `e02d06c444192c8e4873d608a0c3107c0fc31d05` on `main`. A directly awaited ac
 
 Run the exact base and candidate probes and focused generated cases, followed by `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` using byte-verified external archives and SDK `11.0.100`. Compare all prior test identities and repeat the new case three times with fixture cleanup. Attempt exact-base runtime isolation and the runtime failure and recovery pilot.
 
+### Optional first helper batch verification
+
+- The exact landed CLI accepted both required-first controls. It reported `DS2047` for both optional-first positions and for two optional batches. The candidate accepted the four eligible forms and rejected two optional batches.
+- Nine focused generated tests passed. The new host exercised four continuing Invokes, four typed early returns, sixteen resource fault paths and ten located rejections. A skipped first batch bypassed an acquisition configured to fail, and a failing required reader or writer prevented Invoke.
+- Standalone compiler verification passed 18 baseline and 586 feature cases across guarded partitions of 335 and 251. All 585 prior test identities remained, and the new case passed three further runs with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities retained.
+- Bootstrap, whitespace, documentation checks for 260 files and 683 local links, and all 130 unchanged trusted automation checks passed. The pinned SDK image configuration returned `Forbidden` before local compiler isolation, exact-base runtime isolation and the runtime failure and recovery pilot.
+
 ## Check a return guard after the selected second reader releases
 
 Base `9dd13f4567351d781427a4dfb66a4dda308fb0b5` on `main`. An awaited same-actor helper can already process a checked first batch and select or skip a second batch. Its unconditional second batch accepts a typed return guard after the reader releases. Both selected arm positions currently report `DS2047` when the helper makes this decision from the selected reader's immutable result before opening writers. The two helper controls reproduce the difference on the exact landed compiler. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#681](https://github.com/gajo357/dsharplang/pull/681)
