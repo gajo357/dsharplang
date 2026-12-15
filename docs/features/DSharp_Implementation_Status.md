@@ -835,6 +835,10 @@ A Handle can also materialize a list in one completed reader scope, then use the
 immutable binding as the source of a checked per-item loop before its ordinary
 Invoke relay. Generated execution checks release before later acquisitions and
 keeps the original request at the relay boundary.
+A checked per-item loop can also take its list from a nested immutable field of
+the immediately completed reader's record. Generated direct and relayed handlers
+check that the reader releases before any writer acquires and that the original
+request reaches Invoke after successful processing.
 A Handle can pass a completed read's immutable value into a separate braced
 Unit write scope before its ordinary Invoke relay. The writer can propagate a
 typed error after release. A release fault takes precedence, and either outcome
