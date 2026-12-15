@@ -8658,15 +8658,19 @@ public static class Binder
                         Fail("DS2047", helper.Name, "Actor helper locals before Invoke must hold one immutable result from a completed owned scope.");
                     allowed.Add(local.Local.Name);
                     var materialized = new HashSet<string>(StringComparer.Ordinal) { local.Local.Name };
-                    var next = 1;
-                    while (statements.Count > next && statements[next] is BoundLetStatement projection &&
-                        projection.Local.Expression is { } value && DataType(projection.Local.Type) &&
-                        PureActorData(value, allowed) && IsMaterializedTupleProjection(projection.Local, value, materialized))
+                    int ConsumeMaterializedProjections(int next)
                     {
-                        materialized.Add(projection.Local.Name);
-                        allowed.Add(projection.Local.Name);
-                        next++;
+                        while (statements.Count > next && statements[next] is BoundLetStatement projection &&
+                            projection.Local.Expression is { } value && DataType(projection.Local.Type) &&
+                            PureActorData(value, allowed) && IsMaterializedTupleProjection(projection.Local, value, materialized))
+                        {
+                            materialized.Add(projection.Local.Name);
+                            allowed.Add(projection.Local.Name);
+                            next++;
+                        }
+                        return next;
                     }
+                    var next = ConsumeMaterializedProjections(1);
                     var hasProjections = next > 1;
                     if (statements.Count > next && statements[next] is BoundExpressionStatement guard &&
                         PureActorReturnGuard(guard.Expression, allowed)) next++;
@@ -8679,13 +8683,18 @@ public static class Binder
                         next++;
                         if (statements.Count > next)
                         {
-                            if (statements.Count != next + 2 || statements[next] is not BoundLetStatement second ||
+                            if (statements[next] is not BoundLetStatement second ||
                                 !CheckedOwnedLocal(second))
                                 Fail("DS2047", helper.Name, error);
                             allowed.Add(second.Local.Name);
                             // Only the newly completed reader supplies the next batch source.
-                            if (statements[next + 1] is not BoundExpressionStatement { Expression: BoundFor secondBatch } ||
-                                MaterializedLoopSource(secondBatch) != second.Local.Name || !CompletedOwnedStatement(secondBatch, allowed))
+                            materialized.Clear();
+                            materialized.Add(second.Local.Name);
+                            next = ConsumeMaterializedProjections(next + 1);
+                            if (statements.Count != next + 1 ||
+                                statements[next] is not BoundExpressionStatement { Expression: BoundFor secondBatch } ||
+                                MaterializedLoopSource(secondBatch) is not { } secondSource || !materialized.Contains(secondSource) ||
+                                !CompletedOwnedStatement(secondBatch, allowed))
                                 Fail("DS2047", helper.Name, error);
                         }
                     }
