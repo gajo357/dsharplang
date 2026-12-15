@@ -799,6 +799,10 @@ its release and skips the writer and remaining items.
 A checked Unit validation scope can also finish between the item's completed
 reader and writer. On success the writer still uses the original reader value.
 A typed refusal releases the validator and skips the writer and subsequent items.
+An immutable condition or exhaustive match can select whether to run that
+validator. A skipped validator never acquires a resource and the separate
+writer still uses the completed reader value. The same guarantees apply before
+direct and relayed Invoke.
 After a completed per-item reader binding, a batch can derive a checked immutable
 input for the rest of that item. Generated direct and ordinary relay handlers
 pass this input to separate validator and writer scopes, and keep the original

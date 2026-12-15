@@ -8500,11 +8500,10 @@ public static class Binder
                     {
                         if (statement is BoundExpressionStatement action)
                         {
-                            if (!hasCompletedBinding) return false;
-                            var checkedAction = action.Expression is BoundUsing { Type: "Unit" } scope
-                                ? FinishedActorResourceOperation(scope, iterationData)
-                                : PureActorReturnGuard(action.Expression, iterationData);
-                            if (!checkedAction) return false;
+                            if (!hasCompletedBinding ||
+                                !(PureActorReturnGuard(action.Expression, iterationData) ||
+                                    CompletedOwnedUnitStatement(action.Expression, iterationData, allowBranchSequence: false)))
+                                return false;
                             continue;
                         }
 
@@ -8530,6 +8529,12 @@ public static class Binder
                     value = loop.Body.Result;
                     allowed = iterationData;
                 }
+                return CompletedOwnedUnitStatement(value, allowed, allowBranchSequence: true, allowEarlyReturn);
+            }
+
+            bool CompletedOwnedUnitStatement(BoundExpression value, ISet<string> allowed,
+                bool allowBranchSequence, bool allowEarlyReturn = false)
+            {
                 if (value is not (BoundUsing { Type: "Unit" } or BoundIf { Type: "Unit" } or BoundMatch { Type: "Unit" }))
                     return false;
 
@@ -8542,8 +8547,7 @@ public static class Binder
                     hasScope = true;
                     return true;
                 }
-                return CompletedOwnedSelection(value, allowed, CompletedArm,
-                    allowBranchSequence: true, allowEarlyReturn: allowEarlyReturn) && hasScope;
+                return CompletedOwnedSelection(value, allowed, CompletedArm, allowBranchSequence, allowEarlyReturn) && hasScope;
             }
             if (requiresDispatcher && actorMethodsByBody.TryGetValue(function.Name.Text, out var actorContext) &&
                 actorContext.Methods.TryGetValue("Handle", out var actorHandle) && actorHandle.Id == function.Name.Text)
