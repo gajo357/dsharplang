@@ -355,6 +355,7 @@ public sealed record BoundLocal(string Name, int Value, string? InitializerLocal
 {
     public string Type { get; init; } = "int";
     public BoundExpression? Expression { get; init; }
+    internal bool IsTupleDestructuringTemporary { get; init; }
 }
 public sealed record BoundFunction(string Name, int Value)
 {
@@ -7762,7 +7763,12 @@ public static class Binder
                                 if (!GenericTypes.TryParse(tupleType, out var tupleShape) || !tupleShape.IsTuple || tupleShape.IsNullable)
                                     Fail("DS2008", declaration.Pattern.Token, "Tuple destructuring requires a non-null tuple value.");
                                 var hiddenName = "$tupleLocal" + (tupleBindingCount++).ToString(CultureInfo.InvariantCulture);
-                                var temporary = new BoundLocal(hiddenName, 0, null) { Type = tupleType, Expression = Coerce(tupleInit.Expression, tupleType, tupleInit.Type) };
+                                var temporary = new BoundLocal(hiddenName, 0, null)
+                                {
+                                    Type = tupleType,
+                                    Expression = Coerce(tupleInit.Expression, tupleType, tupleInit.Type),
+                                    IsTupleDestructuringTemporary = true
+                                };
                                 boundLocalsInBlock.Add(temporary); boundStatements.Add(new BoundLetStatement(temporary));
                                 void Introduce(TupleBindingSyntax pattern, TypeShape shape, BoundExpression source)
                                 {
@@ -8421,12 +8427,18 @@ public static class Binder
                     if ((hasCompletedBinding || reader is BoundTupleItem) && PureActorData(reader, allowed))
                     {
                         allowed.Add(read.Local.Name);
-                        if (reader is BoundTupleItem item)
+                        if (reader is BoundTupleItem ||
+                            (read.Local.IsTupleDestructuringTemporary && reader is BoundFieldAccess))
                         {
-                            // Destructuring projects directly from the released tuple.
-                            var tuple = item.Tuple;
-                            while (tuple is BoundTupleItem nested) tuple = nested.Tuple;
-                            if (tuple is BoundReference root && materialized.Contains(root.Name))
+                            // A destructuring temporary can hold the projected tuple for one evaluation.
+                            var projected = reader;
+                            while (true)
+                            {
+                                if (projected is BoundTupleItem nested) projected = nested.Tuple;
+                                else if (projected is BoundFieldAccess field) projected = field.Receiver;
+                                else break;
+                            }
+                            if (projected is BoundReference root && materialized.Contains(root.Name))
                             {
                                 materialized.Add(read.Local.Name);
                                 continue;

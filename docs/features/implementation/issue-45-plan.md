@@ -4,7 +4,7 @@
 
 Base `30a7addb8fc8697d48f894e51c3304d6ae2fd2d7` on `main`. A reader can return a page and an origin value as a tuple, with the page holding a nested tuple for its items and write limit. Direct Handle can destructure the page's tuple and complete checked writes. The ordinary relay loses the owned-source proof at the intervening record fields, even though every component comes from the released reader. [#45](https://github.com/gajo357/dsharplang/issues/45) [#664](https://github.com/gajo357/dsharplang/pull/664) [#665](https://github.com/gajo357/dsharplang/pull/665)
 
-1. In `src/DSharp.Compiler/Compiler.cs`, trace a checked tuple projection through pure record fields and tuple components to a still-proven released binding. Reuse the existing immutable data and lexical checks. Keep the current loop source, effect, lifetime and original-request relay checks.
+1. In `src/DSharp.Compiler/Compiler.cs`, trace a checked tuple projection through pure record fields and tuple components to a still-proven released binding. Mark the binder's single-evaluation destructuring temporary so direct field destructuring preserves provenance while an explicit alias clears it. Reuse the existing immutable data, lexical, loop source, effect, lifetime and original-request relay checks.
 2. Add `tests/features/BatchMixedProjectionTests.cs` and update implementation status. Lifetime, immutable iteration, async and ordinary interface prerequisites are implemented. [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
 
 | #45 requirement | Planned evidence |
