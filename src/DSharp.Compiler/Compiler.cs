@@ -8645,20 +8645,26 @@ public static class Binder
                 var allowed = helper.Parameters.Select(parameter => parameter.Name.Text).ToHashSet(StringComparer.Ordinal);
                 if (body.Block.Statements.Count != 0 || body.Block.Locals.Count != 0)
                 {
+                    bool CheckedOwnedLocal(BoundLetStatement binding) => binding.Local.Expression is { } initializer &&
+                        DataType(binding.Local.Type) && CompletedOwnedBinding(initializer, allowed, allowBranchSequence: false);
+
                     var statements = body.Block.Statements;
-                    if (statements is not [BoundLetStatement local, ..] ||
-                        local.Local.Expression is not { } initializer ||
-                        !DataType(local.Local.Type) || !CompletedOwnedBinding(initializer, allowed, allowBranchSequence: false))
+                    if (statements is not [BoundLetStatement local, ..] || !CheckedOwnedLocal(local))
                         Fail("DS2047", helper.Name, "Actor helper locals before Invoke must hold one immutable result from a completed owned scope.");
                     allowed.Add(local.Local.Name);
                     var next = 1;
                     if (statements.Count > next && statements[next] is BoundExpressionStatement guard &&
                         PureActorReturnGuard(guard.Expression, allowed)) next++;
-                    if (statements.Count > next &&
-                        (statements.Count != next + 1 ||
-                         statements[next] is not BoundExpressionStatement { Expression: BoundUsing { Type: "Unit" } scope } ||
-                         !FinishedActorResourceOperation(scope, allowed)))
-                        Fail("DS2047", helper.Name, "Actor helper may use a checked return guard and one completed owned Unit scope after its immutable binding.");
+                    if (statements.Count > next)
+                    {
+                        const string error = "Actor helper may use a checked return guard and one further completed owned scope.";
+                        if (statements.Count != next + 1) Fail("DS2047", helper.Name, error);
+                        if (statements[next] is BoundLetStatement receipt && CheckedOwnedLocal(receipt))
+                            allowed.Add(receipt.Local.Name);
+                        else if (statements[next] is not BoundExpressionStatement { Expression: BoundUsing { Type: "Unit" } scope } ||
+                            !FinishedActorResourceOperation(scope, allowed))
+                            Fail("DS2047", helper.Name, error);
+                    }
                 }
                 if (body.Block.Result is not BoundAwait { Operand: BoundActorInvocation invocation } ||
                     !PureActorData(invocation.Message, allowed) ||
