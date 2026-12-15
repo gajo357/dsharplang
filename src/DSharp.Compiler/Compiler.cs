@@ -8687,7 +8687,8 @@ public static class Binder
                         next++;
                         if (statements.Count > next)
                         {
-                            if (statements[next] is not BoundLetStatement second ||
+                            next = ConsumeReturnGuard(next);
+                            if (statements.Count == next || statements[next] is not BoundLetStatement second ||
                                 !CheckedOwnedLocal(second))
                                 Fail("DS2047", helper.Name, error);
                             allowed.Add(second.Local.Name);

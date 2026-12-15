@@ -1,5 +1,27 @@
 # Issue 45: Scoped resource lifetime
 
+## Return a typed outcome between completed batches in an actor helper
+
+Base `65f04c3778a36f36898bb96446bc2abe45aaa30f` on `main`. The directly awaited helper can complete two owned batches and can return after releasing the second reader. When a decision depends on finishing the first batch, acquiring the second reader can be unnecessary. A direct Handle accepts the pure return guard after the first batch and before the next acquisition. Both typed helper forms report `DS2047`. The ownership, iteration, projection and typed guard prerequisites are implemented. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#676](https://github.com/gajo357/dsharplang/pull/676) [#677](https://github.com/gajo357/dsharplang/pull/677) [#678](https://github.com/gajo357/dsharplang/pull/678)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the checked pure return guard exactly after the first batch and before a required second owned read on the continuing path. Keep each batch's source proof and the existing guard after each read, active-scope wait boundary and original helper and Invoke arguments.
+2. Add `tests/features/ActorHelperBetweenBatchGuardTests.cs` and update implementation status. Exercise generated code using test-owned scopes and the existing runtime ABI. Production provider binding and legacy service fixture migration remain tracked separately. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Release the first batch before evaluating the boundary guard | An immutable value from the first reader produces a typed refusal or success, skips a would-fault second acquisition and prevents Invoke. A first-batch writer body or release failure preempts an otherwise-returning guard. |
+| Continue with independently checked work when the guard does not return | The two batches process separate immutable data and one awaited Invoke receives the unchanged request. Empty and populated paths and existing pre-reader and post-reader guards remain covered. |
+| Keep the boundary pure and lexical | Reject effectful, repeated or dangling inter-batch guards, unrelated or stale second sources, live Invoke, modified requests and nonliteral helper arguments. |
+
+Compare exact base and candidate CLI results and run the generated tests using SDK `11.0.100`. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives. Verify prior test identities, repeat the new case three times with fixture cleanup, and attempt exact-base runtime isolation and the runtime failure and recovery pilot.
+
+### Actor helper inter-batch guard verification
+
+- The exact landed CLI accepted the direct guard, unguarded helper and guard after the second reader. Both inter-batch helper guards reported `DS2047`. The candidate accepted all five forms and passed seven focused generated cases.
+- The new host checked eight continuing Invokes, three early outcomes, twenty-eight resource fault paths and fifteen located rejections. A typed refusal or success after the first batch skipped an intentionally faulting second acquisition. First-batch body and release failures preempted an otherwise-returning guard. Continuing paths preserved independent ownership, original request identity and the exact Invoke reply.
+- Standalone compiler verification passed 18 baseline and 582 feature cases in guarded partitions of 331 and 251. It retained all 581 prior feature identities. The new case passed three further runs with fixture cleanup. Runtime verification passed 2 baseline and 517 feature cases with all prior identities retained.
+- Bootstrap, whitespace, documentation for 260 files and 683 local links, and all 130 unchanged trusted automation cases passed. The pinned SDK image configuration returned `Forbidden` before the local trusted compiler, exact-base runtime and runtime failure and recovery checks could execute in isolation.
+
 ## Check a typed return guard after the second reader releases in an actor helper
 
 Base `0bfb9dcc81345c1db9d561e3e67431b2503c325a` on `main`. A direct Handle can return a typed outcome using projections from its newly released second reader. A directly awaited helper can run both checked batches and use a pure guard after the first reader, but reports `DS2047` when a guard uses the second reader's data before its writers. [#45](https://github.com/gajo357/dsharplang/issues/45) [#676](https://github.com/gajo357/dsharplang/pull/676) [#677](https://github.com/gajo357/dsharplang/pull/677)
