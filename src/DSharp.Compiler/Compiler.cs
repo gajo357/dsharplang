@@ -8647,8 +8647,7 @@ public static class Binder
                 {
                     if (body.Block.Statements is not [BoundLetStatement local, ..] || body.Block.Statements.Count > 2 ||
                         local.Local.Expression is not { } initializer ||
-                        !DataType(local.Local.Type) || !CompletedOwnedSelection(initializer, allowed,
-                            FinishedActorResourceOperation, allowBranchSequence: false))
+                        !DataType(local.Local.Type) || !CompletedOwnedBinding(initializer, allowed, allowBranchSequence: false))
                         Fail("DS2047", helper.Name, "Actor helper locals before Invoke must hold one immutable result from a completed owned scope.");
                     allowed.Add(local.Local.Name);
                     if (body.Block.Statements is [_, var trailing] &&
