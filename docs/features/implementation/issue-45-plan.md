@@ -15,6 +15,13 @@ Base `7aba23020af88bfd6e4920ce27b8dad19c06368c` on `main`. A directly awaited he
 
 Run the exact base and candidate probes, focused generated tests, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` from byte-verified external archives with SDK `11.0.100`. Compare guarded TRX identities and repeat the new case three times with fixture cleanup. Attempt the exact-base runtime isolation and runtime verifier pilot.
 
+### Optional first batch guard verification
+
+- Exact landed `7aba23020af88bfd6e4920ce27b8dad19c06368c` accepts the unguarded optional and guarded required-first controls. The guarded optional forms report `DS2047` in both arm positions. The byte-verified candidate accepts all four.
+- Ten focused generated tests pass. The added test covers four awaited Invokes, four typed outcomes before second acquisition, four retained post-reader outcomes, fourteen faults and nine located rejections. Selected first-batch releases precede the guard, and continuing paths verify second-batch failures and original request identity. Temporary projects are cleaned.
+- Pinned `dotnet 11.0.100`, `bash scripts/verify-compiler.sh` and `bash scripts/verify-runtime.sh` pass 18 compiler baseline and 587 compiler feature cases (336/251), and 2 runtime baseline and 517 runtime feature cases (290/227). The guarded TRX reports preserve all 586 previous compiler and 517 previous runtime feature identities. The added test passes three additional runs with cleanup.
+- The exact-base `bash .github/ai/bootstrap.sh` and `bash .github/ai/verify.sh <byte-verified-candidate>` pass documentation (260 files, 683 local links) and all 130 automation cases. Compiler isolation, exact-base runtime isolation and the runtime pilot baseline receive `Forbidden` on the pinned SDK configuration download before execution. Whitespace checks pass. The sealed change after the tested source only records this evidence.
+
 ## Skip the first batch while keeping the second batch required
 
 Base `e02d06c444192c8e4873d608a0c3107c0fc31d05` on `main`. A directly awaited actor helper can run two reader/writer batches in order and conditionally skip the second. It reports `DS2047` when either arm placement skips the first batch while a separately checked second reader still always runs on continuation. The direct ownership, branch, iteration and helper prerequisites are implemented. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#680](https://github.com/gajo357/dsharplang/pull/680) [#682](https://github.com/gajo357/dsharplang/pull/682)
