@@ -1,5 +1,20 @@
 # Issue 45: Scoped resource lifetime
 
+## Check a return guard after the selected second reader releases
+
+Base `9dd13f4567351d781427a4dfb66a4dda308fb0b5` on `main`. An awaited same-actor helper can already process a checked first batch and select or skip a second batch. Its unconditional second batch accepts a typed return guard after the reader releases. Both selected arm positions currently report `DS2047` when the helper makes this decision from the selected reader's immutable result before opening writers. The two helper controls reproduce the difference on the exact landed compiler. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#681](https://github.com/gajo357/dsharplang/pull/681)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the pure typed return-guard proof after the selected reader and its immutable projections. Accept at most one guard before a loop with the selected reader's proven list source. Keep purity, lexical ownership, effects, data provenance, empty alternative and the original final Invoke proof.
+2. Add `tests/features/ActorHelperSelectedBatchGuardTests.cs` and record the executed behavior in implementation status. Use existing syntax and the current runtime ABI. Production provider integration and obsolete service fixture migration remain under their owners. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Return only after the selected reader releases | Compile both selected-arm positions with a guard on projected data. Run generated helpers to prove the typed early result skips a would-fault writer and Invoke, while acquisition, operation and release failures take precedence. |
+| Continue using the checked source and original request | Exercise selected and skipped paths in both arm positions, including deliberately failing unused acquisition. Continue through one awaited Invoke with original identity only after checked scopes release. |
+| Preserve ownership, wait and guard restrictions | Reject effectful conditions and return values, repeated guards, nonempty alternatives, unrelated list provenance, live-scope waits, escaped guard data and changed same-type Invoke requests. |
+
+Run exact base and candidate probes, focused generated cases, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` from byte-verified external archives with SDK `11.0.100`. Compare old test identities and repeat the new case three times with fixture cleanup. Attempt exact-base runtime isolation and the runtime verifier failure and clean pilot.
+
 ## Destructure a released reader in the selected second helper batch
 
 Base `ba4c7bf4adf9619dc952c10ac462530db726e33d` on `main`. A directly awaited helper can skip its second reader and writer batch or select both. The selected arm can already use the reader's direct immutable list or record field. Both arm positions report `DS2047` when the selected reader returns a tuple that supplies the list and per-item metadata through immutable projections. Direct and ordinary relay controls already accept the projected second reader. The scoped ownership, tuple, iteration and helper prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#36](https://github.com/gajo357/dsharplang/issues/36) [#39](https://github.com/gajo357/dsharplang/issues/39) [#677](https://github.com/gajo357/dsharplang/pull/677) [#680](https://github.com/gajo357/dsharplang/pull/680)
