@@ -1,5 +1,20 @@
 # Issue 45: Scoped resource lifetime
 
+## Iterate a released reader's record field before an Invoke relay
+
+Base `ebb751baf441147319dca7d5987146ba6fdc71f9` on `main`. A reader can return a record containing a materialized immutable work list and associated data. A direct Handle can iterate the record's list after the reader releases, while the ordinary relay's immediate-source check requires a bare list binding. Admit the field path rooted in that same immediately completed owned binding. [#45](https://github.com/gajo357/dsharplang/issues/45) [#641](https://github.com/gajo357/dsharplang/pull/641)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, let a checked loop source traverse declared immutable record fields from the immediately preceding completed reader binding. Reuse the loop's existing purity, immutable data, per-item scope and release checks. Continue requiring the original request and checked literal relay inputs.
+2. Add `tests/features/BatchRecordRelayTests.cs` and update implementation status. The immutable iteration, lifetime, async and ordinary interface prerequisites are merged. [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Use immutable data after completing ownership | Direct and ordinary relay entries iterate the nested list from the reader's record. Each item completes its checked writer and successful calls await one Invoke with the original request. |
+| Preserve failure and cleanup ordering | Empty lists skip writers. The selected field supplies the actual items, reader release takes precedence before the writer, and writer faults skip remaining work and Invoke. |
+| Keep the list source and relay bounded | Reject request-derived fields, an intermediate alias, a prior reader displaced by another binding, computed sources, and changed relay arguments or a live actor wait. |
+
+Compare exact landed and candidate CLI output for the ordinary bare-list control, the direct record control, and the relayed record source. Run focused generated cases and three further runs of the new case with fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives using SDK 11.0.100. Compare prior test identities and attempt trusted runtime isolation and genuine failure and recovery. Production provider integration and obsolete fixture migration require their implemented prerequisites. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
 ## Select optional validation before each batch writer
 
 Base `bbf7a0fbfee53e2814460cdf328fad61ddab20b8` on `main`. A checked batch can release its reader, run a Unit validator and then open a separate writer. The landed compiler reports `DS2047` when the immutable reader value selects whether to open the validator before the common writer. Standalone Unit selection and final per-item owned selection are already supported. This slice covers optional preparation when the item still needs a write. [#45](https://github.com/gajo357/dsharplang/issues/45) [#628](https://github.com/gajo357/dsharplang/pull/628) [#639](https://github.com/gajo357/dsharplang/pull/639) [#658](https://github.com/gajo357/dsharplang/pull/658) [#662](https://github.com/gajo357/dsharplang/pull/662)
