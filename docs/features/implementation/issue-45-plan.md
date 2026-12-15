@@ -1,5 +1,27 @@
 # Issue 45: Scoped resource lifetime
 
+## Pass a released reader value to a separate writer inside an actor helper
+
+Base `d32c3c9591ce5d392bcf823eb51c31bafab90ea1` on `main`. A direct Handle can use an immutable reader result in a separately acquired writer before Invoke. A directly awaited same-actor helper accepts the first completed binding and an optional pure return guard. Adding a following owned writer reports `DS2047`. Check the corresponding lexical handoff inside the helper. The resource, async, interface, direct handoff and post-release typed Result prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44) [#642](https://github.com/gajo357/dsharplang/pull/642) [#670](https://github.com/gajo357/dsharplang/pull/670)
+
+1. Extend the existing helper preparation check in `src/DSharp.Compiler/Compiler.cs`. After the checked immutable binding and its optional pure return guard, accept one independently checked braced Unit scope. The writer can use the released value for acquisition and a directly awaited operation. Keep the final directly awaited Invoke, lexical ownership, pure data, and unchanged same-type request and helper argument checks.
+2. Add `tests/features/ActorHelperResourceHandoffTests.cs` and document the tested subset in the implementation status. Reuse the existing owned-binding and same-owner operation proofs. This slice uses existing language forms, generated code and the approved runtime ABI. Production provider binding and service fixture migration remain in their owning issues. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Only immutable data crosses the completed scopes | Compare direct and one-scope helper controls with a reader-to-writer helper, with and without its existing pure guard. Check two read values in the generated writer acquisition and same-owner operation, then one awaited Invoke with the original request. |
+| Early termination and cleanup precede the actor wait | Reader Result refusal or the pure guard avoids the second acquisition. Writer refusal returns after its release. A failed acquisition releases nothing, and paired body and release faults prove which scope runs and that release has precedence. |
+| Preserve resource and helper boundaries | Reject deferred writer operations, live Invoke, an empty owned body, an unchecked acquisition argument, extra preparation, altered same-type requests and altered or nonliteral Handle arguments. |
+
+Run exact-base and candidate CLI probes and focused generated execution in byte-verified external archives with SDK `11.0.100`. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check`. Compare previous compiler and runtime identities and repeat the new execution three times with fixture cleanup. Attempt exact-base runtime isolation and the isolated failure and clean pilot.
+
+### Actor helper resource handoff verification
+
+- The exact landed CLI accepted the direct handoff and one-scope helper controls. Both two-scope helper forms reported `DS2047`. The candidate accepted all four, including both forms using the typed Result after reader release. All seven focused generated cases passed.
+- The new generated host checked two values in each helper, four typed reader or writer refusals, one early guard, and twenty acquisition, body, or release fault paths. It verified immutable acquisition and operation data, release precedence, original request and reply identity, and one awaited Invoke. Nine rejected sources retained located ownership and helper diagnostics.
+- Standalone compiler verification passed 18 baseline and 574 feature cases across 323 and 251. All 573 prior feature identities remained. The new case passed three further runs with temporary projects removed. Runtime verification passed 2 baseline and 517 feature cases with every prior identity retained.
+- Bootstrap, whitespace, 260 documentation files and 683 local links, and all 130 unchanged trusted automation cases passed. Local trusted compiler and runtime isolation encountered `Forbidden` while acquiring the pinned SDK image, before isolated execution. The hosted workflows verify the exact draft.
+
 ## Propagate a checked reader Result after release in an actor helper
 
 Base `48211471c2a99d6939fa45f44f01c1f72fa89c07` on `main`. Direct Handle and ordinary relays can propagate the typed result of a completed braced reader scope with postfix `?`. A directly awaited same-actor helper accepts the equivalent owned binding with propagation inside the scope, but applying `?` to the completed scope reports `DS2047`. [#45](https://github.com/gajo357/dsharplang/issues/45) [#650](https://github.com/gajo357/dsharplang/pull/650) [#669](https://github.com/gajo357/dsharplang/pull/669)
