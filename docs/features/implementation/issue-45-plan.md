@@ -1,5 +1,20 @@
 # Issue 45: Scoped resource lifetime
 
+## Destructure a released reader in the selected second helper batch
+
+Base `ba4c7bf4adf9619dc952c10ac462530db726e33d` on `main`. A directly awaited helper can skip its second reader and writer batch or select both. The selected arm can already use the reader's direct immutable list or record field. Both arm positions report `DS2047` when the selected reader returns a tuple that supplies the list and per-item metadata through immutable projections. Direct and ordinary relay controls already accept the projected second reader. The scoped ownership, tuple, iteration and helper prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#36](https://github.com/gajo357/dsharplang/issues/36) [#39](https://github.com/gajo357/dsharplang/issues/39) [#677](https://github.com/gajo357/dsharplang/pull/677) [#680](https://github.com/gajo357/dsharplang/pull/680)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the immutable projection proof with the selected arm's lexical data and fresh reader provenance. Require its final checked writer loop to derive its source from that reader. Preserve the pure selector, one empty arm, checked inter-batch guard, original request identity, and single final directly awaited Invoke.
+2. Add `tests/features/ActorHelperOptionalBatchProjectionTests.cs` and update implementation status. Use existing D# forms and the current runtime ABI. Production provider binding and obsolete service fixtures remain separately tracked. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Use only the selected reader's released data | Compare direct, ordinary relay and simple optional helper controls with projected readers in both arm positions. Generated execution checks the immutable list and two writer input values in selected batches. |
+| Finish scopes before an actor wait and skip unused acquisition | Reaching Invoke through the empty arm skips a deliberately faulting second reader. Continuing selected paths include empty and populated lists. First-batch failures prevent later work, and selected writer release failures retain precedence. |
+| Keep lexical ownership and original argument checks | Reject previous or unrelated list sources, ordinary aliases, extra work, live waits, impure selectors, exposed arm locals and changed helper or Invoke inputs. |
+
+Run exact base and candidate probes and focused generated cases. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives with SDK `11.0.100`. Compare all prior test identities and repeat the new test three times with fixture cleanup. Attempt exact-base runtime isolation and the runtime failure and recovery pilot.
+
 ## Select an optional second batch in a directly awaited actor helper
 
 Base `3da7f4d8809e0d5473aceb40c60c0a3f64e622b7` on `main`. A directly awaited helper can finish two independently materialized batches and can return between them. It reports `DS2047` when an immutable condition skips the second reader and its writers but still continues to Invoke. [#45](https://github.com/gajo357/dsharplang/issues/45) [#676](https://github.com/gajo357/dsharplang/pull/676) [#679](https://github.com/gajo357/dsharplang/pull/679)
