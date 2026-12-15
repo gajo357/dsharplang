@@ -8670,18 +8670,32 @@ public static class Binder
                     var hasProjections = next > 1;
                     if (statements.Count > next && statements[next] is BoundExpressionStatement guard &&
                         PureActorReturnGuard(guard.Expression, allowed)) next++;
-                    if (hasProjections || statements.Count > next)
+                    const string error = "Actor helper requires checked owned work before Invoke.";
+                    if (statements.Count > next && statements[next] is BoundExpressionStatement { Expression: BoundFor firstBatch })
                     {
-                        const string error = "Actor helper may use a checked return guard and one further owned scope or materialized owned loop.";
+                        if (MaterializedLoopSource(firstBatch) is not { } source || !materialized.Contains(source) ||
+                            !CompletedOwnedStatement(firstBatch, allowed))
+                            Fail("DS2047", helper.Name, error);
+                        next++;
+                        if (statements.Count > next)
+                        {
+                            if (statements.Count != next + 2 || statements[next] is not BoundLetStatement second ||
+                                !CheckedOwnedLocal(second))
+                                Fail("DS2047", helper.Name, error);
+                            allowed.Add(second.Local.Name);
+                            // Only the newly completed reader supplies the next batch source.
+                            if (statements[next + 1] is not BoundExpressionStatement { Expression: BoundFor secondBatch } ||
+                                MaterializedLoopSource(secondBatch) != second.Local.Name || !CompletedOwnedStatement(secondBatch, allowed))
+                                Fail("DS2047", helper.Name, error);
+                        }
+                    }
+                    else if (hasProjections || statements.Count > next)
+                    {
                         if (statements.Count != next + 1) Fail("DS2047", helper.Name, error);
                         if (!hasProjections && statements[next] is BoundLetStatement receipt && CheckedOwnedLocal(receipt))
                             allowed.Add(receipt.Local.Name);
-                        else if (statements[next] is not BoundExpressionStatement action || !(action.Expression switch
-                        {
-                            BoundFor batch => MaterializedLoopSource(batch) is { } source && materialized.Contains(source) &&
-                                CompletedOwnedStatement(batch, allowed),
-                            _ => !hasProjections && CompletedOwnedUnitStatement(action.Expression, allowed, allowBranchSequence: false)
-                        }))
+                        else if (hasProjections || statements[next] is not BoundExpressionStatement action ||
+                            !CompletedOwnedUnitStatement(action.Expression, allowed, allowBranchSequence: false))
                             Fail("DS2047", helper.Name, error);
                     }
                 }

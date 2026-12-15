@@ -987,6 +987,9 @@ The helper can destructure a completed reader's immutable tuple and a tuple
 stored in a record field before that batch. Generated tests verify that the
 projected list and writer metadata stay linked to the released reader and
 that an ordinary alias or unrelated input fails the ownership check.
+After finishing a first batch, the helper can acquire another reader and use
+its released list or record field for a second batch. Generated tests check
+independent empty batches, early returns and failure ordering before Invoke.
 A Handle can complete one braced Unit scope before its final directly awaited
 same-actor helper call. Generated tests verify release before the helper's
 separate scope and failure before the target Invoke.
