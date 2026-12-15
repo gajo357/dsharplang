@@ -1,5 +1,27 @@
 # Issue 45: Scoped resource lifetime
 
+## Select an optional second batch in a directly awaited actor helper
+
+Base `3da7f4d8809e0d5473aceb40c60c0a3f64e622b7` on `main`. A directly awaited helper can finish two independently materialized batches and can return between them. It reports `DS2047` when an immutable condition skips the second reader and its writers but still continues to Invoke. [#45](https://github.com/gajo357/dsharplang/issues/45) [#676](https://github.com/gajo357/dsharplang/pull/676) [#679](https://github.com/gajo357/dsharplang/pull/679)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, check a pure conditional in the second-stage slot after the first batch. One arm is empty Unit. The other binds a completed reader and finishes a loop whose list or record field comes from that binding. Keep the binding lexical to its arm and reuse the existing per-item ownership proof. The existing inter-batch guard and original request and literal checks still apply.
+2. Add `tests/features/ActorHelperOptionalSecondBatchTests.cs` and update implementation status. The iteration, lifetime, async and ordinary interface prerequisites are implemented. [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Bypass the second acquisition while continuing to Invoke | Both condition polarities can skip a would-fault second reader. Selected empty lists still acquire and release their reader. Continuing paths await one Invoke with the original request. |
+| Keep first and second effects ordered | First-batch failures prevent selection and acquisition. A selected second reader and each writer finish release before Invoke. A checked inter-batch return still precedes the optional work. |
+| Require pure selection and real separately owned work | Reject effectful conditions, both-empty or both-active arms, changed or aliased sources, missing owned work, live waits, extra stages and altered helper or Invoke input. |
+
+Compare exact landed and candidate CLI output and run generated ownership regressions. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified archives using SDK 11.0.100. Repeat the new case three times with fixture cleanup, compare retained test identities, and attempt exact-base runtime isolation and the runtime failure and recovery pilot. Registry/provider binding and legacy fixture migration track their prerequisites separately. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+### Optional second helper batch verification
+
+- The exact landed CLI accepted the direct, ordinary relay and unconditional helper controls. Both optional second-batch helpers reported `DS2047`. The candidate accepted all five and passed seven focused generated cases.
+- The generated host exercised twelve continuing Invokes, one guarded return and twenty-one resource fault paths. Skipped second batches bypassed a would-fault reader, and selected empty batches still opened and released theirs. Fifteen rejected sources retained located condition, provenance, ownership and helper diagnostics.
+- Standalone compiler verification passed 18 baseline and 583 feature cases across guarded partitions of 332 and 251. All 582 prior identities remained, and the new case passed three further runs with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with every prior identity retained.
+- Bootstrap, whitespace, documentation checks for 260 files and 683 local links, and all 130 unchanged trusted automation checks passed. Trusted automation ran before compiler feature builds. The pinned SDK image configuration returned `Forbidden` before trusted compiler isolation, exact-base runtime isolation and the runtime failure and recovery pilot.
+
 ## Return a typed outcome between completed batches in an actor helper
 
 Base `65f04c3778a36f36898bb96446bc2abe45aaa30f` on `main`. The directly awaited helper can complete two owned batches and can return after releasing the second reader. When a decision depends on finishing the first batch, acquiring the second reader can be unnecessary. A direct Handle accepts the pure return guard after the first batch and before the next acquisition. Both typed helper forms report `DS2047`. The ownership, iteration, projection and typed guard prerequisites are implemented. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#676](https://github.com/gajo357/dsharplang/pull/676) [#677](https://github.com/gajo357/dsharplang/pull/677) [#678](https://github.com/gajo357/dsharplang/pull/678)

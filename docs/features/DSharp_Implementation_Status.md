@@ -1001,6 +1001,9 @@ The helper can also return a typed outcome after the first writer batch
 finishes and before the second reader opens. Generated tests check that the
 first batch's failures take precedence and that a continuing path retains
 the independently checked second batch.
+After the first batch, the helper can use an immutable condition to select
+the second reader and its writer loop or skip both. Either continuing path
+can await Invoke with the original request.
 A Handle can complete one braced Unit scope before its final directly awaited
 same-actor helper call. Generated tests verify release before the helper's
 separate scope and failure before the target Invoke.

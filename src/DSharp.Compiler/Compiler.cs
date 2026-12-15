@@ -8675,6 +8675,39 @@ public static class Binder
                         statements[next] is BoundExpressionStatement guard && PureActorReturnGuard(guard.Expression, allowed)
                         ? next + 1 : next;
 
+                    bool CheckedBatchArm(BoundBlock arm)
+                    {
+                        if (arm is not { CanComplete: true, EvaluateResult: true, Locals: [_],
+                            Statements: [BoundLetStatement reader], Result: BoundFor loop } ||
+                            !CheckedOwnedLocal(reader) || MaterializedLoopSource(loop) != reader.Local.Name)
+                            return false;
+
+                        var armData = new HashSet<string>(allowed, StringComparer.Ordinal) { reader.Local.Name };
+                        return CompletedOwnedStatement(loop, armData);
+                    }
+
+                    bool CheckedSecondStage(int next)
+                    {
+                        if (statements.Count == next + 1 && statements[next] is BoundExpressionStatement
+                            { Expression: BoundIf { Type: "Unit" } selection })
+                            return PureActorData(selection.Condition, allowed) &&
+                                (EmptyUnit(selection.Then) && CheckedBatchArm(selection.Else) ||
+                                 CheckedBatchArm(selection.Then) && EmptyUnit(selection.Else));
+
+                        if (statements.Count == next || statements[next] is not BoundLetStatement second ||
+                            !CheckedOwnedLocal(second)) return false;
+
+                        allowed.Add(second.Local.Name);
+                        // Only the newly completed reader supplies the next batch source.
+                        materialized.Clear();
+                        materialized.Add(second.Local.Name);
+                        next = ConsumeReturnGuard(ConsumeMaterializedProjections(next + 1));
+                        return statements.Count == next + 1 &&
+                            statements[next] is BoundExpressionStatement { Expression: BoundFor secondBatch } &&
+                            MaterializedLoopSource(secondBatch) is { } source && materialized.Contains(source) &&
+                            CompletedOwnedStatement(secondBatch, allowed);
+                    }
+
                     var next = ConsumeMaterializedProjections(1);
                     var hasProjections = next > 1;
                     next = ConsumeReturnGuard(next);
@@ -8685,23 +8718,8 @@ public static class Binder
                             !CompletedOwnedStatement(firstBatch, allowed))
                             Fail("DS2047", helper.Name, error);
                         next++;
-                        if (statements.Count > next)
-                        {
-                            next = ConsumeReturnGuard(next);
-                            if (statements.Count == next || statements[next] is not BoundLetStatement second ||
-                                !CheckedOwnedLocal(second))
-                                Fail("DS2047", helper.Name, error);
-                            allowed.Add(second.Local.Name);
-                            // Only the newly completed reader supplies the next batch source.
-                            materialized.Clear();
-                            materialized.Add(second.Local.Name);
-                            next = ConsumeReturnGuard(ConsumeMaterializedProjections(next + 1));
-                            if (statements.Count != next + 1 ||
-                                statements[next] is not BoundExpressionStatement { Expression: BoundFor secondBatch } ||
-                                MaterializedLoopSource(secondBatch) is not { } secondSource || !materialized.Contains(secondSource) ||
-                                !CompletedOwnedStatement(secondBatch, allowed))
-                                Fail("DS2047", helper.Name, error);
-                        }
+                        if (statements.Count > next && !CheckedSecondStage(ConsumeReturnGuard(next)))
+                            Fail("DS2047", helper.Name, error);
                     }
                     else if (hasProjections || statements.Count > next)
                     {
