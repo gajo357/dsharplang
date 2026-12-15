@@ -8661,8 +8661,8 @@ public static class Binder
                         if (statements.Count != next + 1) Fail("DS2047", helper.Name, error);
                         if (statements[next] is BoundLetStatement receipt && CheckedOwnedLocal(receipt))
                             allowed.Add(receipt.Local.Name);
-                        else if (statements[next] is not BoundExpressionStatement { Expression: BoundUsing { Type: "Unit" } scope } ||
-                            !FinishedActorResourceOperation(scope, allowed))
+                        else if (statements[next] is not BoundExpressionStatement action ||
+                            !CompletedOwnedUnitStatement(action.Expression, allowed, allowBranchSequence: false))
                             Fail("DS2047", helper.Name, error);
                     }
                 }
