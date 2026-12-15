@@ -8430,22 +8430,10 @@ public static class Binder
                     if ((hasCompletedBinding || reader is BoundTupleItem) && PureActorData(reader, allowed))
                     {
                         allowed.Add(read.Local.Name);
-                        if (reader is BoundTupleItem ||
-                            (read.Local.IsTupleDestructuringTemporary && reader is BoundFieldAccess))
+                        if (IsMaterializedTupleProjection(read.Local, reader, materialized))
                         {
-                            // A destructuring temporary can hold the projected tuple for one evaluation.
-                            var projected = reader;
-                            while (true)
-                            {
-                                if (projected is BoundTupleItem nested) projected = nested.Tuple;
-                                else if (projected is BoundFieldAccess field) projected = field.Receiver;
-                                else break;
-                            }
-                            if (projected is BoundReference root && materialized.Contains(root.Name))
-                            {
-                                materialized.Add(read.Local.Name);
-                                continue;
-                            }
+                            materialized.Add(read.Local.Name);
+                            continue;
                         }
                         materialized.Clear();
                         continue;
@@ -8477,6 +8465,19 @@ public static class Binder
                 var source = batch.Source;
                 while (source is BoundFieldAccess field) source = field.Receiver;
                 return (source as BoundReference)?.Name;
+            }
+
+            static bool IsMaterializedTupleProjection(BoundLocal local, BoundExpression value, ISet<string> materialized)
+            {
+                // A compiler-created destructuring temporary holds the projected tuple for one evaluation.
+                if (value is not BoundTupleItem && !(local.IsTupleDestructuringTemporary && value is BoundFieldAccess))
+                    return false;
+                while (true)
+                {
+                    if (value is BoundTupleItem item) value = item.Tuple;
+                    else if (value is BoundFieldAccess field) value = field.Receiver;
+                    else return value is BoundReference root && materialized.Contains(root.Name);
+                }
             }
 
             bool CompletedOwnedBinding(BoundExpression value, ISet<string> allowed, bool allowBranchSequence)
@@ -8656,19 +8657,30 @@ public static class Binder
                     if (statements is not [BoundLetStatement local, ..] || !CheckedOwnedLocal(local))
                         Fail("DS2047", helper.Name, "Actor helper locals before Invoke must hold one immutable result from a completed owned scope.");
                     allowed.Add(local.Local.Name);
+                    var materialized = new HashSet<string>(StringComparer.Ordinal) { local.Local.Name };
                     var next = 1;
+                    while (statements.Count > next && statements[next] is BoundLetStatement projection &&
+                        projection.Local.Expression is { } value && DataType(projection.Local.Type) &&
+                        PureActorData(value, allowed) && IsMaterializedTupleProjection(projection.Local, value, materialized))
+                    {
+                        materialized.Add(projection.Local.Name);
+                        allowed.Add(projection.Local.Name);
+                        next++;
+                    }
+                    var hasProjections = next > 1;
                     if (statements.Count > next && statements[next] is BoundExpressionStatement guard &&
                         PureActorReturnGuard(guard.Expression, allowed)) next++;
-                    if (statements.Count > next)
+                    if (hasProjections || statements.Count > next)
                     {
                         const string error = "Actor helper may use a checked return guard and one further owned scope or materialized owned loop.";
                         if (statements.Count != next + 1) Fail("DS2047", helper.Name, error);
-                        if (statements[next] is BoundLetStatement receipt && CheckedOwnedLocal(receipt))
+                        if (!hasProjections && statements[next] is BoundLetStatement receipt && CheckedOwnedLocal(receipt))
                             allowed.Add(receipt.Local.Name);
                         else if (statements[next] is not BoundExpressionStatement action || !(action.Expression switch
                         {
-                            BoundFor batch => MaterializedLoopSource(batch) == local.Local.Name && CompletedOwnedStatement(batch, allowed),
-                            _ => CompletedOwnedUnitStatement(action.Expression, allowed, allowBranchSequence: false)
+                            BoundFor batch => MaterializedLoopSource(batch) is { } source && materialized.Contains(source) &&
+                                CompletedOwnedStatement(batch, allowed),
+                            _ => !hasProjections && CompletedOwnedUnitStatement(action.Expression, allowed, allowBranchSequence: false)
                         }))
                             Fail("DS2047", helper.Name, error);
                     }
