@@ -8401,7 +8401,7 @@ public static class Binder
                 if (statements is not [BoundLetStatement, .., BoundExpressionStatement next])
                     return false;
 
-                string? previousBinding = null;
+                var materialized = new HashSet<string>(StringComparer.Ordinal);
                 var hasCompletedBinding = false;
                 foreach (var preparation in statements.Take(statements.Count - 1))
                 {
@@ -8411,27 +8411,37 @@ public static class Binder
                             ? FinishedActorResourceOperation(scope, allowed)
                             : hasCompletedBinding && PureActorReturnGuard(action.Expression, allowed);
                         if (!checkedAction) return false;
-                        previousBinding = null;
+                        materialized.Clear();
                         continue;
                     }
 
                     if (preparation is not BoundLetStatement read || read.Local.Expression is not { } reader ||
                         !DataType(read.Local.Type)) return false;
 
-                    // Tuple projections and values derived after a completed
-                    // scope do not supply the immediately materialized list.
                     if ((hasCompletedBinding || reader is BoundTupleItem) && PureActorData(reader, allowed))
                     {
                         allowed.Add(read.Local.Name);
-                        previousBinding = null;
+                        if (reader is BoundTupleItem item)
+                        {
+                            // Destructuring projects directly from the released tuple.
+                            var tuple = item.Tuple;
+                            while (tuple is BoundTupleItem nested) tuple = nested.Tuple;
+                            if (tuple is BoundReference root && materialized.Contains(root.Name))
+                            {
+                                materialized.Add(read.Local.Name);
+                                continue;
+                            }
+                        }
+                        materialized.Clear();
                         continue;
                     }
 
                     if (!CompletedOwnedBinding(reader, allowed, allowBranchSequence: false)) return false;
 
                     // Later work can use the immutable result once the producing scope releases.
-                    previousBinding = read.Local.Name;
-                    allowed.Add(previousBinding);
+                    materialized.Clear();
+                    materialized.Add(read.Local.Name);
+                    allowed.Add(read.Local.Name);
                     hasCompletedBinding = true;
                 }
 
@@ -8441,7 +8451,7 @@ public static class Binder
                     // Its source still comes from the immediately completed scope.
                     var source = loop.Source;
                     while (source is BoundFieldAccess field) source = field.Receiver;
-                    if (source is not BoundReference local || local.Name != previousBinding) return false;
+                    if (source is not BoundReference local || !materialized.Contains(local.Name)) return false;
                 }
                 return CompletedOwnedStatement(next.Expression, allowed,
                     allowEarlyReturn: hasCompletedBinding && next.Expression is BoundIf);

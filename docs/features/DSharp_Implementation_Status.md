@@ -839,6 +839,10 @@ A checked per-item loop can also take its list from a nested immutable field of
 the immediately completed reader's record. Generated direct and relayed handlers
 check that the reader releases before any writer acquires and that the original
 request reaches Invoke after successful processing.
+An ordinary Invoke relay can also follow a checked per-item loop over a list
+unpacked from the immediately completed reader's tuple. Generated execution
+passes the list and sibling immutable metadata to separate writers after
+release, and keeps the original request at the relay boundary.
 A Handle can pass a completed read's immutable value into a separate braced
 Unit write scope before its ordinary Invoke relay. The writer can propagate a
 typed error after release. A release fault takes precedence, and either outcome
