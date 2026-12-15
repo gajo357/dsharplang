@@ -1,5 +1,20 @@
 # Issue 45: Scoped resource lifetime
 
+## Route a second helper batch using released first-reader data
+
+Base `542dbc810502915975cfce71a4a63d45441003fd` on `main`. A directly awaited helper can finish a first reader and writer loop before checking a second required or conditional batch. Immutable locals are accepted between batches when the first batch is optional. A required first batch already permits direct conditions on released data, but deriving an immutable second-reader input or selector after that batch reports `DS2047`. Keep the first list linked to its completed reader and the second list linked to its own reader. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#685](https://github.com/gajo357/dsharplang/pull/685)
+
+1. Reuse the pure immutable local proof at the start of the checked second stage in `src/DSharp.Compiler/Compiler.cs`. Keep the optional inter-batch typed guard, fresh second-reader list provenance, first-batch cleanup, conditional skip and original Invoke checks.
+2. Add `tests/features/ActorHelperRequiredBatchDataTests.cs` and record the executed behavior in implementation status. The change uses existing syntax and runtime interfaces. Production binding and service fixture migration remain with their existing owners. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Finish the first batch before deciding later work | Reproduce direct selector and guard controls and both derived forms on the exact landed compiler. Run generated helpers with a released reader's immutable routing value and verify first-reader and first-writer cleanup failures take precedence. |
+| Keep the required or selected second work separately checked | Exercise derived acquisition, skipping a deliberately faulting second reader, typed returns before acquisition, and original-request Invoke after continuing work releases. |
+| Preserve data and ownership boundaries | Reject effects or waits in common inputs, first-list reuse, nonempty alternative work and changed same-type Invoke messages. Retain earlier optional-first coverage. |
+
+Run exact base and candidate probes, focused generated tests, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` from byte-verified external archives with SDK `11.0.100`. Compare guarded TRX identities and repeat the new case three times with fixture cleanup. Attempt the exact-base runtime isolation and runtime verifier pilot.
+
 ## Derive immutable inputs after the optional first helper batch
 
 Base `8ce3a1a934dc20a0a53d668e22fe6734e530d76d` on `main`. A directly awaited actor helper can skip its first reader and writers and check a typed return guard before its required second reader. The guarded form fails with `DS2047` if the common path computes immutable inputs for the guard and the required reader first. Direct Handle already checks pure immutable locals. The checked optional batch, independently required second batch and typed return prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#683](https://github.com/gajo357/dsharplang/pull/683) [#684](https://github.com/gajo357/dsharplang/pull/684)
