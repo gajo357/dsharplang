@@ -1,5 +1,20 @@
 # Issue 45: Scoped resource lifetime
 
+## Skip the first batch while keeping the second batch required
+
+Base `e02d06c444192c8e4873d608a0c3107c0fc31d05` on `main`. A directly awaited actor helper can run two reader/writer batches in order and conditionally skip the second. It reports `DS2047` when either arm placement skips the first batch while a separately checked second reader still always runs on continuation. The direct ownership, branch, iteration and helper prerequisites are implemented. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#680](https://github.com/gajo357/dsharplang/pull/680) [#682](https://github.com/gajo357/dsharplang/pull/682)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the checked optional reader/writer selection as the first statement of a directly awaited helper. Require the following linear batch to acquire its own reader and complete its checked writer loop on continuation. Keep the first reader and its projections in the selected arm. Preserve the original request and the existing pre-Invoke ownership proof.
+2. Add `tests/features/ActorHelperOptionalFirstBatchTests.cs` and update compiler implementation status. Use the existing D# syntax and runtime ABI. Production resource bindings and legacy migration retain their own prerequisites. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| An unused batch acquires nothing | Compare exact base and candidate checks in both arm positions. Generated execution skips a would-fault first acquisition while the required second batch completes and reaches Invoke. |
+| Later required owned work and release remain ordered | Exercise selected and skipped first batches, a fault at the required second reader, its checked early-return guard, and resource and cleanup precedence. Verify continuing paths await exactly one Invoke with the original request. |
+| Keep conditional branches lexical and checked | Reject two optional batches, absent required writers, impure selection, reused sources, exposed branch locals, live waits and changed arguments. |
+
+Run the exact base and candidate probes and focused generated cases, followed by `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` using byte-verified external archives and SDK `11.0.100`. Compare all prior test identities and repeat the new case three times with fixture cleanup. Attempt exact-base runtime isolation and the runtime failure and recovery pilot.
+
 ## Check a return guard after the selected second reader releases
 
 Base `9dd13f4567351d781427a4dfb66a4dda308fb0b5` on `main`. An awaited same-actor helper can already process a checked first batch and select or skip a second batch. Its unconditional second batch accepts a typed return guard after the reader releases. Both selected arm positions currently report `DS2047` when the helper makes this decision from the selected reader's immutable result before opening writers. The two helper controls reproduce the difference on the exact landed compiler. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#681](https://github.com/gajo357/dsharplang/pull/681)
