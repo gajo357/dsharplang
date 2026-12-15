@@ -1,5 +1,20 @@
 # Issue 45: Scoped resource lifetime
 
+## Check a typed return guard after the second reader releases in an actor helper
+
+Base `0bfb9dcc81345c1db9d561e3e67431b2503c325a` on `main`. A direct Handle can return a typed outcome using projections from its newly released second reader. A directly awaited helper can run both checked batches and use a pure guard after the first reader, but reports `DS2047` when a guard uses the second reader's data before its writers. [#45](https://github.com/gajo357/dsharplang/issues/45) [#676](https://github.com/gajo357/dsharplang/pull/676) [#677](https://github.com/gajo357/dsharplang/pull/677)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, apply the same optional pure return guard proof after the second completed reader and its checked projections. Require the second batch's loop to use its own completed binding. Preserve lexical ownership, the existing first guard and the direct await, literal and original-input checks.
+2. Add `tests/features/ActorHelperSecondBatchGuardTests.cs` and record the generated acceptance evidence in implementation status. The lifetime, async, tuple and ordinary interface requirements are implemented. [#17](https://github.com/gajo357/dsharplang/issues/17) [#36](https://github.com/gajo357/dsharplang/issues/36) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Return a typed outcome from released immutable data | The second reader's projected threshold can produce a typed refusal or a derived success. Both early outcomes skip the second batch's writers and Invoke. The continuing paths complete both batches and await one Invoke with the original request. |
+| Respect ordering and cleanup | A first-batch fault prevents the second guard from running. Second reader acquisition, body and release faults precede the guard. A first guard can still finish before the second reader. |
+| Preserve the checked proof and effects boundary | Reject effectful guard conditions or arms, multiple second guards, a guard after the loop, missing owned work, aliased or reused list sources, live waits and changed helper or Invoke inputs. |
+
+Compare exact landed and candidate CLI results and run focused generated ownership cases. Repeat the new case three times with fixture cleanup, and compare retained identities. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified archives using SDK 11.0.100. Attempt exact-base runtime isolation and the runtime failure and recovery pilot. Registry/provider binding and service fixture migration have their own tracked prerequisites. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
 ## Destructure the second released reader in sequential actor helper batches
 
 Base `ba1edb23851abd1a1dc6a0ea6d8671c0f5d4425f` on `main`. The direct and ordinary relay paths accept two sequential batches when the second released reader supplies a tuple and a record field holding its immutable list and writer inputs. A directly awaited helper also supports two independent batches, and its first batch can use checked projections. The second batch still reports `DS2047` when it uses the second reader's destructured values. Sequential iteration, tuple destructuring, async and lifetime requirements are implemented. [#45](https://github.com/gajo357/dsharplang/issues/45) [#36](https://github.com/gajo357/dsharplang/issues/36) [#39](https://github.com/gajo357/dsharplang/issues/39) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#667](https://github.com/gajo357/dsharplang/pull/667) [#675](https://github.com/gajo357/dsharplang/pull/675) [#676](https://github.com/gajo357/dsharplang/pull/676)
