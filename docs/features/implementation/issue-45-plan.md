@@ -15,6 +15,13 @@ Base `5875844969b5c5904c639424ba1c45e7303da5f9` on `main`. A directly awaited sa
 
 Compare exact landed controls and candidate CLI output for both helper guard polarities. Run generated ownership cases, repeat the new fixture three times, check fixture cleanup, and compare prior guarded test identities. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives with SDK 11.0.100. Attempt exact-base runtime isolation and the failure and recovery pilot. Production provider binding and service fixture migration remain separate. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
 
+### Actor helper return guard verification
+
+- The exact landed CLI accepted the guarded direct Handle and the unguarded helper. Both helper guard polarities reported `DS2047`. The candidate accepted all four fixtures. The new generated test and four neighboring ownership tests passed.
+- Four continuing paths awaited one Invoke and forwarded its exact result. Two early outcomes preserved the typed refusal and zero success after release. Ten resource fault paths checked acquisition, operation and cleanup ordering, including cleanup replacing either early outcome. Ten located rejections retained ownership, return and unchanged helper input restrictions.
+- Standalone compiler verification passed 18 baseline and 572 feature cases in guarded partitions of 321 and 251. All 571 prior feature identities remained. The new fixture passed three further runs and removed its temporary files. Runtime verification passed 2 baseline and 517 feature cases with every prior identity retained.
+- Bootstrap, whitespace, 260 documentation files and 683 local links, and all 130 trusted automation cases passed. Local trusted isolation, exact-base runtime isolation and the candidate failure and recovery pilot encountered `Forbidden` acquiring the pinned SDK image before isolated execution. Hosted verification supplies the remaining exact-head evidence.
+
 ## Check standalone return guards before a direct Invoke
 
 Base `380a7fe78ff8010c2de89f6ceeca79a63617cad6` on `main`. An ordinary relay accepts standalone immutable return guards after a checked reader releases. The same Handle reports DS2047 when it awaits Invoke directly. A reader can return a typed refusal or a completed immutable value before entering shared validator and writer scopes. [#45](https://github.com/gajo357/dsharplang/issues/45) [#649](https://github.com/gajo357/dsharplang/pull/649)
