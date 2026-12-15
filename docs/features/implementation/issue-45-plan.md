@@ -1,5 +1,20 @@
 # Issue 45: Scoped resource lifetime
 
+## Check a post-reader return guard in a directly awaited actor helper
+
+Base `5875844969b5c5904c639424ba1c45e7303da5f9` on `main`. A directly awaited same-actor helper can bind one immutable result from a completed reader and then Invoke with the original request. A direct Handle can return a checked typed outcome after the corresponding release. The helper now reports `DS2047` when the same pure guard follows its own completed reader. [#45](https://github.com/gajo357/dsharplang/issues/45) [#631](https://github.com/gajo357/dsharplang/pull/631) [#632](https://github.com/gajo357/dsharplang/pull/632) [#668](https://github.com/gajo357/dsharplang/pull/668)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, let the helper's one checked immutable scope binding supply a following pure return guard. Reuse the same immutable-condition, return and empty-branch check as the direct Handle. Keep the helper's direct-await, literal argument and original-request rules.
+2. Add `tests/features/ActorHelperReturnGuardTests.cs` and update implementation status. The async, lifetime and ordinary interface prerequisites are implemented. [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Release before returning or waiting | A directly awaited helper returns the original typed failure or a zero business success after the reader releases. Continuing paths await one Invoke with the original request and forward its result. |
+| Retain fault and cleanup precedence | Acquisition failure releases nothing. Reader operation and cleanup faults prevent the guard from returning or invoking, and release failure supersedes a pending result. |
+| Preserve helper and actor boundary guards | Reject a guard before the reader, effectful guard conditions or branches, unrelated extra statements, live Invoke and changed helper or Invoke inputs. |
+
+Compare exact landed controls and candidate CLI output for both helper guard polarities. Run generated ownership cases, repeat the new fixture three times, check fixture cleanup, and compare prior guarded test identities. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives with SDK 11.0.100. Attempt exact-base runtime isolation and the failure and recovery pilot. Production provider binding and service fixture migration remain separate. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
 ## Check standalone return guards before a direct Invoke
 
 Base `380a7fe78ff8010c2de89f6ceeca79a63617cad6` on `main`. An ordinary relay accepts standalone immutable return guards after a checked reader releases. The same Handle reports DS2047 when it awaits Invoke directly. A reader can return a typed refusal or a completed immutable value before entering shared validator and writer scopes. [#45](https://github.com/gajo357/dsharplang/issues/45) [#649](https://github.com/gajo357/dsharplang/pull/649)
