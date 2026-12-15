@@ -8413,9 +8413,12 @@ public static class Binder
                 {
                     if (preparation is BoundExpressionStatement action)
                     {
-                        var checkedAction = action.Expression is BoundUsing { Type: "Unit" } scope
-                            ? FinishedActorResourceOperation(scope, allowed)
-                            : hasCompletedBinding && PureActorReturnGuard(action.Expression, allowed);
+                        var checkedAction = action.Expression switch
+                        {
+                            BoundUsing { Type: "Unit" } scope => FinishedActorResourceOperation(scope, allowed),
+                            BoundFor batch when next.Expression is BoundFor => CompletedMaterializedLoop(batch),
+                            _ => hasCompletedBinding && PureActorReturnGuard(action.Expression, allowed)
+                        };
                         if (!checkedAction) return false;
                         materialized.Clear();
                         continue;
@@ -8457,16 +8460,19 @@ public static class Binder
                     hasCompletedBinding = true;
                 }
 
-                if (next.Expression is BoundFor loop)
+                if (next.Expression is BoundFor loop) return CompletedMaterializedLoop(loop);
+                return CompletedOwnedStatement(next.Expression, allowed,
+                    allowEarlyReturn: hasCompletedBinding && next.Expression is BoundIf);
+
+                bool CompletedMaterializedLoop(BoundFor batch)
                 {
                     // The loop proof checks the field path's immutable types.
                     // Its source still comes from the immediately completed scope.
-                    var source = loop.Source;
+                    var source = batch.Source;
                     while (source is BoundFieldAccess field) source = field.Receiver;
-                    if (source is not BoundReference local || !materialized.Contains(local.Name)) return false;
+                    return source is BoundReference local && materialized.Contains(local.Name) &&
+                        CompletedOwnedStatement(batch, allowed);
                 }
-                return CompletedOwnedStatement(next.Expression, allowed,
-                    allowEarlyReturn: hasCompletedBinding && next.Expression is BoundIf);
             }
 
             bool CompletedOwnedBinding(BoundExpression value, ISet<string> allowed, bool allowBranchSequence)

@@ -1,5 +1,27 @@
 # Issue 45: Scoped resource lifetime
 
+## Complete independently materialized batches before an Invoke relay
+
+Base `dd02a349e0c282219dc48588ac7151878349e2ad` on `main`. A checked Handle can process one completed reader's immutable list before an ordinary Invoke relay, and can process two successive lists before direct Invoke. The same two successive batches report `DS2047` before the relay. Each list has its own completed reader and each item has a separate writer. The second reader starts after the first batch has finished. [#45](https://github.com/gajo357/dsharplang/issues/45) [#641](https://github.com/gajo357/dsharplang/pull/641) [#664](https://github.com/gajo357/dsharplang/pull/664) [#666](https://github.com/gajo357/dsharplang/pull/666)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the existing materialized loop check for preceding batch statements in an ordinary relay prefix whose final preparation is a checked batch. Consume the relation to each completed reader after its checked loop. Keep each loop's ownership, immutable data and cleanup checks. Keep the original request and literal relay argument checks.
+2. Add `tests/features/SequentialBatchRelayTests.cs` and update implementation status. Sequential iteration, async, ordinary interfaces and scoped ownership are implemented. [#39](https://github.com/gajo357/dsharplang/issues/39) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Release every scope before later work and the actor wait | Direct and ordinary relay handlers process two independent reader results and per-item writes. Empty and populated combinations await one Invoke with the original request. |
+| Preserve order and exception precedence | Distinct first batch reader and writer failures stop the next reader. Second batch failures prevent Invoke. A cleanup fault wins over the pending operation fault. |
+| Keep the checked source and actor boundary | Reject reuse of a previous list, request-supplied lists, unchecked or empty work, live waits and changed relay arguments. |
+
+Compare exact landed and candidate CLI controls and run the generated fixture with neighboring ownership cases. Repeat the new case three times and verify fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives with SDK 11.0.100. Compare prior guarded cases and attempt exact-base runtime isolation and the failure and recovery pilot. Production provider binding and service fixture migration remain separate. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+### Sequential batch relay verification
+
+- The exact landed CLI accepted the single relayed batch and two direct batches. It reported `DS2047` for the same two-batch sequence through an ordinary relay. The candidate accepted all three. The new generated case and four neighboring cases passed.
+- Eight successful generated paths covered all empty and populated combinations, with separate writers using each reader's list and original request forwarding through one awaited Invoke. Sixteen fault paths checked reader and writer acquisition, release ordering and cleanup precedence across both batches. Eight located rejections kept the source, ownership and relay guards.
+- Standalone compiler verification passed 18 baseline and 570 feature cases across guarded partitions of 319 and 251. All 569 prior identities remained. The new case passed three further runs and removed its temporary fixtures. Runtime verification passed 2 baseline and 517 feature cases with every prior identity retained.
+- Bootstrap, whitespace, 260 documentation files and 683 local links, and all 130 trusted automation cases passed. Local trusted isolation, exact-base runtime isolation and the candidate failure and recovery pilot encountered `Forbidden` acquiring the pinned SDK image before isolated execution. Hosted verification supplies the remaining exact-head evidence.
+
 ## Preserve released batch data through record and tuple projections
 
 Base `30a7addb8fc8697d48f894e51c3304d6ae2fd2d7` on `main`. A reader can return a page and an origin value as a tuple, with the page holding a nested tuple for its items and write limit. Direct Handle can destructure the page's tuple and complete checked writes. The ordinary relay loses the owned-source proof at the intervening record fields, even though every component comes from the released reader. [#45](https://github.com/gajo357/dsharplang/issues/45) [#664](https://github.com/gajo357/dsharplang/pull/664) [#665](https://github.com/gajo357/dsharplang/pull/665)

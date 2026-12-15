@@ -835,6 +835,10 @@ A Handle can also materialize a list in one completed reader scope, then use the
 immutable binding as the source of a checked per-item loop before its ordinary
 Invoke relay. Generated execution checks release before later acquisitions and
 keeps the original request at the relay boundary.
+An ordinary Invoke relay can follow successive checked batches. Each batch
+gets its own immutable list from a completed reader, and its per-item writers
+finish before the next reader starts. The relay forwards the original request
+after the final batch succeeds.
 A checked per-item loop can also take its list from a nested immutable field of
 the immediately completed reader's record. Generated direct and relayed handlers
 check that the reader releases before any writer acquires and that the original
