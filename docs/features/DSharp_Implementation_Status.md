@@ -964,6 +964,10 @@ The Handle forwards the unchanged input and any primitive literal arguments.
 A checked guard in that helper can return a typed outcome after the reader
 releases. Its continuing branch still awaits Invoke under the existing
 immutable message and input forwarding rules.
+The helper can apply postfix `?` to the completed reader scope. Generated tests
+verify that a typed refusal returns after release and skips Invoke, release
+failure takes precedence, and a successful value can supply a pure guard or a
+distinct target message.
 A Handle can complete one braced Unit scope before its final directly awaited
 same-actor helper call. Generated tests verify release before the helper's
 separate scope and failure before the target Invoke.

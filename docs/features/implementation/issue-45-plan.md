@@ -1,5 +1,27 @@
 # Issue 45: Scoped resource lifetime
 
+## Propagate a checked reader Result after release in an actor helper
+
+Base `48211471c2a99d6939fa45f44f01c1f72fa89c07` on `main`. Direct Handle and ordinary relays can propagate the typed result of a completed braced reader scope with postfix `?`. A directly awaited same-actor helper accepts the equivalent owned binding with propagation inside the scope, but applying `?` to the completed scope reports `DS2047`. [#45](https://github.com/gajo357/dsharplang/issues/45) [#650](https://github.com/gajo357/dsharplang/pull/650) [#669](https://github.com/gajo357/dsharplang/pull/669)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, apply the shared completed owned binding check to the helper's single immutable local. Preserve the direct-await and literal argument restrictions, the pure return guard proof, the original request requirement for a same-type Invoke and the closed ownership boundary.
+2. Add `tests/features/ActorHelperOwnedResultTests.cs` and update implementation status. The lifetime, async and ordinary interface prerequisites are implemented. [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Propagate an owned reader result only after release | Preserve the typed business error and skip Invoke. A successful immutable value can form a different target contract or feed a pure return guard before forwarding the original request. |
+| Preserve cleanup and failure ordering | Failed acquisition releases nothing. Body failures prevent Invoke, and a release failure supersedes either the body failure or the pending result. |
+| Preserve helper and actor boundary checks | Reject deferred operation, incompatible error type, unchecked factory and aliases, live Invoke, altered same-type request and nonliteral helper argument. |
+
+Compare exact landed and candidate CLI results for direct propagation, the inside-scope helper control and both helper uses of the released Result. Run focused generated cases and three repeats with fixture cleanup and compare all prior identities. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives with SDK 11.0.100. Attempt exact-base runtime isolation and the failure and recovery pilot. Production provider binding and obsolete fixture migration follow their own issues. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+### Actor helper owned Result verification
+
+- The exact landed CLI accepted direct propagation and the helper with propagation inside the scope. Both helper forms applying postfix `?` after the scope reported `DS2047`. The candidate accepted all four. Six focused generated cases passed.
+- The new generated host checked four continuing paths, two typed refusals, one successful early guard, and eleven resource fault paths. It verified release precedence, distinct-contract value forwarding, original request identity, and one awaited Invoke. Eight rejected sources retained located ownership, type and helper-boundary diagnostics.
+- Standalone compiler verification passed 18 baseline and 573 feature cases in guarded partitions of 322 and 251. It retained all 572 prior feature identities. The new case passed three further runs with temporary projects removed. Runtime verification passed 2 baseline and 517 feature cases with every prior identity retained.
+- Bootstrap, whitespace, 260 documentation files and 683 local links, and all 130 unchanged trusted automation cases passed. The trusted compiler, exact-base runtime isolation and candidate runtime failure and recovery pilot received `Forbidden` while acquiring the pinned SDK image, before isolated execution.
+
 ## Check a post-reader return guard in a directly awaited actor helper
 
 Base `5875844969b5c5904c639424ba1c45e7303da5f9` on `main`. A directly awaited same-actor helper can bind one immutable result from a completed reader and then Invoke with the original request. A direct Handle can return a checked typed outcome after the corresponding release. The helper now reports `DS2047` when the same pure guard follows its own completed reader. [#45](https://github.com/gajo357/dsharplang/issues/45) [#631](https://github.com/gajo357/dsharplang/pull/631) [#632](https://github.com/gajo357/dsharplang/pull/632) [#668](https://github.com/gajo357/dsharplang/pull/668)
