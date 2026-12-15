@@ -994,6 +994,9 @@ The second batch can also destructure its own released reader's tuple and a
 nested record field for the immutable list and writer input. Generated tests
 cover projections in both batches and reject reusing the first batch's list
 or projections as the second batch source.
+The helper can use the second reader's released values in a pure return guard
+before its writer loop. Generated tests verify that a typed outcome skips the
+second batch and Invoke, and that release faults take precedence.
 A Handle can complete one braced Unit scope before its final directly awaited
 same-actor helper call. Generated tests verify release before the helper's
 separate scope and failure before the target Invoke.
