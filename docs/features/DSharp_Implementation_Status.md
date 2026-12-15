@@ -1020,6 +1020,9 @@ A pure guard can return after the optional first batch completes or is skipped,
 before acquiring the required second reader. Generated tests check that
 first-batch cleanup failures take precedence and that continuing paths still
 complete the checked second batch before Invoke.
+The common path may compute immutable locals for that guard and the required
+reader's inputs. Generated tests use a derived acquisition input in both
+arm positions and retain the second reader as the source of the writer loop.
 A Handle can complete one braced Unit scope before its final directly awaited
 same-actor helper call. Generated tests verify release before the helper's
 separate scope and failure before the target Invoke.

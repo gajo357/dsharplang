@@ -8674,6 +8674,18 @@ public static class Binder
                         PureActorReturnGuard(guard.Expression, data)
                         ? next + 1 : next;
 
+                    int ConsumePureData(int next)
+                    {
+                        while (statements.Count > next && statements[next] is BoundLetStatement binding &&
+                            binding.Local.Expression is { } value && DataType(binding.Local.Type) &&
+                            PureActorData(value, allowed))
+                        {
+                            allowed.Add(binding.Local.Name);
+                            next++;
+                        }
+                        return next;
+                    }
+
                     bool CheckedBatchArm(BoundBlock arm)
                     {
                         if (arm is not { CanComplete: true, EvaluateResult: true,
@@ -8715,7 +8727,9 @@ public static class Binder
                     }
 
                     var optionalFirstBatch = CheckedOptionalBatch(0);
-                    var readerIndex = optionalFirstBatch ? ConsumeReturnGuard(statements, 1, allowed) : 0;
+                    var readerIndex = optionalFirstBatch
+                        ? ConsumeReturnGuard(statements, ConsumePureData(1), allowed)
+                        : 0;
                     if (statements.Count <= readerIndex || statements[readerIndex] is not BoundLetStatement local ||
                         !CheckedOwnedLocal(local))
                         Fail("DS2047", helper.Name, "Actor helper locals before Invoke must hold one immutable result from a completed owned scope.");
