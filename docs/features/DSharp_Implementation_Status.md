@@ -968,6 +968,10 @@ The helper can apply postfix `?` to the completed reader scope. Generated tests
 verify that a typed refusal returns after release and skips Invoke, release
 failure takes precedence, and a successful value can supply a pure guard or a
 distinct target message.
+A directly awaited helper can use the released immutable value to acquire
+and operate a separate braced Unit writer before Invoke. The existing pure
+guard or a typed read refusal skips that acquisition. Generated tests cover
+both releases, fault precedence and original request identity at Invoke.
 A Handle can complete one braced Unit scope before its final directly awaited
 same-actor helper call. Generated tests verify release before the helper's
 separate scope and failure before the target Invoke.
