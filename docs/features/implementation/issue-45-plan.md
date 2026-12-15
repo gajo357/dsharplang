@@ -15,6 +15,13 @@ Base `37cab148991322b282b48e21dcb2ff7f555d9cb5` on `main`. A Handle and an ordin
 
 Compare exact base and candidate CLI output and run focused generated execution. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives using SDK `11.0.100`. Verify retained test identities, run the new case three further times with fixture cleanup, and attempt exact-base runtime isolation and the runtime failure and recovery pilot.
 
+### Actor helper batch projection verification
+
+- The exact landed CLI accepted the direct and ordinary relay forms and the helper's existing field-list control. Both mixed projection helpers reported `DS2047`. The candidate accepted all five forms and passed seven focused generated cases.
+- The new host exercised six continuing Invokes, one guard outcome and eighteen resource fault paths. It verified the projected list, threshold and origin, original request and reply value, and release precedence. Twelve located rejections retained the provenance, helper input and live-wait boundaries.
+- Standalone compiler verification passed 18 baseline and 578 feature cases in guarded partitions of 327 and 251. It retained all 577 prior identities and repeated the new generated case three more times with fixture cleanup. Runtime verification passed 2 baseline and 517 feature cases with all prior identities retained.
+- Bootstrap, 260 documentation files and 683 local links, all 130 unchanged trusted automation cases and whitespace checks passed. The pinned SDK image configuration returned `Forbidden` before the local trusted compiler, exact-base runtime and runtime failure and recovery checks could execute in isolation.
+
 ## Process a released immutable batch inside a directly awaited actor helper
 
 Base `6bfebb5f11ce6419b2d1d1099c44614bc6354933` on `main`. A direct Handle and an ordinary relay can use a completed reader's immutable list for separately scoped writes per item. The same preparation in a directly awaited actor helper reports `DS2047`, although its existing fixed-writer form works. [#45](https://github.com/gajo357/dsharplang/issues/45) [#641](https://github.com/gajo357/dsharplang/pull/641) [#673](https://github.com/gajo357/dsharplang/pull/673)
