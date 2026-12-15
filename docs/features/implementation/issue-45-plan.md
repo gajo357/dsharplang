@@ -1,5 +1,20 @@
 # Issue 45: Scoped resource lifetime
 
+## Destructure released reader data for a batch inside an actor helper
+
+Base `37cab148991322b282b48e21dcb2ff7f555d9cb5` on `main`. A Handle and an ordinary relay can destructure a released reader's tuple, then destructure a record field containing the immutable list and per-item writer metadata. A directly awaited same-actor helper can already iterate the reader's list or a list field. It reports `DS2047` when it uses the same destructured values before that one loop. Tuple destructuring, sequential iteration, lifetime, async and ordinary interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#36](https://github.com/gajo357/dsharplang/issues/36) [#39](https://github.com/gajo357/dsharplang/issues/39) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44) [#666](https://github.com/gajo357/dsharplang/pull/666) [#674](https://github.com/gajo357/dsharplang/pull/674)
+
+1. Share the existing materialized tuple projection check in `src/DSharp.Compiler/Compiler.cs`. Retain the released binding's provenance through the helper's checked immutable tuple components and compiler-created field tuple temporary. Require one checked loop after the projections and any current pure return guard. Preserve the active-scope wait restriction, exact same-type request, helper input and existing nonprojected preparations.
+2. Add `tests/features/ActorHelperBatchProjectionTests.cs` and update implementation status with the generated cases. This compiler slice uses existing ownership and iteration syntax, runtime ABI and test-owned resources. Production provider and legacy service fixture migration remain in their tracked areas. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Transfer only immutable data from a completed scope | Compare direct, ordinary relay and field-list helper controls with plain and guarded mixed tuple helpers. Check the writer uses the projected list, threshold and origin, and each continuing path awaits one Invoke with the unchanged request. |
+| Finish and release ownership before the actor wait | Empty lists skip the writer. The immutable guard can return before the batch, a read release failure preempts the guard, and paired resource faults prove cleanup ordering before Invoke. |
+| Preserve lexical provenance and execution limits | Reject fallback fields, named aliases, copied or unchecked inputs, an extra acquisition, projections without the required loop, live actor waits and changed or computed helper arguments. |
+
+Compare exact base and candidate CLI output and run focused generated execution. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives using SDK `11.0.100`. Verify retained test identities, run the new case three further times with fixture cleanup, and attempt exact-base runtime isolation and the runtime failure and recovery pilot.
+
 ## Process a released immutable batch inside a directly awaited actor helper
 
 Base `6bfebb5f11ce6419b2d1d1099c44614bc6354933` on `main`. A direct Handle and an ordinary relay can use a completed reader's immutable list for separately scoped writes per item. The same preparation in a directly awaited actor helper reports `DS2047`, although its existing fixed-writer form works. [#45](https://github.com/gajo357/dsharplang/issues/45) [#641](https://github.com/gajo357/dsharplang/pull/641) [#673](https://github.com/gajo357/dsharplang/pull/673)
