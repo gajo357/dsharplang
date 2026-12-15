@@ -8645,11 +8645,15 @@ public static class Binder
                 var allowed = helper.Parameters.Select(parameter => parameter.Name.Text).ToHashSet(StringComparer.Ordinal);
                 if (body.Block.Statements.Count != 0 || body.Block.Locals.Count != 0)
                 {
-                    if (body.Block.Statements is not [BoundLetStatement local] || local.Local.Expression is not { } initializer ||
+                    if (body.Block.Statements is not [BoundLetStatement local, ..] || body.Block.Statements.Count > 2 ||
+                        local.Local.Expression is not { } initializer ||
                         !DataType(local.Local.Type) || !CompletedOwnedSelection(initializer, allowed,
                             FinishedActorResourceOperation, allowBranchSequence: false))
                         Fail("DS2047", helper.Name, "Actor helper locals before Invoke must hold one immutable result from a completed owned scope.");
                     allowed.Add(local.Local.Name);
+                    if (body.Block.Statements is [_, var trailing] &&
+                        (trailing is not BoundExpressionStatement guard || !PureActorReturnGuard(guard.Expression, allowed)))
+                        Fail("DS2047", helper.Name, "Actor helper may use a checked return guard after completing its owned scope.");
                 }
                 if (body.Block.Result is not BoundAwait { Operand: BoundActorInvocation invocation } ||
                     !PureActorData(invocation.Message, allowed) ||
