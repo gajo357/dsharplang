@@ -8498,9 +8498,13 @@ public static class Binder
                     var hasCompletedBinding = false;
                     foreach (var statement in loop.Body.Statements)
                     {
-                        if (statement is BoundExpressionStatement { Expression: BoundUsing { Type: "Unit" } scope })
+                        if (statement is BoundExpressionStatement action)
                         {
-                            if (!hasCompletedBinding || !FinishedActorResourceOperation(scope, iterationData)) return false;
+                            if (!hasCompletedBinding) return false;
+                            var checkedAction = action.Expression is BoundUsing { Type: "Unit" } scope
+                                ? FinishedActorResourceOperation(scope, iterationData)
+                                : PureActorReturnGuard(action.Expression, iterationData);
+                            if (!checkedAction) return false;
                             continue;
                         }
 

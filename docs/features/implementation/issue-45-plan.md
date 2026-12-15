@@ -1,5 +1,28 @@
 # Issue 45: Scoped resource lifetime
 
+## Return from a batch item before its shared validator and writer
+
+Base `51b876a1447e16808084c9361962783419a047df` on `main`. A batch handler can return from the last conditional in an iteration after its reader releases, and it can complete separately owned validation and writing in sequence. A separate condition that returns a typed business error before this shared sequence reports DS2047, even though it uses only released reader data and has no continuing effect. [#45](https://github.com/gajo357/dsharplang/issues/45) [#640](https://github.com/gajo357/dsharplang/pull/640) [#658](https://github.com/gajo357/dsharplang/pull/658)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, apply the existing immutable early-return guard proof to per-item statements after a proven completed owned binding. The continuing arm must be empty, and the later scopes must still pass their owner, cleanup and immediate-operation checks. Keep the original request and literal relay-argument checks.
+2. Add `tests/features/BatchReturnGuardTests.cs` and update implementation status. The lifetime, immutable iteration, async and ordinary interface prerequisites are merged. [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Complete resource work before Invoke | Both direct and ordinary relay entries run the shared validator and writer for every continuing item, and await one Invoke on the original request. |
+| Preserve ownership cleanup and typed results | A business rejection returns the exact reason after reader release and before a would-fault validator, writer or later reader. Reader cleanup failure takes precedence. Later scope faults still stop work and Invoke. |
+| Bound the early exit proof | Reject guards preceding checked ownership, unproved conditions and return values, effects in the continuing arm, live waits and changed relay inputs. |
+
+Compare both exact landed CLI controls and guarded forms with the candidate. Run focused generated cases and three repeat runs with fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives on SDK 11.0.100. Compare prior test identities and attempt trusted isolated runtime verification and genuine failure and recovery. Production provider integration and obsolete fixture migration require their implemented prerequisites. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+### Batch return guard verification
+
+- Exact landed CLI accepted both unguarded controls and reported `DS2047` for the standalone return guard in both the direct and ordinary relay entry. The candidate accepted all four. Five focused generated cases passed.
+- The new host exercised four successes, four guard rejections, two validator refusals and ten resource faults across both entry forms. Guard rejections preserved the reason and skipped a would-fault validator and writer and the next item. Reader release failure won over a would-return guard, and the validator's fault and release and the writer's release retained their ordering. Six unchecked source forms retained located `DS2047` diagnostics.
+- Standalone compiler verification passed 18 baseline and 565 feature cases in guarded partitions of 315 and 250. All 564 prior feature identities remained. The new case passed three additional runs and removed its temporary projects. Standalone runtime verification passed 2 baseline and 517 feature cases with every prior identity retained.
+- After the Cloud session disconnected, all archived candidate source blobs and modes were rechecked. The interrupted second compiler partition was rerun using the original filter and the valid baseline and first partition reports.
+- Bootstrap, whitespace, documentation checks for 260 files and 683 local links, and 130 unchanged trusted automation cases passed. Local trusted verification, exact-base runtime isolation and the runtime failure and recovery pilot stopped on the pinned SDK image pull with `Forbidden` before isolation. Hosted exact-head verification supplies isolation and pilot evidence.
+
 ## Propagate a named batch reader Result after release
 
 Base `6deaa19f98bd1bca4cfe83b71f203cee77064ab0` on `main`. A batch can select an owned reader with a conditional or exhaustive match, and propagate a typed result inside the selected scope. Naming the completed selection's Result and applying `?` in a later item binding currently produces `DS2047` with either direct Invoke or an ordinary relay. This leaves no checked way to inspect a completed item's named Result as immutable data and then propagate its error after release. [#45](https://github.com/gajo357/dsharplang/issues/45) [#652](https://github.com/gajo357/dsharplang/pull/652) [#659](https://github.com/gajo357/dsharplang/pull/659) [#660](https://github.com/gajo357/dsharplang/pull/660)
