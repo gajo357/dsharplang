@@ -8715,7 +8715,7 @@ public static class Binder
                     }
 
                     var optionalFirstBatch = CheckedOptionalBatch(0);
-                    var readerIndex = optionalFirstBatch ? 1 : 0;
+                    var readerIndex = optionalFirstBatch ? ConsumeReturnGuard(statements, 1, allowed) : 0;
                     if (statements.Count <= readerIndex || statements[readerIndex] is not BoundLetStatement local ||
                         !CheckedOwnedLocal(local))
                         Fail("DS2047", helper.Name, "Actor helper locals before Invoke must hold one immutable result from a completed owned scope.");
