@@ -8435,8 +8435,14 @@ public static class Binder
                     hasCompletedBinding = true;
                 }
 
-                if (next.Expression is BoundFor loop &&
-                    (loop.Source is not BoundReference list || list.Name != previousBinding)) return false;
+                if (next.Expression is BoundFor loop)
+                {
+                    // The loop proof checks the field path's immutable types.
+                    // Its source still comes from the immediately completed scope.
+                    var source = loop.Source;
+                    while (source is BoundFieldAccess field) source = field.Receiver;
+                    if (source is not BoundReference local || local.Name != previousBinding) return false;
+                }
                 return CompletedOwnedStatement(next.Expression, allowed,
                     allowEarlyReturn: hasCompletedBinding && next.Expression is BoundIf);
             }
