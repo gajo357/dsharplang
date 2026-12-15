@@ -1,5 +1,20 @@
 # Issue 45: Scoped resource lifetime
 
+## Check standalone return guards before a direct Invoke
+
+Base `380a7fe78ff8010c2de89f6ceeca79a63617cad6` on `main`. An ordinary relay accepts standalone immutable return guards after a checked reader releases. The same Handle reports DS2047 when it awaits Invoke directly. A reader can return a typed refusal or a completed immutable value before entering shared validator and writer scopes. [#45](https://github.com/gajo357/dsharplang/issues/45) [#649](https://github.com/gajo357/dsharplang/pull/649)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the existing immutable return guard proof for direct Handle statements after a completed owned binding. Track the binding when the owned proof succeeds. Keep the empty continuing arm, checked later scopes, lexical data and direct Invoke message checks.
+2. Add `tests/features/DirectReturnGuardTests.cs` and update implementation status. Lifetime, async and interface prerequisites are implemented. [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Check early results after releasing the reader | Direct and relayed handlers return the exact typed refusal or immutable completion data and skip would-fault validator and writer acquisitions. |
+| Preserve lifetime ordering before the actor wait | Continuing paths run the shared validator and writer, await release, then await one Invoke on the proven request. Reader release faults take precedence over planned early results. |
+| Keep the condition, effects and message bounded | Reject a guard without owned provenance, unchecked conditions and return values, an effect in the continuing arm, a live actor wait, and an unproved message. |
+
+Compare exact landed and candidate CLI output for the ordinary relay and unguarded direct controls and both direct guard polarities. Run focused generated cases and three repeats of the new case and verify fixture cleanup. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives with SDK 11.0.100. Compare prior identities and attempt trusted isolation and genuine failure and recovery. Production provider integration and obsolete fixture migration require their implemented prerequisites. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
 ## Complete independently materialized batches before an Invoke relay
 
 Base `dd02a349e0c282219dc48588ac7151878349e2ad` on `main`. A checked Handle can process one completed reader's immutable list before an ordinary Invoke relay, and can process two successive lists before direct Invoke. The same two successive batches report `DS2047` before the relay. Each list has its own completed reader and each item has a separate writer. The second reader starts after the first batch has finished. [#45](https://github.com/gajo357/dsharplang/issues/45) [#641](https://github.com/gajo357/dsharplang/pull/641) [#664](https://github.com/gajo357/dsharplang/pull/664) [#666](https://github.com/gajo357/dsharplang/pull/666)
