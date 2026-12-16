@@ -1,5 +1,20 @@
 # Issue 45: Scoped resource lifetime
 
+## Prepare first-writer inputs from the released helper reader
+
+Base `1422b8590ecb0e78b953ec02740438e092f8c23a` on `main`. A directly awaited actor helper can read and release the first batch's resource, then open a separately checked writer for each item. The existing second-batch and selected-arm forms can derive immutable writer inputs. The required first batch rejects analogous pure preparation before its own writer loop with `DS2047`. Keep the first loop tied to that reader's list and all later reader and Invoke checks. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#687](https://github.com/gajo357/dsharplang/pull/687)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the pure immutable local proof after the first reader and its verified projections. The reader must release before the derived guard or first writer starts. Derived preparation requires the corresponding checked writer loop on continuation.
+2. Add `tests/features/ActorHelperFirstReaderDataTests.cs` and update implementation status. Preserve existing language syntax, live-wait and non-escape proofs, materialized list provenance and original Invoke. Production binding and service fixture migration remain with their owners. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Derive data only from immutable, released reader values | Reproduce both direct controls and both derived forms. Run generated examples using the reader's routing value to decide the first writer cleanup input and an early outcome. |
+| Keep the first writer loop checked and preserve downstream ownership | Execute continuing paths with a required or selected second batch, including a skipped second acquisition. Test reader and writer faults and cleanup precedence before any Invoke. |
+| Preserve purity, provenance and Invoke identity | Reject effects or waits in derived inputs, list aliases or unrelated lists, missing first writer work and transformed same-type Invoke requests. |
+
+Run exact base and candidate probes, focused generated tests, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` from byte-verified external archives with SDK `11.0.100`. Compare guarded TRX identities and repeat the new case three times with fixture cleanup. Attempt exact-base runtime isolation and its verifier pilot.
+
 ## Derive writer inputs after the second helper reader releases
 
 Base `9580288a8cc57e3990826160895bb1d2f1044af1` on `main`. A directly awaited actor helper can use released first-reader data to route its required or selected second reader. It already accepts a direct pure guard after that reader releases. Required and selected second stages, including a required stage after an optional first batch, report `DS2047` if the helper names immutable inputs from the second reader before checking the guard and opening its writers. The first and second reader ownership, async, iteration and ordinary interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#682](https://github.com/gajo357/dsharplang/pull/682) [#686](https://github.com/gajo357/dsharplang/pull/686)
