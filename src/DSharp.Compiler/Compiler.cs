@@ -8738,9 +8738,10 @@ public static class Binder
                         Fail("DS2047", helper.Name, "Actor helper locals before Invoke must hold one immutable result from a completed owned scope.");
                     allowed.Add(local.Local.Name);
                     materialized.Add(local.Local.Name);
-                    var next = ConsumeMaterializedProjections(statements, readerIndex + 1, allowed, materialized);
-                    var hasProjections = next > readerIndex + 1;
-                    if (optionalFirstBatch) next = ConsumePureData(statements, next, allowed);
+                    var afterProjections = ConsumeMaterializedProjections(statements, readerIndex + 1, allowed, materialized);
+                    var hasProjections = afterProjections > readerIndex + 1;
+                    var next = ConsumePureData(statements, afterProjections, allowed);
+                    var hasDerivedInputs = next > afterProjections;
                     next = ConsumeReturnGuard(statements, next, allowed);
                     const string error = "Actor helper requires checked owned work before Invoke.";
                     if (statements.Count > next && statements[next] is BoundExpressionStatement { Expression: BoundFor requiredBatch })
@@ -8753,9 +8754,9 @@ public static class Binder
                             (optionalFirstBatch || !CheckedSecondStage(next)))
                             Fail("DS2047", helper.Name, error);
                     }
-                    else if (optionalFirstBatch)
+                    else if (optionalFirstBatch || hasDerivedInputs)
                     {
-                        // Skipping the first batch still requires a separately checked reader and writer loop.
+                        // Optional first work and derived batch inputs both require a checked loop on continuation.
                         Fail("DS2047", helper.Name, error);
                     }
                     else if (hasProjections || statements.Count > next)
