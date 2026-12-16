@@ -8533,6 +8533,7 @@ public static class Binder
 
                     var iterationData = new HashSet<string>(allowed, StringComparer.Ordinal) { loop.Name };
                     var completedBindings = new Dictionary<string, BoundExpression>(StringComparer.Ordinal);
+                    string? firstOwnedBinding = null;
                     var bindings = 0;
                     var hasCompletedBinding = false;
                     foreach (var statement in loop.Body.Statements)
@@ -8541,7 +8542,7 @@ public static class Binder
                         {
                             if (!hasCompletedBinding ||
                                 !(PureActorReturnGuard(action.Expression, iterationData) ||
-                                    PropagatesCompletedUnitResult(action.Expression) ||
+                                    PropagatesCompletedResult(action.Expression, requireUnit: true) ||
                                     CompletedOwnedUnitStatement(action.Expression, iterationData, allowBranchSequence: false)))
                                 return false;
                             continue;
@@ -8550,13 +8551,11 @@ public static class Binder
                         if (statement is not BoundLetStatement binding ||
                             binding.Local.Expression is not { } initializer || !DataType(binding.Local.Type)) return false;
 
-                        // The selection holds the Result after its chosen scope has released.
-                        var propagatesSelection = initializer is BoundPropagation { Operand: BoundReference result } propagation &&
-                            completedBindings.TryGetValue(result.Name, out var source) && source is BoundIf or BoundMatch &&
-                            DataType(propagation.OperandType);
-                        if (!propagatesSelection && (!hasCompletedBinding || !PureActorData(initializer, iterationData)))
+                        if (!PropagatesCompletedResult(initializer) &&
+                            (!hasCompletedBinding || !PureActorData(initializer, iterationData)))
                         {
                             if (!CompletedOwnedBinding(initializer, iterationData, allowBranchSequence: false)) return false;
+                            firstOwnedBinding ??= binding.Local.Name;
                             if (initializer is BoundUsing or BoundIf or BoundMatch)
                                 completedBindings.Add(binding.Local.Name, initializer);
                             hasCompletedBinding = true;
@@ -8572,12 +8571,15 @@ public static class Binder
                     allowed = iterationData;
                     if (value is BoundPropagation { Type: "Unit", Operand: BoundUsing })
                         return CompletedOwnedBinding(value, allowed, allowBranchSequence: false);
-                    if (PropagatesCompletedUnitResult(value)) return true;
+                    if (PropagatesCompletedResult(value, requireUnit: true)) return true;
 
-                    // Only a binding already checked in this iteration can supply the released result.
-                    bool PropagatesCompletedUnitResult(BoundExpression expression) =>
-                        expression is BoundPropagation { Type: "Unit", Operand: BoundReference reference } propagation &&
-                        completedBindings.ContainsKey(reference.Name) && DataType(propagation.OperandType);
+                    // A named value may come from the first completed scope or a checked selection.
+                    // Unit propagation continues to use any checked completed binding in this iteration.
+                    bool PropagatesCompletedResult(BoundExpression expression, bool requireUnit = false) =>
+                        expression is BoundPropagation { Operand: BoundReference reference } propagation &&
+                        DataType(propagation.OperandType) && completedBindings.TryGetValue(reference.Name, out var source) &&
+                        (requireUnit ? propagation.Type == "Unit" :
+                            reference.Name == firstOwnedBinding || source is BoundIf or BoundMatch);
                 }
                 return CompletedOwnedUnitStatement(value, allowed, allowBranchSequence: true, allowEarlyReturn);
             }
