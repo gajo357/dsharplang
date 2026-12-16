@@ -8571,10 +8571,12 @@ public static class Binder
                         return CompletedOwnedBinding(value, allowed, allowBranchSequence: false);
                     if (value is BoundPropagation { Type: "Unit", Operand: BoundReference reference } terminal)
                     {
-                        // The iteration has already checked the scope and the resulting immutable binding.
+                        // The iteration has already proved the selected scopes and the immutable result.
+                        if (!DataType(terminal.OperandType)) return false;
+                        if (completedSelections.Contains(reference.Name)) return true;
                         var origin = loop.Body.Statements.OfType<BoundLetStatement>()
                             .LastOrDefault(statement => statement.Local.Name == reference.Name);
-                        return origin?.Local.Expression is BoundUsing && DataType(terminal.OperandType);
+                        return origin?.Local.Expression is BoundUsing;
                     }
                 }
                 return CompletedOwnedUnitStatement(value, allowed, allowBranchSequence: true, allowEarlyReturn);

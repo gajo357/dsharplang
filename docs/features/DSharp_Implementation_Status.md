@@ -793,6 +793,9 @@ An iteration can name the immutable `Result<Unit, E>` from its completed writer
 scope and propagate it as the final expression. A typed refusal returns after
 the writer releases and skips later items and Invoke. This works before direct
 Invoke, an ordinary Invoke relay, or Invoke inside a directly awaited actor helper.
+An immutable conditional or exhaustive match can select the writer that
+supplies that result. Generated tests check that the unselected writer stays
+unacquired and that the chosen writer releases before propagation.
 An item can propagate a typed Result immediately after its checked reader
 releases. A refusal skips the item's writer, the remaining items, and direct or
 relayed Invoke. A release fault takes precedence over the pending refusal.
