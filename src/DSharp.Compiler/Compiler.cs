@@ -8567,6 +8567,8 @@ public static class Binder
 
                     value = loop.Body.Result;
                     allowed = iterationData;
+                    if (value is BoundPropagation { Type: "Unit", Operand: BoundUsing })
+                        return CompletedOwnedBinding(value, allowed, allowBranchSequence: false);
                 }
                 return CompletedOwnedUnitStatement(value, allowed, allowBranchSequence: true, allowEarlyReturn);
             }

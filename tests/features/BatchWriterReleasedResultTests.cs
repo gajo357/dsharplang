@@ -1,0 +1,278 @@
+using System.Diagnostics;
+using System.Security;
+using DSharp.Compiler;
+using Xunit;
+
+namespace DSharp.Tests;
+
+public sealed class BatchWriterReleasedResultTests
+{
+    private const string Module = """
+        module Demo
+        type Request { first: int
+            second: int
+            decline: int
+            readOpen: int
+            readCleanup: int
+            writerOpen: int
+            writerCleanup: int }
+        fn request(first: int, second: int, decline: int, readOpen: int,
+            readCleanup: int, writerOpen: int, writerCleanup: int): Request {
+            Request { first = first
+                second = second
+                decline = decline
+                readOpen = readOpen
+                readCleanup = readCleanup
+                writerOpen = writerOpen
+                writerCleanup = writerCleanup }
+        }
+        fn identity(value: int): int { value }
+        fn unrelated(item: int): Result<Unit, string> { Success() }
+        fn reply(): Result<int, string> { Success(42) }
+        fn declined(result: Result<int, string>): bool {
+            match result {
+                Success(_) => false
+                Error(reason) => reason == "writer declined"
+            }
+        }
+        async fn later(value: int): int { value }
+        resource Reader(seed: int, cleanup: int) {
+            async read(first: int, second: int): List<int> {
+                if seed > 0 { [await later(first), second] } else { [] }
+            }
+            async release(): Unit {
+                let checked = 2147483647 + await later(cleanup)
+                ()
+            }
+        }
+        resource Writer(seed: int, cleanup: int) {
+            async put(item: int, decline: int): Result<Unit, string> {
+                let valid = seed / await later(item)
+                if item == decline { Error("writer declined") } else { Success() }
+            }
+            async release(): Unit {
+                let checked = 2147483647 + await later(cleanup)
+                ()
+            }
+        }
+        fn openReader(divisor: int, cleanup: int): Reader { Reader(84 / divisor, cleanup) }
+        fn openWriter(divisor: int, cleanup: int): Writer { Writer(84 / divisor, cleanup) }
+        actor Worker { Handle(message: Request): Result<int, string> { Success(message.first) } }
+        """;
+
+    private const string Read = "let items = using reader = openReader(message.readOpen, message.readCleanup) { await reader.read(message.first, message.second) }";
+    private const string Open = "using writer = openWriter(message.writerOpen, message.writerCleanup)";
+    private const string Write = "await writer.put(item, message.decline)";
+    private const string Inside = Open + " { (" + Write + ")? }";
+    private const string Outside = "(" + Open + " { " + Write + " })?";
+    private const string Invoke = "await Invoke<Worker>(message)";
+
+    private static string Batch(string writer, string source = "items") =>
+        "for item in " + source + " { " + writer + " }";
+
+    private static string Direct(string name, string writer = Outside) => $$"""
+
+        actor {{name}} { Handle(message: Request): Result<int, string> {
+            {{Read}}
+            {{Batch(writer)}}
+            {{Invoke}}
+        } }
+        """;
+
+    private static string Helper(string name, string writer = Outside, string source = "items",
+        string read = Read, string result = Invoke) => $$"""
+
+        actor {{name}} {
+            async finish(marker: int, message: Request): Result<int, string> {
+                {{read}}
+                {{Batch(writer, source)}}
+                {{result}}
+            }
+            Handle(message: Request): Result<int, string> { await finish(2, message) }
+        }
+        """;
+
+    [Fact]
+    public async Task BatchWriterRefusalPropagatesOnlyAfterTheWriterReleases()
+    {
+        const string path = "batch-writer-released-result.ds";
+        var controls = DSharpCompiler.Compile(Module + Direct("DirectControl", Inside) +
+            Helper("HelperControl", Inside), path);
+        Assert.True(controls.CSharp is not null && controls.Diagnostics.Count == 0,
+            $"Expected both inside-scope controls: {string.Join("; ", controls.Diagnostics)}");
+
+        var compiled = DSharpCompiler.Compile(Module + Direct("DirectCaller") + Helper("HelperCaller"), path);
+        Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+            $"Expected a checked Unit writer result after its scope releases: {string.Join("; ", compiled.Diagnostics)}");
+
+        string[] rejected =
+        [
+            Direct("Bad", Outside.Replace("openWriter(message.writerOpen",
+                "openWriter(identity(message.writerOpen)", StringComparison.Ordinal)),
+            Direct("Bad", Outside.Replace(Write, "let ignored = " + Invoke + "\n" + Write, StringComparison.Ordinal)),
+            Direct("Bad", "unrelated(item)?"),
+            Helper("Bad", "()"),
+            Helper("Bad", source: "[message.first]"),
+            Helper("Bad", source: "alias", read: Read + "\nlet alias = items"),
+            Helper("Bad", result: "await Invoke<Worker>(message with { first = 0 })")
+        ];
+        foreach (var source in rejected)
+        {
+            var result = DSharpCompiler.Compile(Module + source, path);
+            Assert.True(result.CSharp is null && result.Diagnostics.Any(diagnostic =>
+                diagnostic.Code == "DS2047" && diagnostic.Path == path),
+                $"Expected a located ownership diagnostic: {source}{Environment.NewLine}{string.Join("; ", result.Diagnostics)}");
+        }
+
+        var callers = new[] { "DirectCaller", "HelperCaller" }.Select(name =>
+            Assert.Single(compiled.Actors, actor => actor.Name == name)).ToArray();
+        Assert.All(callers, actor => Assert.True(actor.RequiresDispatcher));
+
+        DirectoryInfo? root = new(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "DSharp.slnx"))) root = root.Parent;
+        Assert.NotNull(root);
+        var runtime = Path.Combine(root.FullName, "src/DSharp.Runtime/bin/Release/net11.0/DSharp.Runtime.dll");
+        Assert.True(File.Exists(runtime), $"Built runtime assembly missing: {runtime}");
+
+        var directory = Directory.CreateTempSubdirectory("dsharp-batch-writer-released-result-");
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(directory.FullName, "Generated.cs"), compiled.CSharp!);
+            var names = string.Join(", ", callers.Select(actor => $"\"{actor.ImplementationName}\""));
+            await File.WriteAllTextAsync(Path.Combine(directory.FullName, "Program.cs"),
+                Host.Replace("CALLER_METHODS", names, StringComparison.Ordinal));
+            await File.WriteAllTextAsync(Path.Combine(directory.FullName, "Generated.csproj"), $"""
+                <Project Sdk="Microsoft.NET.Sdk">
+                  <PropertyGroup>
+                    <OutputType>Exe</OutputType>
+                    <TargetFramework>net11.0</TargetFramework>
+                    <ImplicitUsings>enable</ImplicitUsings>
+                    <Nullable>enable</Nullable>
+                    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+                  </PropertyGroup>
+                  <ItemGroup><Reference Include="DSharp.Runtime"><HintPath>{SecurityElement.Escape(runtime)}</HintPath></Reference></ItemGroup>
+                </Project>
+                """);
+            await File.WriteAllTextAsync(Path.Combine(directory.FullName, "global.json"),
+                """{"sdk":{"version":"11.0.100","rollForward":"disable"}}""");
+            await File.WriteAllTextAsync(Path.Combine(directory.FullName, "NuGet.Config"),
+                "<configuration><packageSources><clear/></packageSources></configuration>");
+            await Run(directory.FullName, "build", "Generated.csproj", "--configuration", "Release", "--nologo");
+            var output = await Run(directory.FullName, Path.Combine(directory.FullName, "bin/Release/net11.0/Generated.dll"));
+            Assert.Contains("Batch writer released result passed", output);
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    private static async Task<string> Run(string directory, params string[] arguments)
+    {
+        var start = new ProcessStartInfo("dotnet") { WorkingDirectory = directory, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        using var process = Process.Start(start)!;
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+        try { await process.WaitForExitAsync(timeout.Token); }
+        catch (OperationCanceledException)
+        {
+            process.Kill(entireProcessTree: true);
+            await process.WaitForExitAsync();
+            throw new TimeoutException("Generated batch writer released result host timed out.");
+        }
+        var output = await stdout + await stderr;
+        Assert.True(process.ExitCode == 0, $"Generated batch writer released result host failed: {output}");
+        return output;
+    }
+
+    private const string Host = """
+        using System.Reflection;
+        using DSharp.Runtime;
+
+        static class Program
+        {
+            static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+            static readonly MethodInfo[] Methods = typeof(Program).Assembly.GetTypes()
+                .SelectMany(type => type.GetMethods(BindingFlags.Static | BindingFlags.Public |
+                    BindingFlags.NonPublic | BindingFlags.DeclaredOnly)).ToArray();
+            static MethodInfo Find(string name) => Methods.Single(method => method.Name == name);
+            static object Call(string method, params object[] values) => Find(method).Invoke(null, values)!;
+            static object Request(int first = 3, int second = 5, int decline = -1,
+                int readOpen = 1, int readCleanup = 0, int writerOpen = 1, int writerCleanup = 0) =>
+                Call("request", first, second, decline, readOpen, readCleanup, writerOpen, writerCleanup);
+            static Task Start(MethodInfo handle, object request, Dispatcher dispatcher) =>
+                (Task)handle.Invoke(null, [dispatcher, request])!;
+            static object Result(Task task) => task.GetType().GetProperty("Result")!.GetValue(task)!;
+            static void Require(bool condition, string message) { if (!condition) throw new Exception(message); }
+
+            static async Task Main()
+            {
+                string[] names = [CALLER_METHODS];
+                foreach (var name in names)
+                {
+                    var handle = Find(name);
+                    await Accept(handle, Request());
+                    await Accept(handle, Request(readOpen: 99, writerOpen: 0, writerCleanup: 1));
+
+                    await Refuse(handle, Request(second: 0, decline: 3));
+                    await Refuse(handle, Request(decline: 5));
+
+                    await Reject<DivideByZeroException>(handle, Request(readOpen: 0, readCleanup: 1));
+                    await Reject<OverflowException>(handle, Request(readCleanup: 1, writerOpen: 0));
+                    await Reject<DivideByZeroException>(handle, Request(writerOpen: 0, writerCleanup: 1));
+                    await Reject<OverflowException>(handle, Request(decline: 3, writerCleanup: 1));
+                    await Reject<OverflowException>(handle, Request(first: 0, writerCleanup: 1));
+                    await Reject<DivideByZeroException>(handle, Request(second: 0));
+                }
+                Console.WriteLine("Batch writer released result passed");
+            }
+
+            static async Task Refuse(MethodInfo handle, object request)
+            {
+                var dispatcher = new Dispatcher(request);
+                var task = Start(handle, request, dispatcher);
+                await task.WaitAsync(Timeout);
+                Require(dispatcher.Calls == 0 && (bool)Call("declined", Result(task)),
+                    "writer refusal must propagate after release and prevent Invoke");
+            }
+
+            static async Task Accept(MethodInfo handle, object request)
+            {
+                var dispatcher = new Dispatcher(request);
+                var pending = Start(handle, request, dispatcher);
+                await dispatcher.Entered.Task.WaitAsync(Timeout);
+                Require(dispatcher.Calls == 1 && !pending.IsCompleted, "the Handle must await one Invoke");
+                var reply = Call("reply");
+                dispatcher.Reply.SetResult(reply);
+                await pending.WaitAsync(Timeout);
+                Require(ReferenceEquals(Result(pending), reply), "Invoke must forward the exact result");
+            }
+
+            static async Task Reject<T>(MethodInfo handle, object request) where T : Exception
+            {
+                var dispatcher = new Dispatcher(request);
+                try { await Start(handle, request, dispatcher).WaitAsync(Timeout); throw new Exception("expected a resource fault"); }
+                catch (T) { }
+                Require(dispatcher.Calls == 0, "a resource fault must prevent Invoke");
+            }
+        }
+
+        sealed class Dispatcher(object expected) : IActorDispatcher
+        {
+            public int Calls;
+            public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            public TaskCompletionSource<object> Reply { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            public async Task<TResult> Invoke<TMessage, TResult>(ActorRoute<TMessage, TResult> route, TMessage message)
+            {
+                Calls++;
+                if (route.Key != "Demo.Worker" || !ReferenceEquals(expected, message))
+                    throw new Exception("Invoke must retain the original request and target");
+                Entered.SetResult();
+                return (TResult)await Reply.Task;
+            }
+
+            public Task<InvocationReceipt> Dispatch<TMessage, TResult>(ActorRoute<TMessage, TResult> route, TMessage message) => throw new Exception("unexpected Dispatch");
+            public Task<PublicationReceipt> Publish<TMessage>(MessageContract<TMessage> contract, TMessage message) => throw new Exception("unexpected Publish");
+        }
+        """;
+}
