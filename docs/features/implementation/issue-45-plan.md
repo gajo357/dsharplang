@@ -1,5 +1,20 @@
 # Issue 45: Scoped resource lifetime
 
+## Propagate a named batch reader result after release
+
+Base `35d7318e40ad9059ff4543c8bf9fd50b5baafcd4` on `main`. Per-item reads can propagate the result of an inline checked `using`, or store the result of a checked conditional or exhaustive match for later propagation. A named result from a single completed reader scope instead reports `DS2047` when its immutable success value should feed a separately acquired writer. Direct Handle and ordinary awaited relay forms reproduce the rejection. The approved ownership, typed Result and resource release rules are implemented. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#661](https://github.com/gajo357/dsharplang/pull/661) [#692](https://github.com/gajo357/dsharplang/pull/692)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, use the current iteration's already checked completed-owned binding for propagation into an immutable local. Reuse the same provenance proof for a single `using` and checked selections, retaining Unit checks on statements and terminal results.
+2. Extend `tests/features/BatchCompletedResultTests.cs` with an additive execution case and update `docs/features/DSharp_Implementation_Status.md`. Reuse the existing generated host and preserve its earlier assertion bodies and fixture behaviors. Production provider binding and obsolete fixture migration remain subject to their own prerequisites. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Use a checked immutable result after release | Compare the two inline controls and named forms on exact base and candidate. Execute both writer inputs, forward the exact Invoke result and original request, and await the result. |
+| Release before the next operation | Check that typed refusal skips writer acquisition, later items and Invoke. Check reader operation and release faults, cleanup precedence, failed writer acquisition and writer cleanup precedence. |
+| Preserve ownership and provenance | Reject an alias, unrelated result, unproved acquisition, a live actor wait and a changed Invoke request. |
+
+Run the exact CLI matrix and focused generated tests, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and whitespace verification in byte-verified external archives with SDK `11.0.100`. Compare prior test identities, repeat the new case three times and check fixture cleanup. Attempt exact-base runtime isolation and its failure and recovery pilot.
+
 ## Check a released writer result before opening the next item scope
 
 Base `19ccfe2f82ba038861ca9b446f410baa85f6faef` on `main`. Checked batches can propagate a named writer's immutable `Result<Unit, E>` after release at the end of the iteration. If a second owned operation follows that check in the same iteration, direct Invoke, a same-actor helper, and an ordinary Invoke relay report `DS2047`. The batch must handle the writer's typed refusal before opening that next scope. The lifetime, typed result, async, iteration, interface, and preceding writer scopes are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#31](https://github.com/gajo357/dsharplang/issues/31) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#691](https://github.com/gajo357/dsharplang/pull/691)
