@@ -1,5 +1,20 @@
 # Issue 45: Scoped resource lifetime
 
+## Propagate per-item writer errors after the writer releases
+
+Base `e421ddf378f8ccb217e5b0b1305eb8b1de732a93` on `main`. A direct Handle or its directly awaited helper can iterate an immutable list from a released reader and propagate a typed Unit writer outcome inside the writer scope. Both otherwise equivalent batches report `DS2047` when the propagation applies to the completed scope itself. The scoped writer, immutable iteration, typed error and actor boundary prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#619](https://github.com/gajo357/dsharplang/pull/619) [#688](https://github.com/gajo357/dsharplang/pull/688)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, recognize a Unit-valued propagation as the final expression of a checked per-item loop when its operand is a checked owned scope. Reuse the completed-owned-binding proof for acquisition, receiver, immutable data and release. Preserve the list provenance, direct await, unchanged Invoke request and live-wait rules.
+2. Add `tests/features/BatchWriterReleasedResultTests.cs` and update the implementation status. Use the existing Unit, Result, scoped resource and Invoke contracts. Production resource integration and legacy fixture migration have separate prerequisites. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Release each writer before propagating its typed refusal | Compare inside-scope controls and post-release source probes. Run generated direct and helper examples through success, early error, then a release failure that takes precedence over the error. |
+| Finish or skip work in the correct order | Exercise empty lists, later items that would fault after an earlier refusal, failed acquisitions, operation faults and cleanup precedence. Continuing paths await exactly one Invoke with the original request. |
+| Keep the proof restricted to checked owned work | Reject an unrelated propagated call, an effectful acquisition, live waits, missing owned work, an unproved helper list and rewritten Invoke data. |
+
+Run exact base and proposal probes, focused generated tests, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives with SDK `11.0.100`. Compare prior identities and repeat the new test three times with fixture cleanup. Attempt exact-base runtime isolation and its failure and recovery pilot.
+
 ## Prepare first-writer inputs from the released helper reader
 
 Base `1422b8590ecb0e78b953ec02740438e092f8c23a` on `main`. A directly awaited actor helper can read and release the first batch's resource, then open a separately checked writer for each item. The existing second-batch and selected-arm forms can derive immutable writer inputs. The required first batch rejects analogous pure preparation before its own writer loop with `DS2047`. Keep the first loop tied to that reader's list and all later reader and Invoke checks. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#687](https://github.com/gajo357/dsharplang/pull/687)
