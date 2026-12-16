@@ -197,6 +197,52 @@ public sealed class BatchWriterReleasedResultTests
         await AssertGeneratedExecution(compiled, path, "DirectCaller", "HelperCaller", "RelayCaller");
     }
 
+    [Fact]
+    public async Task ReleasedBatchWriterResultGatesTheNextItemScope()
+    {
+        const string path = "batch-writer-followup.ds";
+        const string first = Open + " { " + Write + " }";
+        const string second = "using writer = openWriter(if item <= 3 { 0 } else { message.writerOpen }, message.writerCleanup) { " + Write + " }";
+        const string followup = "using audit = openWriter(if item == message.decline { 0 } else { message.writerOpen }, if message.decline == 2 { 1 } else { 0 }) { (await audit.put(item, message.decline))? }";
+        var conditional = $$"""
+            let written = if item <= 3 { {{first}} } else { {{second}} }
+            written?
+            """;
+        var matched = $$"""
+            let written = match item {
+                low when low <= 3 => {{first.Replace("item", "low", StringComparison.Ordinal)}}
+                _ => {{second}}
+            }
+            written?
+            """;
+        var module = Module + Relay;
+        var controls = DSharpCompiler.Compile(module + Direct("DirectControl", Named) + Helper("HelperControl", conditional) +
+            Direct("RelayControl", matched, RelayInvoke), path);
+        Assert.True(controls.CSharp is not null && controls.Diagnostics.Count == 0,
+            $"Expected all three terminal propagation controls: {string.Join("; ", controls.Diagnostics)}");
+
+        var namedFollowup = Named + "\n" + followup;
+        var selectedFollowup = matched + "\n" + followup;
+        var compiled = DSharpCompiler.Compile(module + Direct("DirectCaller", namedFollowup) +
+            Helper("HelperCaller", conditional + "\n" + followup) + Direct("RelayCaller", selectedFollowup, RelayInvoke), path);
+        Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+            $"Expected the released writer result to gate the next scope: {string.Join("; ", compiled.Diagnostics)}");
+
+        string[] rejected =
+        [
+            Direct("Bad", namedFollowup.Replace("written?", "let alias = written\nalias?", StringComparison.Ordinal)),
+            Direct("Bad", namedFollowup.Replace("written?", "unrelated(item)?", StringComparison.Ordinal)),
+            Direct("Bad", namedFollowup.Replace("writer.put(item,", "writer.put((" + Invoke + ")?,", StringComparison.Ordinal)),
+            Helper("Bad", selectedFollowup.Replace("audit.put(item,", "audit.put((" + Invoke + ")?,", StringComparison.Ordinal)),
+            Helper("Bad", selectedFollowup, source: "[message.first]"),
+            Helper("Bad", selectedFollowup.Replace(followup, "()", StringComparison.Ordinal)),
+            Direct("Bad", selectedFollowup, "await relay(2, message with { first = 0 })")
+        ];
+        AssertOwnershipErrors(module, path, rejected);
+        const string followupFailure = "await Reject<OverflowException>(handle, Request(second: 0, decline: 2));";
+        await AssertGeneratedExecution(compiled, path, ["DirectCaller", "HelperCaller", "RelayCaller"], followupFailure);
+    }
+
     private static void AssertOwnershipErrors(string module, string path, string[] rejected)
     {
         foreach (var source in rejected)
@@ -208,7 +254,11 @@ public sealed class BatchWriterReleasedResultTests
         }
     }
 
-    private static async Task AssertGeneratedExecution(Compilation compiled, string path, params string[] actorNames)
+    private static Task AssertGeneratedExecution(Compilation compiled, string path, params string[] actorNames) =>
+        AssertGeneratedExecution(compiled, path, actorNames, string.Empty);
+
+    private static async Task AssertGeneratedExecution(Compilation compiled, string path, string[] actorNames,
+        string additionalCheck)
     {
         var callers = actorNames.Select(name =>
             Assert.Single(compiled.Actors, actor => actor.Name == name)).ToArray();
@@ -226,7 +276,8 @@ public sealed class BatchWriterReleasedResultTests
             await File.WriteAllTextAsync(Path.Combine(directory.FullName, "Generated.cs"), compiled.CSharp!);
             var names = string.Join(", ", callers.Select(actor => $"\"{actor.ImplementationName}\""));
             await File.WriteAllTextAsync(Path.Combine(directory.FullName, "Program.cs"),
-                Host.Replace("CALLER_METHODS", names, StringComparison.Ordinal));
+                Host.Replace("CALLER_METHODS", names, StringComparison.Ordinal)
+                    .Replace("ADDITIONAL_CHECK", additionalCheck, StringComparison.Ordinal));
             await File.WriteAllTextAsync(Path.Combine(directory.FullName, "Generated.csproj"), $"""
                 <Project Sdk="Microsoft.NET.Sdk">
                   <PropertyGroup>
@@ -308,6 +359,7 @@ public sealed class BatchWriterReleasedResultTests
                     await Reject<OverflowException>(handle, Request(decline: 3, writerCleanup: 1));
                     await Reject<OverflowException>(handle, Request(first: 0, writerCleanup: 1));
                     await Reject<DivideByZeroException>(handle, Request(second: 0));
+                    ADDITIONAL_CHECK
                 }
                 Console.WriteLine("Batch writer released result passed");
             }

@@ -796,6 +796,9 @@ Invoke, an ordinary Invoke relay, or Invoke inside a directly awaited actor help
 An immutable conditional or exhaustive match can select the writer that
 supplies that result. Generated tests check that the unselected writer stays
 unacquired and that the chosen writer releases before propagation.
+A checked item can propagate that named result before acquiring a second owned
+scope in the same iteration. A refusal skips the second scope, later items and
+Invoke. The second scope releases before the next iteration or actor wait.
 An item can propagate a typed Result immediately after its checked reader
 releases. A refusal skips the item's writer, the remaining items, and direct or
 relayed Invoke. A release fault takes precedence over the pending refusal.

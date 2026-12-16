@@ -8532,7 +8532,7 @@ public static class Binder
                         !loop.Body.CanComplete || !loop.Body.EvaluateResult) return false;
 
                     var iterationData = new HashSet<string>(allowed, StringComparer.Ordinal) { loop.Name };
-                    var completedSelections = new HashSet<string>(StringComparer.Ordinal);
+                    var completedBindings = new Dictionary<string, BoundExpression>(StringComparer.Ordinal);
                     var bindings = 0;
                     var hasCompletedBinding = false;
                     foreach (var statement in loop.Body.Statements)
@@ -8541,6 +8541,7 @@ public static class Binder
                         {
                             if (!hasCompletedBinding ||
                                 !(PureActorReturnGuard(action.Expression, iterationData) ||
+                                    PropagatesCompletedUnitResult(action.Expression) ||
                                     CompletedOwnedUnitStatement(action.Expression, iterationData, allowBranchSequence: false)))
                                 return false;
                             continue;
@@ -8551,11 +8552,13 @@ public static class Binder
 
                         // The selection holds the Result after its chosen scope has released.
                         var propagatesSelection = initializer is BoundPropagation { Operand: BoundReference result } propagation &&
-                            completedSelections.Contains(result.Name) && DataType(propagation.OperandType);
+                            completedBindings.TryGetValue(result.Name, out var source) && source is BoundIf or BoundMatch &&
+                            DataType(propagation.OperandType);
                         if (!propagatesSelection && (!hasCompletedBinding || !PureActorData(initializer, iterationData)))
                         {
                             if (!CompletedOwnedBinding(initializer, iterationData, allowBranchSequence: false)) return false;
-                            if (initializer is BoundIf or BoundMatch) completedSelections.Add(binding.Local.Name);
+                            if (initializer is BoundUsing or BoundIf or BoundMatch)
+                                completedBindings.Add(binding.Local.Name, initializer);
                             hasCompletedBinding = true;
                         }
 
@@ -8569,15 +8572,12 @@ public static class Binder
                     allowed = iterationData;
                     if (value is BoundPropagation { Type: "Unit", Operand: BoundUsing })
                         return CompletedOwnedBinding(value, allowed, allowBranchSequence: false);
-                    if (value is BoundPropagation { Type: "Unit", Operand: BoundReference reference } terminal)
-                    {
-                        // The iteration has already proved the selected scopes and the immutable result.
-                        if (!DataType(terminal.OperandType)) return false;
-                        if (completedSelections.Contains(reference.Name)) return true;
-                        var origin = loop.Body.Statements.OfType<BoundLetStatement>()
-                            .LastOrDefault(statement => statement.Local.Name == reference.Name);
-                        return origin?.Local.Expression is BoundUsing;
-                    }
+                    if (PropagatesCompletedUnitResult(value)) return true;
+
+                    // Only a binding already checked in this iteration can supply the released result.
+                    bool PropagatesCompletedUnitResult(BoundExpression expression) =>
+                        expression is BoundPropagation { Type: "Unit", Operand: BoundReference reference } propagation &&
+                        completedBindings.ContainsKey(reference.Name) && DataType(propagation.OperandType);
                 }
                 return CompletedOwnedUnitStatement(value, allowed, allowBranchSequence: true, allowEarlyReturn);
             }
