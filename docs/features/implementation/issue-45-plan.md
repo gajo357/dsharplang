@@ -1,5 +1,27 @@
 # Issue 45: Scoped resource lifetime
 
+## Derive writer inputs after the second helper reader releases
+
+Base `9580288a8cc57e3990826160895bb1d2f1044af1` on `main`. A directly awaited actor helper can use released first-reader data to route its required or selected second reader. It already accepts a direct pure guard after that reader releases. Required and selected second stages, including a required stage after an optional first batch, report `DS2047` if the helper names immutable inputs from the second reader before checking the guard and opening its writers. The first and second reader ownership, async, iteration and ordinary interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#682](https://github.com/gajo357/dsharplang/pull/682) [#686](https://github.com/gajo357/dsharplang/pull/686)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the pure immutable local proof after the completed reader's structural projections and before the existing guard and writer loop. Keep the optional arm's data in that arm. Keep the list provenance independent from other immutable data so the writer loop must use its own freshly released reader.
+2. Add `tests/features/ActorHelperSecondReaderDataTests.cs` and update implementation status. Use existing source forms and runtime ABI. Production resource bindings and migration retain their separate prerequisites. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Use the second reader's released data | Compare exact base reports and candidate results for the three verified helper arrangements. Generated execution uses the derived writer cleanup input and guard. |
+| Release before guard, writers and Invoke | Exercise selected and skipped stages, typed early results and fault precedence. Verify continuing paths await one Invoke with the original request. |
+| Keep data proof separate from ownership | Reject effectful data, live waits, earlier and replacement loop sources, escaped arm locals and rewritten Invoke input. |
+
+Run the exact base and candidate CLI probes and focused generated cases, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives with SDK `11.0.100`. Compare prior test identities and repeat the new case three times with fixture cleanup. Attempt exact-base runtime isolation and its failure and recovery pilot.
+
+### Released second reader data verification
+
+- The exact landed compiler accepted both second-stage controls and reported `DS2047` for derived writer data after the required or selected second reader and after a required second reader following an optional first batch. The candidate accepted all five CLI probes and passed thirteen focused generated tests.
+- The generated host exercised nine continuing Invokes, eight typed early returns, twenty-one resource fault paths and eleven located rejections. It checked that the writer used derived cleanup inputs and that the released reader's cleanup took precedence over guarded returns. Owned writer-loop provenance stayed with the second reader.
+- Standalone compiler verification passed 18 baseline and 590 feature cases across guarded partitions of 339 and 251. All 589 prior feature identities remained, and the new case passed three further runs with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities retained.
+- Bootstrap, whitespace, documentation checks for 260 files and 683 local links, and all 130 unchanged trusted automation checks passed. The pinned SDK image configuration returned `Forbidden` before local compiler isolation, exact-base runtime isolation and its failure and recovery pilot.
+
 ## Route a second helper batch using released first-reader data
 
 Base `542dbc810502915975cfce71a4a63d45441003fd` on `main`. A directly awaited helper can finish a first reader and writer loop before checking a second required or conditional batch. Immutable locals are accepted between batches when the first batch is optional. A required first batch already permits direct conditions on released data, but deriving an immutable second-reader input or selector after that batch reports `DS2047`. Keep the first list linked to its completed reader and the second list linked to its own reader. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#685](https://github.com/gajo357/dsharplang/pull/685)

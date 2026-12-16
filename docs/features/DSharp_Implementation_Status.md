@@ -1027,6 +1027,10 @@ After a required first batch releases, the helper can also derive immutable
 inputs from that reader for a common guard or its separately checked second
 batch. Generated tests cover both required and selected second work, including
 skipping acquisition and retaining the original request on continuation.
+After the second reader releases, its immutable outputs can also supply
+derived inputs to the return guard and writers. Generated tests cover required
+and selected second work, including a required batch after an optional first
+batch. The second reader still supplies the writer loop's list.
 A Handle can complete one braced Unit scope before its final directly awaited
 same-actor helper call. Generated tests verify release before the helper's
 separate scope and failure before the target Invoke.
