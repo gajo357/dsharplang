@@ -1035,6 +1035,9 @@ The helper can derive immutable settings after the required first reader
 releases and before its guard and per-item writers. Generated tests cover
 first-reader cleanup precedence and subsequent required or selected work
 with its own checked reader and writer loop.
+A per-item loop can propagate a checked Unit writer outcome after the writer
+releases. Generated direct and same-actor helper tests verify that refusal
+skips later items and Invoke, and that release faults take precedence.
 A Handle can complete one braced Unit scope before its final directly awaited
 same-actor helper call. Generated tests verify release before the helper's
 separate scope and failure before the target Invoke.
