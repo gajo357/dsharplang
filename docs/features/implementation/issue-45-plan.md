@@ -15,6 +15,13 @@ Base `debb40e5bcd0053dc8ac5f28f41de00b3037e6d0` on `main`. A per-item actor batc
 
 Run exact base and proposal probes and focused generated cases, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives with SDK `11.0.100`. Compare prior test identities and repeat the new case three times with fixture cleanup. Attempt exact-base runtime isolation and the failure and recovery pilot.
 
+### Selected batch writer result verification
+
+- The exact landed compiler accepted all three named single-writer controls and reported `DS2047` for the conditional or exhaustive-match selection variants. The candidate accepted all six CLI probes and passed nineteen focused generated tests.
+- The generated execution exercised six continuing Invokes, six typed refusals, eighteen fault paths and seven located rejections. A successful two-item batch passed through both alternatives with faulting unselected inputs. A release fault superseded a typed refusal or operation fault, and continuing paths preserved the original request and exact Invoke result.
+- Standalone compiler verification passed 18 baseline and 594 feature cases in guarded partitions of 343 and 251. All 593 prior feature identities remained, and the new case passed three further runs with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities retained.
+- Bootstrap, whitespace, documentation checks for 260 files and 683 local links, and all 130 unchanged trusted automation cases passed. Trusted automation ran one test file at a time. The pinned SDK image configuration returned `Forbidden` before local compiler isolation, exact-base runtime isolation and its failure and recovery pilot.
+
 ## Propagate a named per-item writer result after release
 
 Base `585e8c56c28d6a5ea92d20b40544c150d746d5a7` on `main`. Direct Handle code, a directly awaited same-actor helper and an ordinary Invoke relay can propagate the `Result<Unit, E>` returned by a checked per-item writer scope. Naming that same immutable result and using `written?` at the end of the iteration reports `DS2047` in all three entry forms. The exact landed compiler accepts each corresponding inline control. The resource lifetime, sequential iteration, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#689](https://github.com/gajo357/dsharplang/pull/689)
