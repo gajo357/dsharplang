@@ -65,17 +65,23 @@ public sealed class BatchWriterReleasedResultTests
     private const string Write = "await writer.put(item, message.decline)";
     private const string Inside = Open + " { (" + Write + ")? }";
     private const string Outside = "(" + Open + " { " + Write + " })?";
+    private const string Named = "let written = " + Open + " { " + Write + " }\nwritten?";
     private const string Invoke = "await Invoke<Worker>(message)";
+    private const string RelayInvoke = "await relay(2, message)";
+    private const string Relay = """
+
+        async fn relay(marker: int, message: Request): Result<int, string> { await Invoke<Worker>(message) }
+        """;
 
     private static string Batch(string writer, string source = "items") =>
         "for item in " + source + " { " + writer + " }";
 
-    private static string Direct(string name, string writer = Outside) => $$"""
+    private static string Direct(string name, string writer = Outside, string result = Invoke) => $$"""
 
         actor {{name}} { Handle(message: Request): Result<int, string> {
             {{Read}}
             {{Batch(writer)}}
-            {{Invoke}}
+            {{result}}
         } }
         """;
 
@@ -116,15 +122,53 @@ public sealed class BatchWriterReleasedResultTests
             Helper("Bad", source: "alias", read: Read + "\nlet alias = items"),
             Helper("Bad", result: "await Invoke<Worker>(message with { first = 0 })")
         ];
+        AssertOwnershipErrors(Module, path, rejected);
+        await AssertGeneratedExecution(compiled, path, "DirectCaller", "HelperCaller");
+    }
+
+    [Fact]
+    public async Task NamedBatchWriterRefusalPropagatesOnlyAfterTheWriterReleases()
+    {
+        const string path = "batch-writer-named-result.ds";
+        var module = Module + Relay;
+        var controls = DSharpCompiler.Compile(module + Direct("DirectControl") + Helper("HelperControl") +
+            Direct("RelayControl", result: RelayInvoke), path);
+        Assert.True(controls.CSharp is not null && controls.Diagnostics.Count == 0,
+            $"Expected all three inline controls: {string.Join("; ", controls.Diagnostics)}");
+
+        var compiled = DSharpCompiler.Compile(module + Direct("DirectCaller", Named) +
+            Helper("HelperCaller", Named) + Direct("RelayCaller", Named, RelayInvoke), path);
+        Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+            $"Expected checked propagation of the named writer result: {string.Join("; ", compiled.Diagnostics)}");
+
+        string[] rejected =
+        [
+            Direct("Bad", Named.Replace("written?", "let alias = written\nalias?", StringComparison.Ordinal)),
+            Direct("Bad", Named.Replace("written?", "unrelated(item)?", StringComparison.Ordinal)),
+            Direct("Bad", Named.Replace("openWriter(message.writerOpen",
+                "openWriter(identity(message.writerOpen)", StringComparison.Ordinal)),
+            Helper("Bad", Named.Replace("writer.put(item,", "writer.put((" + Invoke + ")?,", StringComparison.Ordinal)),
+            Helper("Bad", Named, source: "[message.first]"),
+            Direct("Bad", Named, "await relay(2, message with { first = 0 })")
+        ];
+        AssertOwnershipErrors(module, path, rejected);
+        await AssertGeneratedExecution(compiled, path, "DirectCaller", "HelperCaller", "RelayCaller");
+    }
+
+    private static void AssertOwnershipErrors(string module, string path, string[] rejected)
+    {
         foreach (var source in rejected)
         {
-            var result = DSharpCompiler.Compile(Module + source, path);
+            var result = DSharpCompiler.Compile(module + source, path);
             Assert.True(result.CSharp is null && result.Diagnostics.Any(diagnostic =>
                 diagnostic.Code == "DS2047" && diagnostic.Path == path),
                 $"Expected a located ownership diagnostic: {source}{Environment.NewLine}{string.Join("; ", result.Diagnostics)}");
         }
+    }
 
-        var callers = new[] { "DirectCaller", "HelperCaller" }.Select(name =>
+    private static async Task AssertGeneratedExecution(Compilation compiled, string path, params string[] actorNames)
+    {
+        var callers = actorNames.Select(name =>
             Assert.Single(compiled.Actors, actor => actor.Name == name)).ToArray();
         Assert.All(callers, actor => Assert.True(actor.RequiresDispatcher));
 
@@ -134,7 +178,7 @@ public sealed class BatchWriterReleasedResultTests
         var runtime = Path.Combine(root.FullName, "src/DSharp.Runtime/bin/Release/net11.0/DSharp.Runtime.dll");
         Assert.True(File.Exists(runtime), $"Built runtime assembly missing: {runtime}");
 
-        var directory = Directory.CreateTempSubdirectory("dsharp-batch-writer-released-result-");
+        var directory = Directory.CreateTempSubdirectory($"dsharp-{Path.GetFileNameWithoutExtension(path)}-");
         try
         {
             await File.WriteAllTextAsync(Path.Combine(directory.FullName, "Generated.cs"), compiled.CSharp!);

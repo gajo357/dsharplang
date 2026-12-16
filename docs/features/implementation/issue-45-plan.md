@@ -1,5 +1,27 @@
 # Issue 45: Scoped resource lifetime
 
+## Propagate a named per-item writer result after release
+
+Base `585e8c56c28d6a5ea92d20b40544c150d746d5a7` on `main`. Direct Handle code, a directly awaited same-actor helper and an ordinary Invoke relay can propagate the `Result<Unit, E>` returned by a checked per-item writer scope. Naming that same immutable result and using `written?` at the end of the iteration reports `DS2047` in all three entry forms. The exact landed compiler accepts each corresponding inline control. The resource lifetime, sequential iteration, async and interface prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#689](https://github.com/gajo357/dsharplang/pull/689)
+
+1. Reuse the checked iteration bindings in `src/DSharp.Compiler/Compiler.cs`. Terminal Unit propagation must reference the same immutable local bound directly to a completed owned scope in that iteration. Keep the existing operand type, live-wait, materialized list and Invoke argument checks.
+2. Extend the generated execution fixture in `tests/features/BatchWriterReleasedResultTests.cs` with a separate named-result case and retain the prior test identity. Update the implementation status. Production resource binding and service fixture migration retain their own prerequisites. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Propagate the result only after the iteration's writer releases | Compile the three named forms and their inline controls. Execute generated continuations and typed refusals before later work or Invoke. |
+| Preserve fault and actor wait ordering | A release fault supersedes refusal, an earlier reader failure prevents acquisition, and a continuing batch awaits exactly one Invoke using the original request and exact reply. |
+| Keep the ownership proof with the actual writer result | Reject aliases or unrelated results, live actor waits, unchecked owned inputs or list sources, and changed relay input. |
+
+Run exact base and candidate CLI probes, focused generated execution, three repeats with fixture cleanup, compiler and runtime verification with prior TRX identity comparison, bootstrap, trusted documentation and automation checks, and whitespace checks. Use byte-verified external archives with SDK `11.0.100` and attempt exact-base runtime isolation and the failure and recovery pilot.
+
+### Named batch writer result verification
+
+- The exact landed compiler accepts all three inline controls and reports `DS2047` on the three named forms. The byte-verified candidate accepts all six through the CLI.
+- Eighteen focused generated tests pass. The new case verifies six continuing Invokes with the original request and exact awaited reply, six typed refusals, eighteen acquisition, operation and release fault paths, and six located ownership rejections. Release takes precedence over refusal and a refused first item skips a deliberately faulting next item. Temporary generated projects are cleaned.
+- Pinned SDK `11.0.100` standalone verification passes 18 compiler baseline and 593 compiler feature cases (342/251), and 2 runtime baseline and 517 runtime feature cases (290/227). Guarded report comparison retains all 592 prior feature identities in the compiler and all 517 in the runtime. The named result case passes three additional runs with cleanup.
+- Bootstrap, documentation (260 files and 683 local links), all 130 trusted automation cases and whitespace checks pass. The local test runner schedules the unchanged trusted automation files one at a time. The pinned SDK image configuration returns `Forbidden` before local compiler isolation, exact-base runtime isolation and the runtime pilot baseline execute. The final commit after the tested source records verification only.
+
 ## Propagate per-item writer errors after the writer releases
 
 Base `e421ddf378f8ccb217e5b0b1305eb8b1de732a93` on `main`. A direct Handle or its directly awaited helper can iterate an immutable list from a released reader and propagate a typed Unit writer outcome inside the writer scope. Both otherwise equivalent batches report `DS2047` when the propagation applies to the completed scope itself. The scoped writer, immutable iteration, typed error and actor boundary prerequisites are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#619](https://github.com/gajo357/dsharplang/pull/619) [#688](https://github.com/gajo357/dsharplang/pull/688)
