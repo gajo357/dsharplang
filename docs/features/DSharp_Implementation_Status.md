@@ -789,6 +789,10 @@ Each iteration can bind immutable data from a completed scope before acquiring
 its final Unit scope. Generated execution checks that a read result feeds the
 separate writer's acquisition and operation, and that each release finishes
 before the next acquisition. The result binding is lexical to its iteration.
+An iteration can name the immutable `Result<Unit, E>` from its completed writer
+scope and propagate it as the final expression. A typed refusal returns after
+the writer releases and skips later items and Invoke. This works before direct
+Invoke, an ordinary Invoke relay, or Invoke inside a directly awaited actor helper.
 An item can propagate a typed Result immediately after its checked reader
 releases. A refusal skips the item's writer, the remaining items, and direct or
 relayed Invoke. A release fault takes precedence over the pending refusal.

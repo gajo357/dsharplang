@@ -8569,6 +8569,13 @@ public static class Binder
                     allowed = iterationData;
                     if (value is BoundPropagation { Type: "Unit", Operand: BoundUsing })
                         return CompletedOwnedBinding(value, allowed, allowBranchSequence: false);
+                    if (value is BoundPropagation { Type: "Unit", Operand: BoundReference reference } terminal)
+                    {
+                        // The iteration has already checked the scope and the resulting immutable binding.
+                        var origin = loop.Body.Statements.OfType<BoundLetStatement>()
+                            .LastOrDefault(statement => statement.Local.Name == reference.Name);
+                        return origin?.Local.Expression is BoundUsing && DataType(terminal.OperandType);
+                    }
                 }
                 return CompletedOwnedUnitStatement(value, allowed, allowBranchSequence: true, allowEarlyReturn);
             }
