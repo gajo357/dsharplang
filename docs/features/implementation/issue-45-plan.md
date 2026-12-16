@@ -15,6 +15,13 @@ Base `e421ddf378f8ccb217e5b0b1305eb8b1de732a93` on `main`. A direct Handle or it
 
 Run exact base and proposal probes, focused generated tests, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check` in byte-verified external archives with SDK `11.0.100`. Compare prior identities and repeat the new test three times with fixture cleanup. Attempt exact-base runtime isolation and its failure and recovery pilot.
 
+### Released batch writer result verification
+
+- The exact landed compiler accepted direct and helper batches with inside-scope propagation and reported `DS2047` for both post-release forms. The candidate accepted all four CLI probes and passed seventeen focused generated tests.
+- The new generated host exercised four continuing Invokes, four typed writer refusals, twelve resource fault paths and seven located rejections. It verified a refusal skips a later item with a would-fault operation. A writer release fault superseded both an operation fault and a typed refusal. Continuing paths forwarded the original request and returned the exact Invoke result.
+- Standalone compiler verification passed 18 baseline and 592 feature cases across guarded partitions of 341 and 251. All 591 prior feature identities remained, and the new case passed three further runs with temporary fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities retained.
+- Bootstrap, whitespace, documentation checks for 260 files and 683 local links, and all 130 unchanged trusted automation checks passed. Trusted automation ran one test file at a time. The pinned SDK image configuration returned `Forbidden` before local compiler isolation, exact-base runtime isolation and the runtime failure and recovery pilot.
+
 ## Prepare first-writer inputs from the released helper reader
 
 Base `1422b8590ecb0e78b953ec02740438e092f8c23a` on `main`. A directly awaited actor helper can read and release the first batch's resource, then open a separately checked writer for each item. The existing second-batch and selected-arm forms can derive immutable writer inputs. The required first batch rejects analogous pure preparation before its own writer loop with `DS2047`. Keep the first loop tied to that reader's list and all later reader and Invoke checks. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#687](https://github.com/gajo357/dsharplang/pull/687)
