@@ -1,5 +1,20 @@
 # Issue 45: Scoped resource lifetime
 
+## Check a released writer result before opening the next item scope
+
+Base `19ccfe2f82ba038861ca9b446f410baa85f6faef` on `main`. Checked batches can propagate a named writer's immutable `Result<Unit, E>` after release at the end of the iteration. If a second owned operation follows that check in the same iteration, direct Invoke, a same-actor helper, and an ordinary Invoke relay report `DS2047`. The batch must handle the writer's typed refusal before opening that next scope. The lifetime, typed result, async, iteration, interface, and preceding writer scopes are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#31](https://github.com/gajo357/dsharplang/issues/31) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#691](https://github.com/gajo357/dsharplang/pull/691)
+
+1. Track the immutable bindings of scopes already checked in the current iteration in `src/DSharp.Compiler/Compiler.cs`. Reuse their proof for a Unit-valued propagation statement before later checked work. Keep the same terminal propagation, selected scalar propagation, list provenance, purity, non-escape and actor wait checks.
+2. Add a generated execution case to `tests/features/BatchWriterReleasedResultTests.cs` and update implementation status. Keep prior test identities and assertions. Production resource binding and fixture migration retain their prerequisites. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Finish release and handle the original refusal before opening the next scope | Compare three terminal controls and three follow-up forms on exact base and candidate. A first writer refusal skips a would-fail follow-up, later iterations and Invoke. |
+| Release every acquired scope and preserve fault precedence | Selected writer cleanup faults take precedence over refusal. A follow-up cleanup fault happens before a deliberately faulting next item. Continuing batches await one original-request Invoke and forward the exact reply. |
+| Keep the result and follow-up tied to checked work | Reject result aliases or ordinary calls, live actor waits in either scope, unproved loop inputs, a missing final owned operation and changed relay arguments. |
+
+Run the exact base and candidate CLI probes, focused generated execution, three repeats and fixture cleanup, compiler and runtime verification with guarded prior identity comparison, bootstrap, trusted documentation and automation, and whitespace checks in byte-verified external archives using SDK `11.0.100`. Attempt exact-base runtime isolation and its failure and recovery pilot.
+
 ## Propagate the selected writer's result after release
 
 Base `debb40e5bcd0053dc8ac5f28f41de00b3037e6d0` on `main`. A per-item actor batch can propagate a named Unit result from a checked writer after the scope releases. When an immutable conditional or exhaustive match selects the writer, direct, same-actor helper and ordinary relay paths report `DS2047` for the same terminal propagation. The scoped Unit result, selection, iteration and actor checks are implemented. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#689](https://github.com/gajo357/dsharplang/pull/689) [#690](https://github.com/gajo357/dsharplang/pull/690)
