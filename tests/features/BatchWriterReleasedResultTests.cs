@@ -155,6 +155,48 @@ public sealed class BatchWriterReleasedResultTests
         await AssertGeneratedExecution(compiled, path, "DirectCaller", "HelperCaller", "RelayCaller");
     }
 
+    [Fact]
+    public async Task SelectedBatchWriterResultPropagatesAfterTheChosenWriterReleases()
+    {
+        const string path = "batch-writer-selected-result.ds";
+        const string primary = "using writer = openWriter(if item > 3 { 0 } else { message.writerOpen }, message.writerCleanup) { await writer.put(item, message.decline) }";
+        const string alternate = "using writer = openWriter(if item <= 3 { 0 } else { message.writerOpen }, message.writerCleanup) { await writer.put(item, message.decline) }";
+        var conditional = $$"""
+            let written = if item <= 3 { {{primary}} } else { {{alternate}} }
+            written?
+            """;
+        var matched = $$"""
+            let written = match item {
+                low when low <= 3 => {{primary.Replace("item", "low", StringComparison.Ordinal)}}
+                _ => {{alternate}}
+            }
+            written?
+            """;
+        var module = Module + Relay;
+        var controls = DSharpCompiler.Compile(module + Direct("DirectControl", Named) + Helper("HelperControl", Named) +
+            Direct("RelayControl", Named, RelayInvoke), path);
+        Assert.True(controls.CSharp is not null && controls.Diagnostics.Count == 0,
+            $"Expected all three named single-writer controls: {string.Join("; ", controls.Diagnostics)}");
+
+        var compiled = DSharpCompiler.Compile(module + Direct("DirectCaller", conditional) +
+            Helper("HelperCaller", matched) + Direct("RelayCaller", matched, RelayInvoke), path);
+        Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+            $"Expected propagation of a checked selection's released writer result: {string.Join("; ", compiled.Diagnostics)}");
+
+        string[] rejected =
+        [
+            Direct("Bad", conditional.Replace("written?", "let alias = written\nalias?", StringComparison.Ordinal)),
+            Direct("Bad", conditional.Replace("if item <= 3", "if identity(item) <= 3", StringComparison.Ordinal)),
+            Direct("Bad", conditional.Replace(alternate, "unrelated(item)", StringComparison.Ordinal)),
+            Helper("Bad", matched.Replace("when low <= 3", "when identity(low) <= 3", StringComparison.Ordinal)),
+            Helper("Bad", matched.Replace("writer.put(low,", "writer.put((" + Invoke + ")?,", StringComparison.Ordinal)),
+            Helper("Bad", matched, source: "[message.first]"),
+            Direct("Bad", matched, "await relay(2, message with { first = 0 })")
+        ];
+        AssertOwnershipErrors(module, path, rejected);
+        await AssertGeneratedExecution(compiled, path, "DirectCaller", "HelperCaller", "RelayCaller");
+    }
+
     private static void AssertOwnershipErrors(string module, string path, string[] rejected)
     {
         foreach (var source in rejected)
