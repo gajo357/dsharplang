@@ -8710,6 +8710,7 @@ public static class Binder
 
                     bool CheckedSecondStage(int next)
                     {
+                        next = ConsumeReturnGuard(statements, ConsumePureData(next), allowed);
                         if (statements.Count == next + 1 && CheckedOptionalBatch(next)) return true;
                         if (statements.Count == next || statements[next] is not BoundLetStatement second ||
                             !CheckedOwnedLocal(second)) return false;
@@ -8746,7 +8747,7 @@ public static class Binder
                             Fail("DS2047", helper.Name, error);
                         next++;
                         if (statements.Count > next &&
-                            (optionalFirstBatch || !CheckedSecondStage(ConsumeReturnGuard(statements, next, allowed))))
+                            (optionalFirstBatch || !CheckedSecondStage(next)))
                             Fail("DS2047", helper.Name, error);
                     }
                     else if (optionalFirstBatch)
