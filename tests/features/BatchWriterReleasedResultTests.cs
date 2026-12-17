@@ -318,6 +318,99 @@ public sealed class BatchWriterReleasedResultTests
         await AssertGeneratedExecution(compiled, path, ["DirectCaller", "RelayCaller"], readerChecks);
     }
 
+    [Fact]
+    public async Task SelectedReaderResultSuppliesTheWholeWriterBatch()
+    {
+        const string path = "selected-batch-source.ds";
+        const string reader = """
+
+            resource SelectedReader(seed: int, cleanup: int) {
+                async read(first: int, second: int, refusal: string): Result<List<int>, string> {
+                    if seed < 0 { Error(refusal) }
+                    else { if seed > 0 { Success([await later(first), second]) } else { Success([]) } }
+                }
+                async release(): Unit {
+                    let checked = 2147483647 + await later(cleanup)
+                    ()
+                }
+            }
+            fn openSelectedReader(divisor: int, cleanup: int): SelectedReader { SelectedReader(84 / divisor, cleanup) }
+            fn readerDeclined(result: Result<int, string>, expected: string): bool {
+                match result {
+                    Success(_) => false
+                    Error(reason) => reason == expected
+                }
+            }
+            fn unrelatedBatch(): Result<List<int>, string> { Success([1]) }
+            """;
+        const string primary = "using reader = openSelectedReader(message.readOpen, message.readCleanup)" +
+            " { await reader.read(message.first, message.second, \"primary reader declined\") }";
+        const string archive = "using reader = openSelectedReader(message.first, message.readCleanup)" +
+            " { await reader.read(message.second, message.first, \"archive reader declined\") }";
+        const string selector = "message.decline == 99";
+        var conditional = $$"""
+            if {{selector}} { {{archive}} } else { {{primary}} }
+            """;
+        var matched = $$"""
+            match {{selector}} {
+                true => {{archive}}
+                false => {{primary}}
+            }
+            """;
+        const string propagate = "let items = outcome?";
+        static string Actor(string name, string selected, string result = Invoke, string source = "items",
+            string propagation = propagate) => $$"""
+
+            actor {{name}} { Handle(message: Request): Result<int, string> {
+                let outcome = {{selected}}
+                {{propagation}}
+                {{Batch(Outside, source)}}
+                {{result}}
+            } }
+            """;
+        var module = Module + Relay + reader;
+        var controls = DSharpCompiler.Compile(module + Actor("DirectControl", primary) +
+            Actor("RelayControl", primary, RelayInvoke), path);
+        Assert.True(controls.CSharp is not null && controls.Diagnostics.Count == 0,
+            $"Expected both single reader controls: {string.Join("; ", controls.Diagnostics)}");
+        var compiled = DSharpCompiler.Compile(module + Actor("DirectConditional", conditional) +
+            Actor("RelayConditional", conditional, RelayInvoke) + Actor("DirectMatch", matched) +
+            Actor("RelayMatch", matched, RelayInvoke), path);
+        Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+            $"Expected both checked selections to supply the writer batch: {string.Join("; ", compiled.Diagnostics)}");
+
+        string[] rejected =
+        [
+            Actor("Bad", conditional, propagation: "let alias = outcome\nlet items = alias?"),
+            Actor("Bad", matched, RelayInvoke, source: "alias", propagation: propagate + "\nlet alias = items"),
+            Actor("Bad", matched.Replace(archive, "unrelatedBatch()", StringComparison.Ordinal)),
+            Actor("Bad", conditional.Replace(selector, "identity(message.decline) == 99", StringComparison.Ordinal), RelayInvoke),
+            Actor("Bad", matched.Replace("await reader.read(message.second,", "await reader.read((" + Invoke + ")?,",
+                StringComparison.Ordinal), RelayInvoke),
+            Actor("Bad", conditional, "await relay(2, message with { first = 0 })")
+        ];
+        AssertOwnershipErrors(module, path, rejected);
+        const string selectionChecks = """
+            await Accept(handle, Request(readOpen: 0, decline: 99));
+            await Accept(handle, Request(first: 0, readOpen: 99, writerOpen: 0));
+            await Reject<DivideByZeroException>(handle, Request(first: 0, decline: 99, readCleanup: 1));
+            await Reject<OverflowException>(handle, Request(readOpen: 0, decline: 99, readCleanup: 1, writerOpen: 0));
+            await Reject<OverflowException>(handle, Request(first: -1, decline: 99, readCleanup: 1, writerOpen: 0));
+            foreach (var (request, expected) in new[] {
+                (Request(readOpen: -1, writerOpen: 0), "primary reader declined"),
+                (Request(first: -1, readOpen: 0, decline: 99, writerOpen: 0), "archive reader declined") })
+            {
+                var dispatcher = new Dispatcher(request);
+                var task = Start(handle, request, dispatcher);
+                await task.WaitAsync(Timeout);
+                Require(dispatcher.Calls == 0 && (bool)Call("readerDeclined", Result(task), expected),
+                    "the selected reader refusal must skip the writer and Invoke");
+            }
+            """;
+        await AssertGeneratedExecution(compiled, path,
+            ["DirectConditional", "RelayConditional", "DirectMatch", "RelayMatch"], selectionChecks);
+    }
+
     private static void AssertOwnershipErrors(string module, string path, string[] rejected)
     {
         foreach (var source in rejected)

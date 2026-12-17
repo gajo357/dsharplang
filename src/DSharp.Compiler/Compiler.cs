@@ -8466,11 +8466,12 @@ public static class Binder
                 // and to the list produced by propagating that exact result.
                 if (statements is not
                     [
-                        BoundLetStatement { Local: { Expression: BoundUsing reader } received },
+                        BoundLetStatement { Local: { Expression: { } reader } received },
                         BoundLetStatement { Local: { Expression: BoundPropagation { Operand: BoundReference result } read } items },
                         BoundExpressionStatement { Expression: BoundFor { Source: BoundReference source } batch }
                     ] || result.Name != received.Name || source.Name != items.Name ||
-                    !DataType(read.OperandType) || !FinishedActorResourceOperation(reader, allowed))
+                    !DataType(read.OperandType) ||
+                    !CompletedOwnedSelection(reader, allowed, FinishedActorResourceOperation, allowBranchSequence: false))
                     return false;
 
                 var batchData = new HashSet<string>(allowed, StringComparer.Ordinal) { items.Name };
