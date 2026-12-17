@@ -823,6 +823,111 @@ public sealed class BatchWriterReleasedResultTests
         await AssertGeneratedExecution(compiled, path, ["NamedSecondCaller"], secondChecks);
     }
 
+    [Fact]
+    public async Task HelperCanSkipOrRunTheNamedSecondReaderBatch()
+    {
+        const string path = "optional-named-second-reader.ds";
+        const string reader = """
+
+            type OptionalPage { values: (List<int>, bool) }
+            type OptionalBatch { page: OptionalPage }
+            resource OptionalReader(seed: int, cleanup: int) {
+                async read(first: int, second: int): Result<OptionalBatch, string> {
+                    if seed < 0 { Error("second reader refused") }
+                    else {
+                        let items: List<int> = if seed > 0 { [await later(first), second] } else { [] }
+                        Success(OptionalBatch { page = OptionalPage { values = (items, seed == 42) } })
+                    }
+                }
+                async release(): Unit {
+                    let checked = 2147483647 + await later(cleanup)
+                    ()
+                }
+            }
+            fn openOptionalReader(divisor: int, cleanup: int): OptionalReader { OptionalReader(84 / divisor, cleanup) }
+            fn secondRefused(result: Result<int, string>, expected: string): bool {
+                match result {
+                    Success(_) => false
+                    Error(reason) => reason == expected
+                }
+            }
+            """;
+        const string first = """
+            let firstItems = using reader = openReader(1, if message.first == 7 { 1 } else { 0 }) { await reader.read(2, 3) }
+            for item in firstItems {
+                (using writer = openWriter(1, if message.first == 8 { 1 } else { 0 }) { await writer.put(item, 0) })?
+            }
+            """;
+        const string scope = "using reader = openOptionalReader(message.readOpen, message.readCleanup)" +
+            " { await reader.read(message.first, message.second) }";
+        const string prepare = "\nlet (items, blocked) = bundle.page.values" +
+            "\nif blocked { return Error(\"second batch declined\") } else { () }";
+        const string named = "let outcome = " + scope + "\nlet bundle = outcome?" + prepare;
+        const string inline = "let bundle = (" + scope + ")?" + prepare;
+        static string Optional(string name, string read = named, string source = "items", bool skipWhenTrue = true,
+            string selector = "message.second == 99", string skip = "()", string result = Invoke)
+        {
+            var batch = read + "\n" + Batch(Outside, source);
+            return $$"""
+
+                actor {{name}} {
+                    async finish(marker: int, message: Request): Result<int, string> {
+                        {{first}}
+                        if {{selector}} {
+                            {{(skipWhenTrue ? skip : batch)}}
+                        } else {
+                            {{(skipWhenTrue ? batch : skip)}}
+                        }
+                        {{result}}
+                    }
+                    Handle(message: Request): Result<int, string> { await finish(2, message) }
+                }
+                """;
+        }
+
+        var module = Module + reader;
+        var controls = DSharpCompiler.Compile(module + Optional("InlineControl", inline) +
+            Helper("RequiredControl", read: first + "\n" + named), path);
+        Assert.True(controls.CSharp is not null && controls.Diagnostics.Count == 0,
+            $"Expected the inline optional and named required batch controls: {string.Join("; ", controls.Diagnostics)}");
+        var compiled = DSharpCompiler.Compile(module + Optional("SkipWhenTrue") +
+            Optional("RunWhenTrue", skipWhenTrue: false, selector: "message.second != 99"), path);
+        Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+            $"Expected both optional named second batches to compile: {string.Join("; ", compiled.Diagnostics)}");
+
+        string[] rejected =
+        [
+            Optional("Bad", read: named.Replace("let bundle = outcome?", "let alias = outcome\nlet bundle = alias?",
+                StringComparison.Ordinal)),
+            Optional("Bad", read: named + "\nlet alias = items", source: "alias"),
+            Optional("Bad", source: "firstItems"),
+            Optional("Bad", selector: "identity(message.second) == 99"),
+            Optional("Bad", skip: "using writer = openWriter(1, 0) { (await writer.put(1, 0))? }"),
+            Optional("Bad", read: named.Replace("reader.read(message.first,",
+                "reader.read((" + Invoke + ")?,", StringComparison.Ordinal)),
+            Optional("Bad", result: "await Invoke<Worker>(message with { first = 0 })")
+        ];
+        AssertOwnershipErrors(module, path, rejected);
+        const string optionalChecks = """
+            await Accept(handle, Request(second: 99, readOpen: 0, readCleanup: 1, writerOpen: 0));
+            await Reject<OverflowException>(handle, Request(first: 7, second: 99, readOpen: 0, writerOpen: 0));
+            await Reject<OverflowException>(handle, Request(first: 8, readOpen: 0, writerOpen: 0));
+            await Reject<OverflowException>(handle, Request(readOpen: 2, readCleanup: 1, writerOpen: 0));
+
+            async Task RefuseSecond(object request, string expected)
+            {
+                var dispatcher = new Dispatcher(request);
+                var task = Start(handle, request, dispatcher);
+                await task.WaitAsync(Timeout);
+                Require(dispatcher.Calls == 0 && (bool)Call("secondRefused", Result(task), expected),
+                    "the selected reader refusal must precede writer acquisition and Invoke");
+            }
+            await RefuseSecond(Request(readOpen: -1, writerOpen: 0), "second reader refused");
+            await RefuseSecond(Request(readOpen: 2, writerOpen: 0), "second batch declined");
+            """;
+        await AssertGeneratedExecution(compiled, path, ["SkipWhenTrue", "RunWhenTrue"], optionalChecks);
+    }
+
     private static void AssertOwnershipErrors(string module, string path, string[] rejected)
     {
         foreach (var source in rejected)
