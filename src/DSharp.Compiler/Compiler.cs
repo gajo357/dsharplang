@@ -8464,10 +8464,11 @@ public static class Binder
             {
                 // Tie the batch to the original Result of the released reader
                 // and the immutable value produced by propagating that exact result.
-                if (statements is not
+                if (statements.Count is not (3 or 4) || statements is not
                     [
                         BoundLetStatement { Local: { Expression: { } reader } received },
                         BoundLetStatement { Local: { Expression: BoundPropagation { Operand: BoundReference result } read } materialized },
+                        ..,
                         BoundExpressionStatement { Expression: BoundFor batch }
                     ] || result.Name != received.Name || MaterializedLoopSource(batch) != materialized.Name ||
                     !DataType(read.OperandType) ||
@@ -8475,7 +8476,8 @@ public static class Binder
                     return false;
 
                 var batchData = new HashSet<string>(allowed, StringComparer.Ordinal) { materialized.Name };
-                return CompletedOwnedStatement(batch, batchData);
+                return (statements.Count == 3 || statements[2] is BoundExpressionStatement guard &&
+                    PureActorReturnGuard(guard.Expression, batchData)) && CompletedOwnedStatement(batch, batchData);
             }
 
             static string? MaterializedLoopSource(BoundFor batch)
