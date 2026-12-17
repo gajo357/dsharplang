@@ -2267,3 +2267,18 @@ Run exact base and candidate CLI probes, focused generated execution, three repe
 - The 25 focused tests include generated direct and relayed batch execution. The new case exercises four successful Invokes, four writer refusals, two reader refusals, fourteen resource fault paths and eight located rejections. An empty list skips a deliberately failing writer, and released reader data feeds the checked loop before the original request and reply are forwarded.
 - Standalone compiler verification passes 18 baseline and 597 feature cases across complementary partitions of 346 and 251. The bounded reports retain all 596 prior feature identities. The added case passes three further executions with fixture cleanup. Standalone runtime passes 2 baseline and 517 feature cases with all prior identities retained.
 - Bootstrap, whitespace, trusted documentation for 260 files and 683 local links, and all 130 trusted automation cases pass. The pinned MCR SDK image configuration returns `Forbidden` before local trusted compiler, exact-base runtime and runtime pilot execution, including the retry with Docker-visible scratch. The source revision tested is `25c080f85caf1f01bfeeed9a9af2a5e084b5d0e7`.
+
+## Propagate a released batch reader result in an actor helper
+
+Base f8256b1ec358e18d3e386563e3f9ca35cf6fee99 on main. A directly awaited same-actor helper can propagate an inline reader result into a checked writer batch before Invoke. Naming the result first reports DS2047 for a direct reader, a conditional selection, and an exhaustive match, even though the equivalent direct Handle and ordinary relay forms have a checked proof. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#31](https://github.com/gajo357/dsharplang/issues/31) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#695](https://github.com/gajo357/dsharplang/pull/695)
+
+1. Reuse the checked named batch proof in src/DSharp.Compiler/Compiler.cs before the existing helper prefix analysis. The original named result must feed propagation, and the immediate writer loop must consume the propagated list. The helper still needs the directly awaited call and an eligible Invoke with the original request.
+2. Add one generated helper case in tests/features/BatchWriterReleasedResultTests.cs and document the tested behavior. Service fixture migration and production binding remain with their owners. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Complete the owned reader before the helper's writer batch | Compare the inline control and named direct, conditional, and match forms. Generated execution exercises both selected readers and empty batches. |
+| Preserve release and typed outcome ordering | Verify typed reader refusal prevents all writers and Invoke, reader release faults take precedence, and continuing paths preserve the original request and exact reply. |
+| Preserve the proof boundary | Reject result and list aliases, unrelated sources, actor waits while a handle is live, changed helper inputs and changed same-type Invoke messages. Retain the landed direct and ordinary relay evidence. |
+
+Run exact base and candidate CLI probes, focused generated execution, three repeats with fixture cleanup, standalone compiler and runtime verification with guarded identity comparison, bootstrap, trusted documentation and automation, and whitespace using SDK 11.0.100 from byte-verified external archives. Attempt exact-base runtime isolation and its failure and recovery pilot.
