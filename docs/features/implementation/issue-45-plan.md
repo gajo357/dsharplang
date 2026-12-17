@@ -15,6 +15,13 @@ Base `997bc4bd2146d8cfb13246eefacd4aa69a8044cb` on `main`. After releasing an ow
 
 Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh` and `bash scripts/verify-runtime.sh` with SDK `11.0.100` in byte-verified external archives. Exercise exact CLI and generated tests, compare prior test identities, repeat the new case three times with cleanup, and check whitespace. Attempt the exact-base isolated compiler and runtime verifiers and runtime pilot using the pinned image.
 
+### Verification results
+
+- Exact base `997bc4bd2146d8cfb13246eefacd4aa69a8044cb` accepted the three named record controls and returned `DS2047` on the three tuple-field forms. Candidate `9aec1c2e14b4009041c5f7c690e5dac199004e7f` (tree `4086d1c13636639708f590b64445388daf9b9199`) accepted all six. Both revisions returned `DS2047` on all three alias probes.
+- All 30 focused cases passed. The new generated test exercises six continuing Invokes, six writer refusals, three reader refusals, three projected guard refusals, 21 resource fault paths and six located rejections. It retains the original Invoke request and exact reply.
+- Standalone compiler verification passed 18 baseline and 602 feature cases (351/251), retaining all 601 prior feature identities. The added case passed three more runs with fixture cleanup. Standalone runtime passed 2 baseline and 517 features (290/227), retaining all prior identities.
+- Bootstrap, whitespace, 260 documentation files, 683 local links and 130 trusted automation checks passed. Both local isolated verifiers and the runtime pilot received `Forbidden` before isolated execution when pulling the pinned SDK image. Hosted verification will run on the draft.
+
 ## Iterate a record field from a named reader result
 
 Base `c1259ed27807ee64e2467aee21f8e5e1d4d34c87` on `main`. Direct Handle, ordinary relay and a directly awaited same-actor helper can propagate a named reader Result into the immediately following writer batch. Extend that same ownership proof when the batch iterates a list field of the immutable record returned by that propagation. Checked reads, typed Result, record fields, iteration and lifetime rules are already implemented. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#25](https://github.com/gajo357/dsharplang/issues/25) [#39](https://github.com/gajo357/dsharplang/issues/39) [#664](https://github.com/gajo357/dsharplang/pull/664) [#696](https://github.com/gajo357/dsharplang/pull/696)
