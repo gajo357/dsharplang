@@ -298,7 +298,7 @@ public sealed class BatchWriterReleasedResultTests
             Actor("Bad", named + "\nlet alias = items", result: RelayInvoke, source: "alias"),
             Actor("Bad", named.Replace("received?", "otherBatch()?", StringComparison.Ordinal)),
             Actor("Bad", named, source: "[message.first]"),
-            Actor("Bad", named.Replace("await reader.read", "let premature = " + Invoke + "\nawait reader.read",
+            Actor("Bad", named.Replace("reader.read(message.first,", "reader.read((" + Invoke + ")?,",
                 StringComparison.Ordinal), RelayInvoke),
             Actor("Bad", named, writer: Inside.Replace("writer.put(item,", "writer.put((" + Invoke + ")?,",
                 StringComparison.Ordinal)),
