@@ -2223,3 +2223,18 @@ Commands used SDK 11.0.100 via `/workspace/work/dotnet11`,
 `DOTNET_CLI_HOME=/tmp/dsharp-dotnet11-home`,
 `NUGET_PACKAGES=/tmp/dsharp-dotnet11-packages`, and
 `npm_config_cache=/tmp/dsharp-npm-cache` for writable caches.
+
+## Use a released reader's named result as the batch source
+
+Base `76aa9d54520295885e08fa04d1d85acd6e87768a` on `main`. A checked reader can return `Result<List<int>, E>` and its inlined post-release propagation can feed the entire writer batch. Giving the result a name before propagation reports `DS2047` in both direct Invoke and ordinary relay entries. This slice checks the distinct outer batch source. It leaves per-item result and later validator behavior, alias rejection and existing tests intact. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#31](https://github.com/gajo357/dsharplang/issues/31) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#693](https://github.com/gajo357/dsharplang/pull/693)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, prove that the first scoped reader completes, its original named result is propagated, and the resulting immutable list is the source of the immediately following checked batch. Share that proof between direct actor code and ordinary relay.
+2. Add a generated execution case in `tests/features/BatchWriterReleasedResultTests.cs` and update implementation status. Keep other ownership forms, actor wait rules, production binding, and legacy fixture migration outside this slice. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Release the reader before starting the batch | Compare equivalent inline controls and named forms in both entries. Exercise successful and empty batches, and a reader refusal with a deliberately failing writer acquisition. |
+| Preserve cleanup and actor wait ordering | A reader release fault supersedes a pending refusal and skips the batch. Retain writer faults and typed refusal. Successful paths await one Invoke with the original request and exact reply. |
+| Keep the list tied to proven ownership | Reject aliases of the Result or list, unrelated Results or loop sources, unchecked final work, a live actor wait and changed relay arguments. |
+
+Run exact base and candidate CLI probes, focused generated execution, three repeats with fixture cleanup, compiler/runtime verification with guarded identity comparison, bootstrap, trusted documentation/automation and whitespace in byte-verified external archives using SDK `11.0.100`. Attempt exact-base runtime isolation and its failure and recovery pilot.
