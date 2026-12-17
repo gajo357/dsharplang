@@ -8402,6 +8402,7 @@ public static class Binder
             bool CompletedRelayPrefix(IReadOnlyList<BoundStatement> statements, string input)
             {
                 var allowed = new HashSet<string>(StringComparer.Ordinal) { input };
+                if (CompletedNamedBatch(statements, allowed)) return true;
                 if (statements is [BoundExpressionStatement statement])
                     return CompletedOwnedStatement(statement.Expression, allowed);
                 if (statements is not [BoundLetStatement, .., BoundExpressionStatement next])
@@ -8457,6 +8458,23 @@ public static class Binder
                     return MaterializedLoopSource(batch) is { } source && materialized.Contains(source) &&
                         CompletedOwnedStatement(batch, allowed);
                 }
+            }
+
+            bool CompletedNamedBatch(IReadOnlyList<BoundStatement> statements, ISet<string> allowed)
+            {
+                // Tie the batch to the original Result of the released reader
+                // and to the list produced by propagating that exact result.
+                if (statements is not
+                    [
+                        BoundLetStatement { Local: { Expression: BoundUsing reader } received },
+                        BoundLetStatement { Local: { Expression: BoundPropagation { Operand: BoundReference result } read } items },
+                        BoundExpressionStatement { Expression: BoundFor { Source: BoundReference source } batch }
+                    ] || result.Name != received.Name || source.Name != items.Name ||
+                    !DataType(read.OperandType) || !FinishedActorResourceOperation(reader, allowed))
+                    return false;
+
+                var batchData = new HashSet<string>(allowed, StringComparer.Ordinal) { items.Name };
+                return CompletedOwnedStatement(batch, batchData);
             }
 
             static string? MaterializedLoopSource(BoundFor batch)
@@ -8612,7 +8630,10 @@ public static class Binder
                     : actorHandle.Method.Body.Bindings.ToArray();
                 var bindingIndex = 0;
                 var hasCompletedBinding = false;
-                foreach (var statement in body.Block.Statements)
+                var statements = CompletedNamedBatch(body.Block.Statements, allowed)
+                    ? Array.Empty<BoundStatement>()
+                    : body.Block.Statements;
+                foreach (var statement in statements)
                 {
                     if (statement is BoundExpressionStatement action)
                     {
