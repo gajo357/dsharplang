@@ -252,7 +252,7 @@ public sealed class BatchWriterReleasedResultTests
             resource ResultReader(seed: int, cleanup: int) {
                 async read(first: int, second: int): Result<List<int>, string> {
                     if seed < 0 { Error("reader declined") }
-                    else if seed > 0 { Success([await later(first), second]) } else { Success([]) }
+                    else { if seed > 0 { Success([await later(first), second]) } else { Success([]) } }
                 }
                 async release(): Unit {
                     let checked = 2147483647 + await later(cleanup)
