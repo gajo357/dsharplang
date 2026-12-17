@@ -806,6 +806,13 @@ A batch item can also name the immutable Result from its first completed reader
 scope and propagate its successful value into a local for the separate writer.
 Generated direct and relay tests cover typed refusals and release faults before
 writer acquisition, and retain the original Invoke request and result.
+A completed reader can also supply the whole batch. A direct or relayed Handle
+can name the reader's immutable `Result<List<T>, E>`, propagate it after release,
+and iterate the returned list for checked writer scopes. Generated tests cover
+empty lists, reader refusal before any writer acquisition, release faults that
+take precedence over refusal, and forwarding of the original request and reply.
+Source checks reject aliases of the result or list, unrelated batch sources,
+and actor waits within either owned scope.
 An iteration can bind successive immutable results from separately checked
 scopes before its final owned work. A completed reader can supply a validator,
 whose released result feeds a writer. A typed validation refusal returns after
