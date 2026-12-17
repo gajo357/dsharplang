@@ -818,6 +818,11 @@ propagation. Direct and ordinarily relayed Invoke tests exercise both readers,
 including a faulting unselected acquisition and the selected reader's distinct
 typed refusal. The compiler still requires the original Result and list,
 an immutable selector, and owned work in every arm.
+A directly awaited same-actor helper can use this batch proof with a named
+result from a single reader, a conditional selection, or an exhaustive match.
+Generated tests check both selected readers, typed outcomes after release, and
+writer and Invoke ordering. The helper receives the original Handle request
+with eligible literal arguments and can forward that request to Invoke.
 An iteration can bind successive immutable results from separately checked
 scopes before its final owned work. A completed reader can supply a validator,
 whose released result feeds a writer. A typed validation refusal returns after

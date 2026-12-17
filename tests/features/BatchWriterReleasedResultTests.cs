@@ -411,6 +411,96 @@ public sealed class BatchWriterReleasedResultTests
             ["DirectConditional", "RelayConditional", "DirectMatch", "RelayMatch"], selectionChecks);
     }
 
+    [Fact]
+    public async Task HelperPropagatesNamedReaderResultBeforeWriterBatch()
+    {
+        const string path = "helper-named-reader-batch.ds";
+        const string reader = """
+
+            resource HelperReader(seed: int, cleanup: int) {
+                async read(first: int, second: int, refusal: string): Result<List<int>, string> {
+                    if seed < 0 { Error(refusal) }
+                    else { if seed > 0 { Success([await later(first), second]) } else { Success([]) } }
+                }
+                async release(): Unit {
+                    let checked = 2147483647 + await later(cleanup)
+                    ()
+                }
+            }
+            fn openHelperReader(divisor: int, cleanup: int): HelperReader { HelperReader(84 / divisor, cleanup) }
+            fn readerDeclined(result: Result<int, string>, expected: string): bool {
+                match result {
+                    Success(_) => false
+                    Error(reason) => reason == expected
+                }
+            }
+            fn unrelatedBatch(): Result<List<int>, string> { Success([1]) }
+            """;
+        const string primary = "using reader = openHelperReader(message.readOpen, message.readCleanup)" +
+            " { await reader.read(message.first, message.second, \"primary declined\") }";
+        const string archive = "using reader = openHelperReader(message.first, message.readCleanup)" +
+            " { await reader.read(message.second, message.first, \"archive declined\") }";
+        const string selector = "message.decline == 99";
+        var conditional = $"if {selector} {{ {archive} }} else {{ {primary} }}";
+        var matched = $$"""
+            match {{selector}} {
+                true => {{archive}}
+                false => {{primary}}
+            }
+            """;
+        static string Named(string scope) => "let outcome = " + scope + "\nlet items = outcome?";
+        var module = Module + reader;
+        var control = DSharpCompiler.Compile(module +
+            Helper("InlineControl", read: "let items = (" + primary + ")?"), path);
+        Assert.True(control.CSharp is not null && control.Diagnostics.Count == 0,
+            $"Expected the inline reader control: {string.Join("; ", control.Diagnostics)}");
+        var compiled = DSharpCompiler.Compile(module + Helper("NamedCaller", read: Named(primary)) +
+            Helper("ConditionalCaller", read: Named(conditional)) + Helper("MatchCaller", read: Named(matched)), path);
+        Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+            $"Expected each helper to consume its released reader's result: {string.Join("; ", compiled.Diagnostics)}");
+
+        string[] rejected =
+        [
+            Helper("Bad", read: Named(primary).Replace("let items = outcome?",
+                "let alias = outcome\nlet items = alias?", StringComparison.Ordinal)),
+            Helper("Bad", read: Named(matched) + "\nlet alias = items", source: "alias"),
+            Helper("Bad", read: Named(conditional), source: "[message.first]"),
+            Helper("Bad", read: Named(matched.Replace(archive, "unrelatedBatch()", StringComparison.Ordinal))),
+            Helper("Bad", read: Named(conditional.Replace("reader.read(message.first,",
+                "reader.read((" + Invoke + ")?,", StringComparison.Ordinal))),
+            Helper("Bad", read: Named(primary), writer: Inside.Replace("writer.put(item,",
+                "writer.put((" + Invoke + ")?,", StringComparison.Ordinal)),
+            Helper("Bad", read: Named(primary), result: "await Invoke<Worker>(message with { first = 0 })"),
+            Helper("Bad", read: Named(primary)).Replace("await finish(2, message)",
+                "await finish(2, message with { first = 0 })", StringComparison.Ordinal),
+            Helper("Bad", read: Named(primary)).Replace("await finish(2, message)",
+                "await finish(identity(2), message)", StringComparison.Ordinal)
+        ];
+        AssertOwnershipErrors(module, path, rejected);
+        const string readerChecks = """
+            async Task ReaderRefusal(object request, string expected)
+            {
+                var dispatcher = new Dispatcher(request);
+                var task = Start(handle, request, dispatcher);
+                await task.WaitAsync(Timeout);
+                Require(dispatcher.Calls == 0 && (bool)Call("readerDeclined", Result(task), expected),
+                    "reader refusal must skip writer acquisition and Invoke");
+            }
+            await ReaderRefusal(Request(readOpen: -1, writerOpen: 0), "primary declined");
+            await Reject<OverflowException>(handle, Request(readOpen: -1, readCleanup: 1, writerOpen: 0));
+
+            // Only the conditional and match callers can select the archive.
+            if (name != names[0])
+            {
+                await Accept(handle, Request(readOpen: 0, decline: 99));
+                await ReaderRefusal(Request(first: -1, readOpen: 0, decline: 99, writerOpen: 0), "archive declined");
+                await Reject<OverflowException>(handle, Request(first: -1, readOpen: 0, decline: 99,
+                    readCleanup: 1, writerOpen: 0));
+            }
+            """;
+        await AssertGeneratedExecution(compiled, path, ["NamedCaller", "ConditionalCaller", "MatchCaller"], readerChecks);
+    }
+
     private static void AssertOwnershipErrors(string module, string path, string[] rejected)
     {
         foreach (var source in rejected)

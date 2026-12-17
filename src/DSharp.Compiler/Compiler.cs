@@ -8683,7 +8683,8 @@ public static class Binder
                     Fail("DS2047", helper.Name, "Actor helper requires the Handle input exactly once.");
                 var inputParameter = helper.Parameters[inputPositions[0]];
                 var allowed = helper.Parameters.Select(parameter => parameter.Name.Text).ToHashSet(StringComparer.Ordinal);
-                if (body.Block.Statements.Count != 0 || body.Block.Locals.Count != 0)
+                if ((body.Block.Statements.Count != 0 || body.Block.Locals.Count != 0) &&
+                    !CompletedNamedBatch(body.Block.Statements, allowed))
                 {
                     bool CheckedOwnedLocal(BoundLetStatement binding) => binding.Local.Expression is { } initializer &&
                         DataType(binding.Local.Type) && CompletedOwnedBinding(initializer, allowed, allowBranchSequence: false);
