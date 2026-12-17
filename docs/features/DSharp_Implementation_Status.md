@@ -832,6 +832,10 @@ immutable metadata to return a typed refusal before any writer or Invoke.
 Continuing paths use the original list field for the checked writer batch.
 Generated direct, relay, and same-actor helper tests verify reader release
 fault precedence and forwarding of the original request and reply.
+The guard input and list can also come from destructuring a tuple field of the
+immutable record returned by that same result. Direct, relay and same-actor
+helper tests verify that the original tuple supplies both values, a refusal
+skips writers and Invoke, and aliases or reconstructed tuples are rejected.
 An iteration can bind successive immutable results from separately checked
 scopes before its final owned work. A completed reader can supply a validator,
 whose released result feeds a writer. A typed validation refusal returns after

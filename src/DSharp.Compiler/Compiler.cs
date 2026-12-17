@@ -8464,19 +8464,23 @@ public static class Binder
             {
                 // Tie the batch to the original Result of the released reader
                 // and the immutable value produced by propagating that exact result.
-                if (statements.Count is not (3 or 4) || statements is not
+                if (statements is not
                     [
                         BoundLetStatement { Local: { Expression: { } reader } received },
                         BoundLetStatement { Local: { Expression: BoundPropagation { Operand: BoundReference result } read } materialized },
                         ..,
                         BoundExpressionStatement { Expression: BoundFor batch }
-                    ] || result.Name != received.Name || MaterializedLoopSource(batch) != materialized.Name ||
+                    ] || result.Name != received.Name ||
                     !DataType(read.OperandType) ||
                     !CompletedOwnedSelection(reader, allowed, FinishedActorResourceOperation, allowBranchSequence: false))
                     return false;
 
                 var batchData = new HashSet<string>(allowed, StringComparer.Ordinal) { materialized.Name };
-                return (statements.Count == 3 || statements[2] is BoundExpressionStatement guard &&
+                var sources = new HashSet<string>(StringComparer.Ordinal) { materialized.Name };
+                var next = ConsumeMaterializedProjections(statements, 2, batchData, sources);
+                if (MaterializedLoopSource(batch) is not { } source || !sources.Contains(source)) return false;
+                var batchIndex = statements.Count - 1;
+                return (next == batchIndex || next + 1 == batchIndex && statements[next] is BoundExpressionStatement guard &&
                     PureActorReturnGuard(guard.Expression, batchData)) && CompletedOwnedStatement(batch, batchData);
             }
 
@@ -8486,6 +8490,20 @@ public static class Binder
                 var source = batch.Source;
                 while (source is BoundFieldAccess field) source = field.Receiver;
                 return (source as BoundReference)?.Name;
+            }
+
+            int ConsumeMaterializedProjections(IReadOnlyList<BoundStatement> preparation, int next,
+                ISet<string> data, ISet<string> sources)
+            {
+                while (preparation.Count > next && preparation[next] is BoundLetStatement projection &&
+                    projection.Local.Expression is { } value && DataType(projection.Local.Type) &&
+                    PureActorData(value, data) && IsMaterializedTupleProjection(projection.Local, value, sources))
+                {
+                    sources.Add(projection.Local.Name);
+                    data.Add(projection.Local.Name);
+                    next++;
+                }
+                return next;
             }
 
             static bool IsMaterializedTupleProjection(BoundLocal local, BoundExpression value, ISet<string> materialized)
@@ -8693,19 +8711,6 @@ public static class Binder
 
                     var statements = body.Block.Statements;
                     var materialized = new HashSet<string>(StringComparer.Ordinal);
-                    int ConsumeMaterializedProjections(IReadOnlyList<BoundStatement> preparation, int next,
-                        ISet<string> data, ISet<string> sources)
-                    {
-                        while (preparation.Count > next && preparation[next] is BoundLetStatement projection &&
-                            projection.Local.Expression is { } value && DataType(projection.Local.Type) &&
-                            PureActorData(value, data) && IsMaterializedTupleProjection(projection.Local, value, sources))
-                        {
-                            sources.Add(projection.Local.Name);
-                            data.Add(projection.Local.Name);
-                            next++;
-                        }
-                        return next;
-                    }
 
                     int ConsumeReturnGuard(IReadOnlyList<BoundStatement> preparation, int next, ISet<string> data) =>
                         preparation.Count > next && preparation[next] is BoundExpressionStatement guard &&
