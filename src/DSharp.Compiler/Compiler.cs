@@ -8463,18 +8463,18 @@ public static class Binder
             bool CompletedNamedBatch(IReadOnlyList<BoundStatement> statements, ISet<string> allowed)
             {
                 // Tie the batch to the original Result of the released reader
-                // and to the list produced by propagating that exact result.
+                // and the immutable value produced by propagating that exact result.
                 if (statements is not
                     [
                         BoundLetStatement { Local: { Expression: { } reader } received },
-                        BoundLetStatement { Local: { Expression: BoundPropagation { Operand: BoundReference result } read } items },
-                        BoundExpressionStatement { Expression: BoundFor { Source: BoundReference source } batch }
-                    ] || result.Name != received.Name || source.Name != items.Name ||
+                        BoundLetStatement { Local: { Expression: BoundPropagation { Operand: BoundReference result } read } materialized },
+                        BoundExpressionStatement { Expression: BoundFor batch }
+                    ] || result.Name != received.Name || MaterializedLoopSource(batch) != materialized.Name ||
                     !DataType(read.OperandType) ||
                     !CompletedOwnedSelection(reader, allowed, FinishedActorResourceOperation, allowBranchSequence: false))
                     return false;
 
-                var batchData = new HashSet<string>(allowed, StringComparer.Ordinal) { items.Name };
+                var batchData = new HashSet<string>(allowed, StringComparer.Ordinal) { materialized.Name };
                 return CompletedOwnedStatement(batch, batchData);
             }
 

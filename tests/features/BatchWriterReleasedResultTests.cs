@@ -501,6 +501,76 @@ public sealed class BatchWriterReleasedResultTests
         await AssertGeneratedExecution(compiled, path, ["NamedCaller", "ConditionalCaller", "MatchCaller"], readerChecks);
     }
 
+    [Fact]
+    public async Task NamedReaderResultSuppliesARecordFieldBatch()
+    {
+        const string path = "named-reader-record-batch.ds";
+        const string reader = """
+
+            type Page { items: List<int> }
+            type ReadBatch { page: Page }
+            resource RecordReader(seed: int, cleanup: int) {
+                async read(first: int, second: int): Result<ReadBatch, string> {
+                    if seed < 0 { Error("reader refused") }
+                    else {
+                        let items: List<int> = if seed > 0 { [await later(first), second] } else { [] }
+                        Success(ReadBatch { page = Page { items = items } })
+                    }
+                }
+                async release(): Unit {
+                    let checked = 2147483647 + await later(cleanup)
+                    ()
+                }
+            }
+            fn openRecordReader(divisor: int, cleanup: int): RecordReader { RecordReader(84 / divisor, cleanup) }
+            fn readerRefused(result: Result<int, string>): bool {
+                match result {
+                    Success(_) => false
+                    Error(reason) => reason == "reader refused"
+                }
+            }
+            fn otherBatch(): ReadBatch { ReadBatch { page = Page { items = [1] } } }
+            """;
+        const string checkedRead = "let outcome = using reader = openRecordReader(message.readOpen, message.readCleanup)" +
+            " { await reader.read(message.first, message.second) }\nlet batch = outcome?";
+        const string source = "batch.page.items";
+        static string Actor(string name, string read = checkedRead, string loopSource = source,
+            string result = Invoke) => $$"""
+
+            actor {{name}} { Handle(message: Request): Result<int, string> {
+                {{read}}
+                {{Batch(Outside, loopSource)}}
+                {{result}}
+            } }
+            """;
+        var module = Module + Relay + reader;
+        var compiled = DSharpCompiler.Compile(module + Actor("DirectCaller") + Actor("RelayCaller", result: RelayInvoke) +
+            Helper("HelperCaller", source: source, read: checkedRead), path);
+        Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+            $"Expected the released reader's immutable record to supply the batch: {string.Join("; ", compiled.Diagnostics)}");
+
+        string[] rejected =
+        [
+            Actor("Bad", read: checkedRead.Replace("let batch = outcome?", "let alias = outcome\nlet batch = alias?", StringComparison.Ordinal)),
+            Actor("Bad", read: checkedRead + "\nlet alias = batch", loopSource: "alias.page.items", result: RelayInvoke),
+            Helper("Bad", source: "alias", read: checkedRead + "\nlet alias = batch.page.items"),
+            Actor("Bad", loopSource: "otherBatch().page.items"),
+            Actor("Bad", read: checkedRead.Replace("reader.read(message.first,", "reader.read((" + Invoke + ")?,", StringComparison.Ordinal)),
+            Actor("Bad", result: "await relay(2, message with { first = 0 })")
+        ];
+        AssertOwnershipErrors(module, path, rejected);
+        const string readerChecks = """
+            var request = Request(readOpen: -1, writerOpen: 0, writerCleanup: 1);
+            var dispatcher = new Dispatcher(request);
+            var task = Start(handle, request, dispatcher);
+            await task.WaitAsync(Timeout);
+            Require(dispatcher.Calls == 0 && (bool)Call("readerRefused", Result(task)),
+                "the reader refusal must skip writer acquisition and Invoke");
+            await Reject<OverflowException>(handle, Request(readOpen: -1, readCleanup: 1, writerOpen: 0));
+            """;
+        await AssertGeneratedExecution(compiled, path, ["DirectCaller", "RelayCaller", "HelperCaller"], readerChecks);
+    }
+
     private static void AssertOwnershipErrors(string module, string path, string[] rejected)
     {
         foreach (var source in rejected)
