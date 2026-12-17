@@ -2311,3 +2311,18 @@ Run exact base and candidate CLI probes, focused generated execution, three repe
 - The 27 focused tests include the generated helper case with eight successful Invokes, six writer refusals, five reader refusals, 23 resource fault paths, and nine located rejections. Both reader selections complete their checked cleanup before propagation, and continuing paths forward the original request and exact reply.
 - Standalone compiler verification passes 18 baseline and 599 feature cases across guarded partitions of 348 and 251. All 598 prior feature identities remain, and the added case passes three further executions with fixture cleanup. Standalone runtime passes 2 baseline and 517 feature cases with all prior identities retained.
 - Bootstrap, whitespace, trusted documentation for 260 files and 683 local links, and all 130 trusted automation cases pass. The pinned MCR SDK image configuration returns `Forbidden` before local isolated compiler, exact-base runtime, and runtime pilot execution in Docker-visible scratch. The source revision tested is `f3d5aeff4f64505b7dfe458dca3338b3f644fe9b`.
+
+## Guard writer work using released named reader data
+
+Base `f66c9d62ff39201b1b81f2ed7ce9f34598186de1` on `main`. Direct, relayed and helper Invoke can use the list from a released reader's named result. A pure typed return guard that inspects the reader's immutable metadata before the writer loop currently reports `DS2047`. Equivalent inline direct and helper controls already support that early return. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#31](https://github.com/gajo357/dsharplang/issues/31) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#697](https://github.com/gajo357/dsharplang/pull/697)
+
+1. Reuse the existing pure typed return guard in `src/DSharp.Compiler/Compiler.cs` immediately after the original named result is propagated. Require the following checked loop to read the original materialized list or its immutable record field.
+2. Add a generated direct, ordinary relay and same-actor helper case in `tests/features/BatchWriterReleasedResultTests.cs`. Record the executed behavior in the implementation status. Production host binding and service fixture migration remain with their owners. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Release the reader before deciding on writer work | Compare exact landed controls and named guards. Execute a reader-derived refusal with a deliberately failing writer acquisition so neither the writer nor Invoke can run. |
+| Preserve outcome ordering and Invoke identity | Check reader typed refusal, cleanup fault precedence, successful empty and nonempty batches, and forwarding of the original request and exact reply. |
+| Prove the original result and checked continuation | Reject aliases, unrelated sources, effects and work in the guard's continuing branch, repeated guards, live owned waits and changed relay arguments. |
+
+Run exact base and candidate CLI probes, focused generated execution, three repeats with fixture cleanup, standalone compiler and runtime with guarded identity comparison, bootstrap, trusted documentation and automation, whitespace and exact-base runtime isolation and failure and recovery pilot attempts from byte-verified external archives with SDK `11.0.100`.
