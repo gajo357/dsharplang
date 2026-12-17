@@ -823,6 +823,10 @@ result from a single reader, a conditional selection, or an exhaustive match.
 Generated tests check both selected readers, typed outcomes after release, and
 writer and Invoke ordering. The helper receives the original Handle request
 with eligible literal arguments and can forward that request to Invoke.
+The immediate batch can also iterate a list field of the immutable record
+returned by the named reader Result. Direct, relay and same-actor helper tests
+cover nested fields, refusal before writer acquisition, and release precedence.
+The source must still trace to the original propagated value.
 An iteration can bind successive immutable results from separately checked
 scopes before its final owned work. A completed reader can supply a validator,
 whose released result feeds a writer. A typed validation refusal returns after

@@ -1,5 +1,27 @@
 # Issue 45: Scoped resource lifetime
 
+## Iterate a record field from a named reader result
+
+Base `c1259ed27807ee64e2467aee21f8e5e1d4d34c87` on `main`. Direct Handle, ordinary relay and a directly awaited same-actor helper can propagate a named reader Result into the immediately following writer batch. Extend that same ownership proof when the batch iterates a list field of the immutable record returned by that propagation. Checked reads, typed Result, record fields, iteration and lifetime rules are already implemented. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#25](https://github.com/gajo357/dsharplang/issues/25) [#39](https://github.com/gajo357/dsharplang/issues/39) [#664](https://github.com/gajo357/dsharplang/pull/664) [#696](https://github.com/gajo357/dsharplang/pull/696)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the existing materialized loop source check to trace a field path to the exact immutable binding produced by propagation of the original released reader Result. The existing loop and actor request checks still validate the field path, writer and Invoke.
+2. Add a generated regression in `tests/features/BatchWriterReleasedResultTests.cs` and update `docs/features/DSharp_Implementation_Status.md`. Preserve every existing assertion and verification rule. Legacy service fixture migration remains with #240.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Project the checked immutable result after release | Compare direct, ordinary relay and directly awaited helper controls and record projections on exact main and candidate. Execute the nested list writer batch through each entry and verify the original Invoke request and exact reply. |
+| Preserve cleanup and typed failure order | Cover empty lists, selected item refusal, reader refusal before writer acquisition, acquisition and cleanup exceptions and release taking precedence over the typed refusal. |
+| Keep ownership and provenance checks | Reject aliased Result and record values, arbitrary batch sources, a live actor wait in the reader and an altered Invoke request. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh` and `bash scripts/verify-runtime.sh` in byte-verified external archives with SDK `11.0.100`. Run exact CLI probes, focused and full generated tests, prior identity comparison and whitespace verification. Repeat the added case three times and check fixture cleanup. Attempt the local isolated compiler/runtime verifiers and runtime pilot with the pinned image.
+
+### Verification results
+
+- Exact base `c1259ed27807ee64e2467aee21f8e5e1d4d34c87` accepted the three bare-list controls and rejected the three named record projections with `DS2047`. Candidate `6914cffb4beacf657f4cfab11ded43e8bc2d82d3` (tree `f858dcc9ab33f6cb4a4b325f35bd9a568051963a`) accepted all six direct, relay and helper forms. Both revisions rejected the three CLI aliases with `DS2047`.
+- All 28 focused cases passed. The added generated test checks six continuing Invokes, six writer refusals, three reader refusals, and 21 acquisition, operation and cleanup fault paths. It preserves six located negative cases, the original request and the exact Invoke reply.
+- The standalone compiler passed 18 baseline and 600 feature tests (349/251), retaining all 599 prior feature identities. The added test passed three more runs with fixture cleanup. Standalone runtime passed 2 baseline and 517 features (290/227), retaining all prior identities.
+- Bootstrap, whitespace, 260 documentation files, 683 local links and 130 trusted automation checks passed. The local isolated compiler/runtime verifiers and runtime pilot reached the pinned SDK image pull and returned `Forbidden` before isolated execution. Hosted verification will run on the draft.
+
 ## Use the selected reader result for a whole batch
 
 Base `e24fa7d51591afbb44d57be92a5b0329299ad8c2` on `main`. A Handle can name the Result from a single checked reader, propagate it after release, and iterate the resulting immutable list before Invoke. Extend that same checked sequence to a conditional or exhaustive match whose arms each complete an owned reader. Scope this to the original Result binding and its immediately used list. The checked selection, typed Result, iteration and lifetime rules have landed. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#661](https://github.com/gajo357/dsharplang/pull/661) [#694](https://github.com/gajo357/dsharplang/pull/694)
