@@ -15,6 +15,13 @@ Base `dd6d14d996892c046e933e173e2c105f82f2b104` on `main`. A directly awaited sa
 
 Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh` and `bash scripts/verify-runtime.sh` in byte-verified external archives with SDK `11.0.100`. Verify exact CLI and generated tests, prior test identities and whitespace. Repeat the new case three times with resource fixture cleanup. Attempt both local trusted isolated verifiers and the runtime pilot using the pinned SDK image.
 
+### Verification results
+
+- Exact base `dd6d14d996892c046e933e173e2c105f82f2b104` accepted the required named batch and both inline optional controls, and reported `DS2047` for the two optional named forms. Candidate `8ee739d4c413672ed6390343346edd7ffb0d5201` (tree `a6b7834575df5b486be1ac3129b72340df21ec18`) accepted all five. Both revisions reported `DS2047` for the Result alias and reused first list.
+- All 32 focused cases passed. The new generated case verifies six continuing Invokes, four writer refusals, two second-reader refusals, two second guard refusals, 18 fault paths and seven located rejections. Both polarities skip a would-fail second acquisition and preserve the first batch and original Invoke request and reply.
+- Standalone compiler verification passed 18 baseline and 604 feature cases (353/251), retaining all 603 prior identities. The new case passed three subsequent runs with fixture cleanup. Standalone runtime passed 2 baseline and 517 features (290/227), retaining all prior identities.
+- Bootstrap, whitespace, documentation (260 files and 683 local links) and 130 trusted automation checks passed. Both local trusted isolated verifiers and the runtime pilot received `Forbidden` when pulling the pinned SDK image, before isolated tests executed. Hosted verification will run on the draft.
+
 ## Use tuple projections from a named reader result
 
 Base `997bc4bd2146d8cfb13246eefacd4aa69a8044cb` on `main`. After releasing an owned reader, direct Handle, ordinary relay and a directly awaited same-actor helper can propagate its original named Result and use a record field for a guard and a checked writer batch. Extend this proof when a tuple field of that same record is destructured into the list and guard input. The checked tuple projections, iteration, ownership and Result behaviors are implemented. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#36](https://github.com/gajo357/dsharplang/issues/36) [#39](https://github.com/gajo357/dsharplang/issues/39) [#666](https://github.com/gajo357/dsharplang/pull/666) [#698](https://github.com/gajo357/dsharplang/pull/698)
