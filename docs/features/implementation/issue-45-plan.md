@@ -6,6 +6,7 @@ Base `35d7318e40ad9059ff4543c8bf9fd50b5baafcd4` on `main`. Per-item reads can pr
 
 1. In `src/DSharp.Compiler/Compiler.cs`, use the current iteration's already checked completed-owned binding for propagation into an immutable local. Reuse the same provenance proof for a single `using` and checked selections, retaining Unit checks on statements and terminal results.
 2. Extend `tests/features/BatchCompletedResultTests.cs` with an additive execution case and update `docs/features/DSharp_Implementation_Status.md`. Reuse the existing generated host and preserve its earlier assertion bodies and fixture behaviors. Production provider binding and obsolete fixture migration remain subject to their own prerequisites. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+3. Apply the maintainer's Dec 17 decision to allow `?` on the named result after the first reader releases. In `tests/features/PerItemScopeResultTests.cs`, replace the one conflicting rejection with a case that stores the result in a second local and applies `?` to that alias. Keep the `DS2047` check and all other existing cases.
 
 | #45 requirement | Planned evidence |
 | --- | --- |
@@ -19,7 +20,7 @@ Run the exact CLI matrix and focused generated tests, `bash .github/ai/bootstrap
 
 - The exact landed compiler accepted inline propagation and reported `DS2047` for both stored reader forms. The narrowed candidate accepted all four CLI probes and passed 23 focused tests. Standalone runtime passed all 2 baseline and 517 feature cases. Bootstrap, 260 documentation files and 683 local links, and 130 trusted automation cases passed. Local isolation reached the known pinned SDK image `Forbidden` before execution.
 - The first broader candidate conflicted with the existing negative assertion for a named later validator. The narrowed proof preserved that unchanged guard, passed the 18 compiler baseline tests and all 345 cases in the first feature partition. The second feature partition passed 250 cases and failed the existing `PerItemScopeResultTests.EachItemReleasesItsReaderBeforePropagatingAResult`. Its case at `tests/features/PerItemScopeResultTests.cs:110` explicitly expects `DS2047` for the same first named reader result this candidate accepts.
-- The branch is a local checkpoint pending a decision about that existing rejection. The compatibility change would need authorization to replace the exact named-reader negative with a true alias rejection while retaining all other assertions. Existing test expectations are unchanged.
+- This checkpoint preceded the maintainer's Dec 17 compatibility decision. The authorized assertion change is recorded in step 3.
 
 ## Check a released writer result before opening the next item scope
 
