@@ -8756,6 +8756,7 @@ public static class Binder
                     {
                         next = ConsumeReturnGuard(statements, ConsumePureData(statements, next, allowed), allowed);
                         if (statements.Count == next + 1 && CheckedOptionalBatch(next)) return true;
+                        if (CompletedNamedBatch(statements.Skip(next).ToArray(), allowed)) return true;
                         if (statements.Count == next || statements[next] is not BoundLetStatement second ||
                             !CheckedOwnedLocal(second)) return false;
 
