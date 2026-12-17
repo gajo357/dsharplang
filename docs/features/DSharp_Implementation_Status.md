@@ -827,6 +827,11 @@ The immediate batch can also iterate a list field of the immutable record
 returned by the named reader Result. Direct, relay and same-actor helper tests
 cover nested fields, refusal before writer acquisition, and release precedence.
 The source must still trace to the original propagated value.
+After propagating that named result, a pure guard can use the released reader's
+immutable metadata to return a typed refusal before any writer or Invoke.
+Continuing paths use the original list field for the checked writer batch.
+Generated direct, relay, and same-actor helper tests verify reader release
+fault precedence and forwarding of the original request and reply.
 An iteration can bind successive immutable results from separately checked
 scopes before its final owned work. A completed reader can supply a validator,
 whose released result feeds a writer. A typed validation refusal returns after
