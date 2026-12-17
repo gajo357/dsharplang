@@ -836,6 +836,11 @@ The guard input and list can also come from destructuring a tuple field of the
 immutable record returned by that same result. Direct, relay and same-actor
 helper tests verify that the original tuple supplies both values, a refusal
 skips writers and Invoke, and aliases or reconstructed tuples are rejected.
+A two-batch same-actor helper can also propagate the named result of its second
+reader after release. The first reader and writer batch finish before the
+second acquisition. The second result supplies its own guard and writer list.
+Generated tests cover an empty second list, typed refusals before the second
+writer, and first-batch cleanup faults that prevent the second acquisition.
 An iteration can bind successive immutable results from separately checked
 scopes before its final owned work. A completed reader can supply a validator,
 whose released result feeds a writer. A typed validation refusal returns after

@@ -2370,3 +2370,10 @@ Base c1a434cd98debb710948f522226ba178718f9a2a on main. A directly awaited same-a
 | Prove independent ownership and continuation | Reject earlier and unrelated list sources, aliases, live actor waits, repeated batch work and changed Invoke or helper arguments. |
 
 Run exact base and candidate CLI probes, focused generated tests, three repeats with fixture cleanup, standalone compiler and runtime, guarded identity comparison, bootstrap, trusted documentation and automation, whitespace, and exact-base isolation and failure and recovery pilot attempts from byte-verified external archives with SDK 11.0.100.
+
+### Named second reader verification
+
+- Ten exact base and candidate CLI probes confirm that both compilers accept the single named and inline second-batch controls. The named second result reports `DS2047` on the base and passes on the candidate. The Result alias and first-list reuse continue to report `DS2047`.
+- All 31 focused generated ownership cases pass. The added case covers two successful Invokes with the original request and exact reply, two writer refusals, a second-reader refusal, a reader-derived guard refusal, ten resource fault paths, and eight located rejections. A first-batch release fault prevents a deliberately failing second acquisition. The second reader's release fault takes precedence over its typed result.
+- Standalone compiler verification passes 18 baseline and 603 feature cases in partitions of 352 and 251. All 602 prior feature identities remain. The added case passes three further runs with fixture cleanup. Standalone runtime passes 2 baseline and 517 feature cases with all prior identities retained.
+- Bootstrap, whitespace, trusted documentation for 260 files and 683 local links, and all 130 trusted automation cases pass. The pinned MCR SDK image configuration returns `Forbidden` before local isolated compiler, exact-base runtime, and runtime pilot execution in Docker-visible scratch. The executed source revision is `7ecce3a0c7e3d9441bbfc2ce4eea4e8dfffd75a9`.
