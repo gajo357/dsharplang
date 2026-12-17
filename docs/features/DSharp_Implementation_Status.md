@@ -813,6 +813,11 @@ empty lists, reader refusal before any writer acquisition, release faults that
 take precedence over refusal, and forwarding of the original request and reply.
 Source checks reject aliases of the result or list, unrelated batch sources,
 and actor waits within either owned scope.
+A checked conditional or exhaustive match can select that reader before
+propagation. Direct and ordinarily relayed Invoke tests exercise both readers,
+including a faulting unselected acquisition and the selected reader's distinct
+typed refusal. The compiler still requires the original Result and list,
+an immutable selector, and owned work in every arm.
 An iteration can bind successive immutable results from separately checked
 scopes before its final owned work. A completed reader can supply a validator,
 whose released result feeds a writer. A typed validation refusal returns after
