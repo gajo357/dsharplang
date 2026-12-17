@@ -663,6 +663,80 @@ public sealed class BatchWriterReleasedResultTests
         await AssertGeneratedExecution(compiled, path, ["DirectCaller", "RelayCaller", "HelperCaller"], readerChecks);
     }
 
+    [Fact]
+    public async Task NamedReaderTupleSuppliesBatchAndGuard()
+    {
+        const string path = "named-reader-tuple-batch.ds";
+        const string reader = """
+
+            type Page { values: (List<int>, bool) }
+            type TupleBatch { page: Page }
+            resource TupleReader(seed: int, cleanup: int) {
+                async read(first: int, second: int): Result<TupleBatch, string> {
+                    if seed < 0 { Error("reader refused") }
+                    else {
+                        let items: List<int> = if seed > 0 { [await later(first), second] } else { [] }
+                        Success(TupleBatch { page = Page { values = (items, seed == 42) } })
+                    }
+                }
+                async release(): Unit {
+                    let checked = 2147483647 + await later(cleanup)
+                    ()
+                }
+            }
+            fn openTupleReader(divisor: int, cleanup: int): TupleReader { TupleReader(84 / divisor, cleanup) }
+            fn batchRefused(result: Result<int, string>, expected: string): bool {
+                match result {
+                    Success(_) => false
+                    Error(reason) => reason == expected
+                }
+            }
+            """;
+        const string source = "let outcome = using reader = openTupleReader(message.readOpen, message.readCleanup)" +
+            " { await reader.read(message.first, message.second) }\nlet bundle = outcome?";
+        const string project = "let (items, blocked) = bundle.page.values";
+        const string guard = "if blocked { return Error(\"batch declined\") } else { () }";
+        const string read = source + "\n" + project + "\n" + guard;
+        static string Actor(string name, string body = read, string loopSource = "items", string result = Invoke) => $$"""
+
+            actor {{name}} { Handle(message: Request): Result<int, string> {
+                {{body}}
+                {{Batch(Outside, loopSource)}}
+                {{result}}
+            } }
+            """;
+        var module = Module + Relay + reader;
+        var compiled = DSharpCompiler.Compile(module + Actor("DirectCaller") + Actor("RelayCaller", result: RelayInvoke) +
+            Helper("HelperCaller", read: read), path);
+        Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+            $"Expected the original reader tuple to supply the guard and writer batch: {string.Join("; ", compiled.Diagnostics)}");
+
+        string[] rejected =
+        [
+            Actor("Bad", read.Replace("let bundle = outcome?", "let alias = outcome\nlet bundle = alias?", StringComparison.Ordinal)),
+            Actor("Bad", read + "\nlet alias = items", "alias", RelayInvoke),
+            Helper("Bad", read: source + "\n" + project + "\nlet (copy, flag) = (items, blocked)\n" + guard, source: "copy"),
+            Actor("Bad", loopSource: "[message.first]"),
+            Actor("Bad", read.Replace("reader.read(message.first,", "reader.read((" + Invoke + ")?,", StringComparison.Ordinal)),
+            Actor("Bad", result: "await relay(2, message with { first = 0 })")
+        ];
+        AssertOwnershipErrors(module, path, rejected);
+        const string readerChecks = """
+            async Task RefuseBatch(object request, string expected)
+            {
+                var dispatcher = new Dispatcher(request);
+                var task = Start(handle, request, dispatcher);
+                await task.WaitAsync(Timeout);
+                Require(dispatcher.Calls == 0 && (bool)Call("batchRefused", Result(task), expected),
+                    "the selected refusal must precede writer acquisition and Invoke");
+            }
+            await RefuseBatch(Request(readOpen: -1, writerOpen: 0), "reader refused");
+            await RefuseBatch(Request(readOpen: 2, writerOpen: 0), "batch declined");
+            await Reject<OverflowException>(handle, Request(readOpen: 2, readCleanup: 1, writerOpen: 0));
+            """;
+        await AssertGeneratedExecution(compiled, path, ["DirectCaller", "RelayCaller", "HelperCaller"], readerChecks);
+    }
+
     private static void AssertOwnershipErrors(string module, string path, string[] rejected)
     {
         foreach (var source in rejected)

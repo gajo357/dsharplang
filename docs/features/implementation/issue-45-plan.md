@@ -1,5 +1,27 @@
 # Issue 45: Scoped resource lifetime
 
+## Use tuple projections from a named reader result
+
+Base `997bc4bd2146d8cfb13246eefacd4aa69a8044cb` on `main`. After releasing an owned reader, direct Handle, ordinary relay and a directly awaited same-actor helper can propagate its original named Result and use a record field for a guard and a checked writer batch. Extend this proof when a tuple field of that same record is destructured into the list and guard input. The checked tuple projections, iteration, ownership and Result behaviors are implemented. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#36](https://github.com/gajo357/dsharplang/issues/36) [#39](https://github.com/gajo357/dsharplang/issues/39) [#666](https://github.com/gajo357/dsharplang/pull/666) [#698](https://github.com/gajo357/dsharplang/pull/698)
+
+1. Reuse the compiler's materialized tuple projection check in `src/DSharp.Compiler/Compiler.cs` between propagation of the original result and the existing guard and writer loop. Permit projections from that exact value and preserve the immutable selector, one guard, owned loop and original Invoke request rules.
+2. Add one generated execution case in `tests/features/BatchWriterReleasedResultTests.cs` and update `docs/features/DSharp_Implementation_Status.md`. Preserve existing assertions and verification including invalid aliases. Legacy fixture migration remains under #240.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Use data from the original reader after release | Compare exact-main and candidate direct, relay and helper controls and named tuple-field forms. Execute the projected list and guard before Invoke. |
+| Preserve failure and release order | Exercise reader and guard refusal, empty batches, writer failure, release precedence and original Invoke request and reply. |
+| Require exact checked ownership | Reject Result and list aliases, a reconstructed tuple, an unrelated source, a live actor wait and an altered Invoke request. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh` and `bash scripts/verify-runtime.sh` with SDK `11.0.100` in byte-verified external archives. Exercise exact CLI and generated tests, compare prior test identities, repeat the new case three times with cleanup, and check whitespace. Attempt the exact-base isolated compiler and runtime verifiers and runtime pilot using the pinned image.
+
+### Verification results
+
+- Exact base `997bc4bd2146d8cfb13246eefacd4aa69a8044cb` accepted the three named record controls and returned `DS2047` on the three tuple-field forms. Candidate `9aec1c2e14b4009041c5f7c690e5dac199004e7f` (tree `4086d1c13636639708f590b64445388daf9b9199`) accepted all six. Both revisions returned `DS2047` on all three alias probes.
+- All 30 focused cases passed. The new generated test exercises six continuing Invokes, six writer refusals, three reader refusals, three projected guard refusals, 21 resource fault paths and six located rejections. It retains the original Invoke request and exact reply.
+- Standalone compiler verification passed 18 baseline and 602 feature cases (351/251), retaining all 601 prior feature identities. The added case passed three more runs with fixture cleanup. Standalone runtime passed 2 baseline and 517 features (290/227), retaining all prior identities.
+- Bootstrap, whitespace, 260 documentation files, 683 local links and 130 trusted automation checks passed. Both local isolated verifiers and the runtime pilot received `Forbidden` before isolated execution when pulling the pinned SDK image. Hosted verification will run on the draft.
+
 ## Iterate a record field from a named reader result
 
 Base `c1259ed27807ee64e2467aee21f8e5e1d4d34c87` on `main`. Direct Handle, ordinary relay and a directly awaited same-actor helper can propagate a named reader Result into the immediately following writer batch. Extend that same ownership proof when the batch iterates a list field of the immutable record returned by that propagation. Checked reads, typed Result, record fields, iteration and lifetime rules are already implemented. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#25](https://github.com/gajo357/dsharplang/issues/25) [#39](https://github.com/gajo357/dsharplang/issues/39) [#664](https://github.com/gajo357/dsharplang/pull/664) [#696](https://github.com/gajo357/dsharplang/pull/696)
