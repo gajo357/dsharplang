@@ -841,6 +841,10 @@ reader after release. The first reader and writer batch finish before the
 second acquisition. The second result supplies its own guard and writer list.
 Generated tests cover an empty second list, typed refusals before the second
 writer, and first-batch cleanup faults that prevent the second acquisition.
+The helper can choose or skip this second batch using an immutable condition.
+Both continuing paths forward the original request. Tests verify that the
+skip avoids the second acquisition and writes and that the selected arm
+still propagates its own named result after release.
 An iteration can bind successive immutable results from separately checked
 scopes before its final owned work. A completed reader can supply a validator,
 whose released result feeds a writer. A typed validation refusal returns after

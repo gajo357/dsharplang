@@ -8736,6 +8736,8 @@ public static class Binder
                             !CheckedOwnedLocal(reader))
                             return false;
 
+                        if (CompletedNamedBatch([.. arm.Statements, new BoundExpressionStatement(loop)], allowed)) return true;
+
                         var armData = new HashSet<string>(allowed, StringComparer.Ordinal) { reader.Local.Name };
                         var armSources = new HashSet<string>(StringComparer.Ordinal) { reader.Local.Name };
                         var afterProjections = ConsumeMaterializedProjections(arm.Statements, 1, armData, armSources);
