@@ -145,7 +145,61 @@ public sealed class BatchCompletedResultTests
                 $"Expected {code} for unchecked batch Result propagation: {string.Join("; ", result.Diagnostics)}");
         }
 
-        var callers = new[] { "ConditionalCaller", "MatchedCaller" }.Select(name =>
+        await AssertGeneratedExecution(compiled, path, "ConditionalCaller", "MatchedCaller");
+    }
+
+    [Fact]
+    public async Task NamedSingleReaderResultFeedsTheLaterWriterAfterRelease()
+    {
+        const string path = "batch-named-reader-result.ds";
+        const string reader = """
+
+            resource Reader(cleanup: int) {
+                async read(divisor: int, primary: bool, refuse: bool): Result<int, string> {
+                    let numerator = if primary { 84 } else { 120 }
+                    let value = numerator / await later(divisor)
+                    if refuse {
+                        Error(if primary { "primary reader refused" } else { "archive reader refused" })
+                    } else { Success(value) }
+                }
+                async release(): Unit {
+                    let checked = 2147483647 + await later(cleanup)
+                    ()
+                }
+            }
+            """;
+        const string scope = "using reader = Reader(item.readerCleanup) { " +
+            "await reader.read(if item.primary { item.primaryInput } else { item.archiveInput }, item.primary, item.refuse) }";
+        var module = Module + reader;
+        var compiled = DSharpCompiler.Compile(module + Handler("DirectCaller", scope, Direct) +
+            Handler("RelayCaller", scope, Relay), path);
+        Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+            $"Expected the named single reader result to feed a new writer: {string.Join("; ", compiled.Diagnostics)}");
+
+        string[] rejected =
+        [
+            Handler("Bad", scope, Direct, "let alias = selected\nlet value = alias?"),
+            Handler("Bad", scope, Relay, "let unrelated: Result<int, string> = Success(observed)\nlet value = unrelated?"),
+            Handler("Bad", scope.Replace("Reader(item.readerCleanup)",
+                "Reader(if unchecked(item.primary) { item.readerCleanup } else { 0 })", StringComparison.Ordinal), Direct),
+            Handler("Bad", scope.Replace("item.primary, item.refuse",
+                "item.primary, (await Invoke<Worker>(message))? == 0", StringComparison.Ordinal), Relay),
+            Handler("Bad", scope, "await relay(2, message with { items = [] })")
+        ];
+        foreach (var source in rejected)
+        {
+            var result = DSharpCompiler.Compile(module + source, path);
+            Assert.True(result.CSharp is null && result.Diagnostics.Any(diagnostic =>
+                diagnostic.Code == "DS2047" && diagnostic.Path == path),
+                $"Expected a located ownership diagnostic: {source}{Environment.NewLine}{string.Join("; ", result.Diagnostics)}");
+        }
+
+        await AssertGeneratedExecution(compiled, path, "DirectCaller", "RelayCaller");
+    }
+
+    private static async Task AssertGeneratedExecution(Compilation compiled, string path, params string[] callerNames)
+    {
+        var callers = callerNames.Select(name =>
             Assert.Single(compiled.Actors, actor => actor.Name == name)).ToArray();
         Assert.All(callers, actor => Assert.True(actor.RequiresDispatcher));
 
@@ -155,7 +209,7 @@ public sealed class BatchCompletedResultTests
         var runtime = Path.Combine(root.FullName, "src/DSharp.Runtime/bin/Release/net11.0/DSharp.Runtime.dll");
         Assert.True(File.Exists(runtime), $"Built runtime assembly missing: {runtime}");
 
-        var directory = Directory.CreateTempSubdirectory("dsharp-batch-completed-result-");
+        var directory = Directory.CreateTempSubdirectory($"dsharp-{Path.GetFileNameWithoutExtension(path)}-");
         try
         {
             await File.WriteAllTextAsync(Path.Combine(directory.FullName, "Generated.cs"), compiled.CSharp!);

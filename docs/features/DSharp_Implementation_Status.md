@@ -802,6 +802,10 @@ Invoke. The second scope releases before the next iteration or actor wait.
 An item can propagate a typed Result immediately after its checked reader
 releases. A refusal skips the item's writer, the remaining items, and direct or
 relayed Invoke. A release fault takes precedence over the pending refusal.
+A batch item can also name the immutable Result from its first completed reader
+scope and propagate its successful value into a local for the separate writer.
+Generated direct and relay tests cover typed refusals and release faults before
+writer acquisition, and retain the original Invoke request and result.
 An iteration can bind successive immutable results from separately checked
 scopes before its final owned work. A completed reader can supply a validator,
 whose released result feeds a writer. A typed validation refusal returns after

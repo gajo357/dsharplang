@@ -1,5 +1,34 @@
 # Issue 45: Scoped resource lifetime
 
+## Propagate a named batch reader result after release
+
+Base `35d7318e40ad9059ff4543c8bf9fd50b5baafcd4` on `main`. Per-item reads can propagate the result of an inline checked `using`, or store the result of a checked conditional or exhaustive match for later propagation. A named result from a single completed reader scope instead reports `DS2047` when its immutable success value should feed a separately acquired writer. Direct Handle and ordinary awaited relay forms reproduce the rejection. The approved ownership, typed Result and resource release rules are implemented. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#661](https://github.com/gajo357/dsharplang/pull/661) [#692](https://github.com/gajo357/dsharplang/pull/692)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, use the current iteration's already checked completed-owned binding for propagation into an immutable local. Reuse the same provenance proof for a single `using` and checked selections, retaining Unit checks on statements and terminal results.
+2. Extend `tests/features/BatchCompletedResultTests.cs` with an additive execution case and update `docs/features/DSharp_Implementation_Status.md`. Reuse the existing generated host and preserve its earlier assertion bodies and fixture behaviors. Production provider binding and obsolete fixture migration remain subject to their own prerequisites. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+3. Apply the maintainer's Dec 17 decision to allow `?` on the named result after the first reader releases. In `tests/features/PerItemScopeResultTests.cs`, replace the one conflicting rejection with a case that stores the result in a second local and applies `?` to that alias. Keep the `DS2047` check and all other existing cases.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Use a checked immutable result after release | Compare the two inline controls and named forms on exact base and candidate. Execute both writer inputs, forward the exact Invoke result and original request, and await the result. |
+| Release before the next operation | Check that typed refusal skips writer acquisition, later items and Invoke. Check reader operation and release faults, cleanup precedence, failed writer acquisition and writer cleanup precedence. |
+| Preserve ownership and provenance | Reject an alias, unrelated result, unproved acquisition, a live actor wait and a changed Invoke request. |
+
+Run the exact CLI matrix and focused generated tests, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and whitespace verification in byte-verified external archives with SDK `11.0.100`. Compare prior test identities, repeat the new case three times and check fixture cleanup. Attempt exact-base runtime isolation and its failure and recovery pilot.
+
+### Named batch reader Result verification and compatibility decision
+
+- The exact landed compiler accepted inline propagation and reported `DS2047` for both stored reader forms. The narrowed candidate accepted all four CLI probes and passed 23 focused tests. Standalone runtime passed all 2 baseline and 517 feature cases. Bootstrap, 260 documentation files and 683 local links, and 130 trusted automation cases passed. Local isolation reached the known pinned SDK image `Forbidden` before execution.
+- The first broader candidate conflicted with the existing negative assertion for a named later validator. The narrowed proof preserved that unchanged guard, passed the 18 compiler baseline tests and all 345 cases in the first feature partition. The second feature partition passed 250 cases and failed the existing `PerItemScopeResultTests.EachItemReleasesItsReaderBeforePropagatingAResult`. Its case at `tests/features/PerItemScopeResultTests.cs:110` explicitly expects `DS2047` for the same first named reader result this candidate accepts.
+- This checkpoint preceded the maintainer's Dec 17 compatibility decision. The authorized assertion change is recorded in step 3.
+
+### Authorized assertion verification
+
+- Byte-verified archives of candidate `4e0e9cb0c66259a1d5eddc25d13c371b1db16112` (tree `a1251e205db58c7327d61f00fb392d1c8f971839`) and the exact base showed that both inline controls still compile. Both named reader forms compile on the candidate after returning `DS2047` on the base. An added alias returns `DS2047` under both entry paths on both revisions.
+- All 24 focused tests passed, including the authorized alias assertion, the unchanged later-validator assertion and the generated direct and ordinary relay paths. The new case covers six continuing Invokes, four typed refusals, fourteen fault paths and five located rejections.
+- With SDK `11.0.100`, the standalone compiler passed 18 baseline and 596 feature tests (345/251). The runtime passed 2 baseline and 517 feature tests (290/227). All prior identities were retained. The new regression passed three additional runs with fixture cleanup.
+- Bootstrap, whitespace, 260 documentation files and 683 local links, and 130 trusted automation checks passed. Both trusted isolated verifiers and the runtime pilot reached the pinned SDK image pull locally and received `Forbidden` before isolated execution. Hosted verification is queued when the draft opens.
+
 ## Check a released writer result before opening the next item scope
 
 Base `19ccfe2f82ba038861ca9b446f410baa85f6faef` on `main`. Checked batches can propagate a named writer's immutable `Result<Unit, E>` after release at the end of the iteration. If a second owned operation follows that check in the same iteration, direct Invoke, a same-actor helper, and an ordinary Invoke relay report `DS2047`. The batch must handle the writer's typed refusal before opening that next scope. The lifetime, typed result, async, iteration, interface, and preceding writer scopes are merged. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#31](https://github.com/gajo357/dsharplang/issues/31) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#691](https://github.com/gajo357/dsharplang/pull/691)

@@ -107,7 +107,7 @@ public sealed class PerItemScopeResultTests
         (string Source, string Code)[] rejected =
         [
             (Handler("Bad", "let value = uncheckedRead(item.reason)?"), "DS2047"),
-            (Handler("Bad", "let outcome = " + Scope + "\nlet value = outcome?"), "DS2047"),
+            (Handler("Bad", "let outcome = " + Scope + "\nlet alias = outcome\nlet value = alias?"), "DS2047"),
             (Handler("Bad", After.Replace("await reader.read", "reader.read", StringComparison.Ordinal)), "DS2041"),
             (Handler("Bad", After.Replace(Read, "await reader.readOther(item.reason)", StringComparison.Ordinal)), "DS2025"),
             (Handler("Bad", After.Replace("item.divisor", "identity(item.divisor)", StringComparison.Ordinal)), "DS2047"),
