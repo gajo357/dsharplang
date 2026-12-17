@@ -343,16 +343,10 @@ public sealed class BatchWriterReleasedResultTests
             }
             fn unrelatedBatch(): Result<List<int>, string> { Success([1]) }
             """;
-        const string primary = """
-            using reader = openSelectedReader(message.readOpen, message.readCleanup) {
-                await reader.read(message.first, message.second, "primary reader declined")
-            }
-            """;
-        const string archive = """
-            using reader = openSelectedReader(message.first, message.readCleanup) {
-                await reader.read(message.second, message.first, "archive reader declined")
-            }
-            """;
+        const string primary = "using reader = openSelectedReader(message.readOpen, message.readCleanup)" +
+            " { await reader.read(message.first, message.second, \"primary reader declined\") }";
+        const string archive = "using reader = openSelectedReader(message.first, message.readCleanup)" +
+            " { await reader.read(message.second, message.first, \"archive reader declined\") }";
         const string selector = "message.decline == 99";
         var conditional = $$"""
             if {{selector}} { {{archive}} } else { {{primary}} }
