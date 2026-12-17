@@ -1,5 +1,20 @@
 # Issue 45: Scoped resource lifetime
 
+## Optionally run a second batch with a named reader result
+
+Base `dd6d14d996892c046e933e173e2c105f82f2b104` on `main`. A directly awaited same-actor helper can finish a first batch and run a second batch from a released named reader Result. A checked selection can already run or skip an inline second batch. Support that same selection when the second reader's result is stored and propagated after release. This is the existing scoped resource, immutable selection and helper contract. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#680](https://github.com/gajo357/dsharplang/pull/680) [#700](https://github.com/gajo357/dsharplang/pull/700)
+
+1. Reuse the named-batch ownership proof for the continuing arm of the checked optional helper batch in `src/DSharp.Compiler/Compiler.cs`. Retain the pure selector, empty skip arm, second-reader value provenance and original helper and Invoke request checks.
+2. Add one generated case to `tests/features/BatchWriterReleasedResultTests.cs` and record the behavior in `docs/features/DSharp_Implementation_Status.md`. Preserve existing assertions and trusted verification. Legacy fixture migration remains assigned to #240.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Check the selected reader and writers as one ordered batch | Compare existing inline selection and required named batch controls to both named selection polarities on exact main and candidate. Execute both outcomes with a would-fail second reader and writer on the skip path. |
+| Finish release before proceeding or returning | Cover first-batch faults even on a skip, second reader and guard refusals after release, empty batches and writer cleanup precedence. Keep the original request and exact Invoke reply. |
+| Preserve ownership and branch boundaries | Reject Result and list aliases, the first batch's list as the second source, an unchecked selector, a nonempty skip arm and a live Invoke. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh` and `bash scripts/verify-runtime.sh` in byte-verified external archives with SDK `11.0.100`. Verify exact CLI and generated tests, prior test identities and whitespace. Repeat the new case three times with resource fixture cleanup. Attempt both local trusted isolated verifiers and the runtime pilot using the pinned SDK image.
+
 ## Use tuple projections from a named reader result
 
 Base `997bc4bd2146d8cfb13246eefacd4aa69a8044cb` on `main`. After releasing an owned reader, direct Handle, ordinary relay and a directly awaited same-actor helper can propagate its original named Result and use a record field for a guard and a checked writer batch. Extend this proof when a tuple field of that same record is destructured into the list and guard input. The checked tuple projections, iteration, ownership and Result behaviors are implemented. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#36](https://github.com/gajo357/dsharplang/issues/36) [#39](https://github.com/gajo357/dsharplang/issues/39) [#666](https://github.com/gajo357/dsharplang/pull/666) [#698](https://github.com/gajo357/dsharplang/pull/698)
