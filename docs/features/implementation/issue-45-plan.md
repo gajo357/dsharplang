@@ -1,5 +1,20 @@
 # Issue 45: Scoped resource lifetime
 
+## Use the selected reader result for a whole batch
+
+Base `e24fa7d51591afbb44d57be92a5b0329299ad8c2` on `main`. A Handle can name the Result from a single checked reader, propagate it after release, and iterate the resulting immutable list before Invoke. Extend that same checked sequence to a conditional or exhaustive match whose arms each complete an owned reader. Scope this to the original Result binding and its immediately used list. The checked selection, typed Result, iteration and lifetime rules have landed. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#661](https://github.com/gajo357/dsharplang/pull/661) [#694](https://github.com/gajo357/dsharplang/pull/694)
+
+1. Reuse the existing completed owned-selection proof in `src/DSharp.Compiler/Compiler.cs` for the first binding in the checked three-statement batch sequence. Preserve the direct binding and list identity checks, the immutable selector, all owned arms, and the unchanged Invoke request.
+2. Add one generated test to `tests/features/BatchWriterReleasedResultTests.cs` and record the behavior in `docs/features/DSharp_Implementation_Status.md`. Preserve every existing assertion and the trusted verifier. Legacy service fixture migration remains under #240.
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Use the original immutable result after the selected reader releases | Compare exact-base and candidate CLI controls for direct and ordinarily relayed Invoke. Execute both arms under both entry paths with a faulting unselected acquisition and retain the exact Invoke request and reply. |
+| Preserve refusal and failure order | A selected reader's typed refusal skips writer work and Invoke. Its release fault supersedes the refusal or a would-fault writer. Exercise the inherited empty-list and writer fault cases. |
+| Retain ownership checks | Reject Result and list aliases, a non-owned arm, an unchecked selector, a live Invoke in the reader and a changed final request. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh` and `bash scripts/verify-runtime.sh` in byte-verified archives with SDK `11.0.100`. Exercise the exact CLI matrix and generated tests, compare prior test identities, repeat the added case three times, check fixture cleanup and run whitespace verification. Attempt isolated compiler/runtime verification and the runtime pilot with the pinned image.
+
 ## Propagate a named batch reader result after release
 
 Base `35d7318e40ad9059ff4543c8bf9fd50b5baafcd4` on `main`. Per-item reads can propagate the result of an inline checked `using`, or store the result of a checked conditional or exhaustive match for later propagation. A named result from a single completed reader scope instead reports `DS2047` when its immutable success value should feed a separately acquired writer. Direct Handle and ordinary awaited relay forms reproduce the rejection. The approved ownership, typed Result and resource release rules are implemented. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#39](https://github.com/gajo357/dsharplang/issues/39) [#661](https://github.com/gajo357/dsharplang/pull/661) [#692](https://github.com/gajo357/dsharplang/pull/692)
