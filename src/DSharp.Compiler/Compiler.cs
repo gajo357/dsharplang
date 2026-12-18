@@ -8685,9 +8685,10 @@ public static class Binder
                     {
                         if (statement is BoundExpressionStatement action)
                         {
+                            if ((hasCompletedBinding || allowPureIterationInputs) &&
+                                PureActorReturnGuard(action.Expression, iterationData)) continue;
                             if (!hasCompletedBinding ||
-                                !(PureActorReturnGuard(action.Expression, iterationData) ||
-                                    PropagatesCompletedResult(action.Expression, requireUnit: true) ||
+                                !(PropagatesCompletedResult(action.Expression, requireUnit: true) ||
                                     CompletedOwnedUnitStatement(action.Expression, iterationData, allowBranchSequence: false)))
                                 return false;
                             continue;

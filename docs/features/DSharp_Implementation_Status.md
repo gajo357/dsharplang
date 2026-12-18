@@ -925,6 +925,10 @@ A checked iteration can bind immutable values from the current item before
 it acquires its writer. Generated direct and ordinary-relay tests cover
 different acquisition inputs across items, the precedence of typed refusals
 and cleanup faults, and an optional batch that skips its reader and writers.
+An item in that checked batch can return a typed refusal from a pure guard
+before acquiring its writer. Direct and ordinary-relay tests keep the reader
+release and earlier writer outcomes ahead of the refusal, and require a
+checked writer on the continuing path.
 A directly awaited same-actor helper can also skip its first batch before
 propagating the required second reader's named result. The second writer
 uses its own reader's list. Generated tests cover both arm positions, the
