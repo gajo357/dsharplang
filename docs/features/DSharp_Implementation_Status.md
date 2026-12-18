@@ -871,6 +871,11 @@ one or two completed reader batches in its request. Generated tests cover
 one named reader, both mixed orders and two named readers. The target receives
 the computed field after the checked writer batches finish, and a reader
 refusal or a cleanup fault prevents dispatch.
+In a named or mixed pair of checked reader batches, immutable data from the
+first released reader can select the second acquisition. The second writer
+loop still uses the second reader's own list. Generated tests verify the
+selected acquisition, first-batch refusal and cleanup ordering, and original
+request forwarding through direct Invoke and ordinary relay.
 An iteration can bind successive immutable results from separately checked
 scopes before its final owned work. A completed reader can supply a validator,
 whose released result feeds a writer. A typed validation refusal returns after
