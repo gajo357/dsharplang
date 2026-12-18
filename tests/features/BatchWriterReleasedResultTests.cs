@@ -956,10 +956,9 @@ public sealed class BatchWriterReleasedResultTests
                 }
             }
             """;
-        const string firstScope = """
-            using reader = openBatchReader(if message.first < 0 { message.first } else { if message.first == 4 { 2 } else { 1 } },
-                if message.first == 7 || message.first < 0 && message.second == 88 { 1 } else { 0 }) { await reader.read(2, 3) }
-            """;
+        const string firstScope = "using reader = openBatchReader(" +
+            "if message.first < 0 { message.first } else { if message.first == 4 { 2 } else { 1 } }, " +
+            "if message.first == 7 || message.first < 0 && message.second == 88 { 1 } else { 0 }) { await reader.read(2, 3) }";
         const string firstBatch = """
             let (initialItems, firstBlocked) = firstPage.values
             if firstBlocked { return Error("first batch declined") } else { () }
