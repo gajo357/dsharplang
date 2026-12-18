@@ -2414,3 +2414,10 @@ Base `c1158467ff25199bc40def91a4b39367a800ee73` on `main`. A same-actor helper c
 | Preserve checked provenance and wait limits | Reject a first Result alias, a second-list alias, either loop's unrelated source, work after the checked second stage, an actor wait with a live reader and changed Invoke or helper arguments. |
 
 Run exact base and candidate CLI probes, focused generated tests, three repeats with fixture cleanup, standalone compiler and runtime checks with guarded identity comparison, bootstrap, trusted documentation and automation, whitespace, and exact-base isolation and failure and recovery pilot attempts from byte-verified external archives with SDK `11.0.100`.
+
+### Named first reader verification
+
+- Eighteen CLI probes confirm that the exact base and candidate accept the single named and both inline-first controls. Naming the first reader result before a required or optional second batch reports `DS2047` on the base and passes on the candidate. Both compilers reject the two aliases and unrelated loop sources.
+- All 33 focused generated ownership cases pass. The new case covers five continuing Invokes with the original request and exact reply, six writer refusals, eight reader or guard refusals, twenty resource fault executions, and eight located ownership rejections. First-batch refusal and cleanup faults prevent a deliberately failing second acquisition. The optional skip bypasses acquisition and the empty second list bypasses its writers.
+- Standalone compiler passes 18 baseline and 605 feature cases in partitions of 354 and 251. All 604 prior feature identities remain, and the added case passes three further runs with fixture cleanup. Standalone runtime passes 2 baseline and 517 feature cases with all prior identities retained.
+- Bootstrap, whitespace, trusted documentation for 260 files and 683 local links, and all 130 trusted automation cases pass. The pinned MCR SDK image configuration returns `Forbidden` before local isolated compiler, exact-base runtime, and runtime pilot execution in Docker-visible scratch. The executed source revision is `bdb908a63c7c0bebfde6cc1beed81baf31e8ebc8`.
