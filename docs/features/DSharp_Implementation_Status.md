@@ -929,6 +929,11 @@ An item in that checked batch can return a typed refusal from a pure guard
 before acquiring its writer. Direct and ordinary-relay tests keep the reader
 release and earlier writer outcomes ahead of the refusal, and require a
 checked writer on the continuing path.
+In that released-reader loop, an immutable condition or exhaustive match
+can select a writer whose result is propagated inline after its scope
+releases. Direct and ordinary-relay tests exercise both writer alternatives,
+typed refusal before later items, cleanup fault precedence and optional
+batch skip behavior.
 A directly awaited same-actor helper can also skip its first batch before
 propagating the required second reader's named result. The second writer
 uses its own reader's list. Generated tests cover both arm positions, the
