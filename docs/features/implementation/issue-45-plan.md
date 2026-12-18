@@ -2480,3 +2480,10 @@ Base `1496130822ed19fc4efdb54cb0951fffe3c96f59` on `main`. Exact-tree CLI probes
 | Each writer uses its own released reader's data | Require located DS2047 for aliased results, cross-sourced and aliased lists, an unowned replacement for a reader, a live actor wait and trailing work. |
 
 Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh` and `bash scripts/verify-runtime.sh` from byte-verified archives with SDK 11.0.100. Record exact CLI results, generated outcomes and fixture cleanup, full test identities and actual isolated verification. Production binding and fixture migration remain with the sequence's separate implementation tasks. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+### Mixed batch verification
+
+- Twenty-four CLI probes compared exact `main` and the candidate. Both compilers accepted the four inline and named controls. All four mixed forms reported DS2047 on the base and compiled on the candidate. Both compilers rejected aliases, cross-sourced lists and a replacement without a second owned reader.
+- All 36 focused generated ownership cases passed. The new case covers eight successful Invokes, twelve writer refusals, sixteen reader or guard refusals, forty resource faults and eight located rejections. A first-stage refusal or cleanup fault prevents a deliberately failing second acquisition. Both Invoke paths await the original request and forward the exact reply.
+- Standalone compiler verification passed 18 baseline and 608 feature tests in partitions of 357 and 251, with all 607 prior feature identities retained. The added case passed three further runs with fixture cleanup. Standalone runtime verification passed 2 baseline and 517 feature tests with all prior identities retained.
+- Bootstrap, documentation validation for 260 files and 683 local links, all 130 trusted automation tests, and `git diff --check` passed. The pinned MCR SDK pull returned Forbidden before local isolated compiler/runtime verification and the runtime pilot. The draft's hosted checks exercise those paths.
