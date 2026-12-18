@@ -866,6 +866,11 @@ Before an ordinary Invoke relay, one or two inline reader batches can use
 pure typed guards after reader release. A continuing guard preserves the
 source of its own writer loop. Generated tests cover each guard position,
 skipped acquisitions, cleanup precedence and exact request and reply forwarding.
+A direct Invoke can use proven immutable values and tuple projections from
+one or two completed reader batches in its request. Generated tests cover
+one named reader, both mixed orders and two named readers. The target receives
+the computed field after the checked writer batches finish, and a reader
+refusal or a cleanup fault prevents dispatch.
 An iteration can bind successive immutable results from separately checked
 scopes before its final owned work. A completed reader can supply a validator,
 whose released result feeds a writer. A typed validation refusal returns after
