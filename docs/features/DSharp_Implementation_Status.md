@@ -921,6 +921,10 @@ current reader's own list as the source of the loop.
 The same guard can run before binding the writer settings on continuation.
 Generated direct and ordinary-relay tests cover adjusted settings in required
 and selected batches while retaining the reader's own writer list.
+A checked iteration can bind immutable values from the current item before
+it acquires its writer. Generated direct and ordinary-relay tests cover
+different acquisition inputs across items, the precedence of typed refusals
+and cleanup faults, and an optional batch that skips its reader and writers.
 A directly awaited same-actor helper can also skip its first batch before
 propagating the required second reader's named result. The second writer
 uses its own reader's list. Generated tests cover both arm positions, the

@@ -8586,7 +8586,7 @@ public static class Binder
 
                 return next < statements.Count && statements[next] is BoundExpressionStatement { Expression: BoundFor batch } &&
                     MaterializedLoopSource(batch) is { } source && sources.Contains(source) &&
-                    CompletedOwnedStatement(batch, batchData) ? (next + 1, sources) : null;
+                    CompletedOwnedStatement(batch, batchData, allowPureIterationInputs: true) ? (next + 1, sources) : null;
             }
 
             static string? MaterializedLoopSource(BoundFor batch)
@@ -8668,7 +8668,8 @@ public static class Binder
                     _ => acceptsArm(value, allowed)
                 };
             }
-            bool CompletedOwnedStatement(BoundExpression value, ISet<string> allowed, bool allowEarlyReturn = false)
+            bool CompletedOwnedStatement(BoundExpression value, ISet<string> allowed, bool allowEarlyReturn = false,
+                bool allowPureIterationInputs = false)
             {
                 if (value is BoundFor loop)
                 {
@@ -8695,8 +8696,8 @@ public static class Binder
                         if (statement is not BoundLetStatement binding ||
                             binding.Local.Expression is not { } initializer || !DataType(binding.Local.Type)) return false;
 
-                        if (!PropagatesCompletedResult(initializer) &&
-                            (!hasCompletedBinding || !PureActorData(initializer, iterationData)))
+                        var pureInput = (hasCompletedBinding || allowPureIterationInputs) && PureActorData(initializer, iterationData);
+                        if (!PropagatesCompletedResult(initializer) && !pureInput)
                         {
                             if (!CompletedOwnedBinding(initializer, iterationData, allowBranchSequence: false)) return false;
                             firstOwnedBinding ??= binding.Local.Name;
