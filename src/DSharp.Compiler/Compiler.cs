@@ -8402,11 +8402,7 @@ public static class Binder
             bool CompletedRelayPrefix(IReadOnlyList<BoundStatement> statements, string input)
             {
                 var allowed = new HashSet<string>(StringComparer.Ordinal) { input };
-                // Recheck the second batch against its own released reader and list.
-                var namedFirstEnd = ConsumeNamedBatch(statements, allowed);
-                if (namedFirstEnd == statements.Count ||
-                    namedFirstEnd >= 0 && ConsumeNamedBatch(statements, allowed, namedFirstEnd) == statements.Count)
-                    return true;
+                if (CompletedNamedBatches(statements, allowed)) return true;
                 if (statements is [BoundExpressionStatement statement])
                     return CompletedOwnedStatement(statement.Expression, allowed);
                 if (statements is not [BoundLetStatement, .., BoundExpressionStatement next])
@@ -8466,6 +8462,14 @@ public static class Binder
 
             bool CompletedNamedBatch(IReadOnlyList<BoundStatement> statements, ISet<string> allowed) =>
                 ConsumeNamedBatch(statements, allowed) == statements.Count;
+
+            bool CompletedNamedBatches(IReadOnlyList<BoundStatement> statements, ISet<string> allowed)
+            {
+                // Recheck the second batch against its own released reader and list.
+                var firstEnd = ConsumeNamedBatch(statements, allowed);
+                return firstEnd == statements.Count ||
+                    firstEnd >= 0 && ConsumeNamedBatch(statements, allowed, firstEnd) == statements.Count;
+            }
 
             int ConsumeNamedBatch(IReadOnlyList<BoundStatement> statements, ISet<string> allowed, int start = 0)
             {
@@ -8658,7 +8662,7 @@ public static class Binder
                     : actorHandle.Method.Body.Bindings.ToArray();
                 var bindingIndex = 0;
                 var hasCompletedBinding = false;
-                var statements = CompletedNamedBatch(body.Block.Statements, allowed)
+                var statements = CompletedNamedBatches(body.Block.Statements, allowed)
                     ? Array.Empty<BoundStatement>()
                     : body.Block.Statements;
                 foreach (var statement in statements)
