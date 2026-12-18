@@ -2458,3 +2458,10 @@ Base `fb412fd36cc9a5c4958e2cd361f439256ea9933e`. Direct Handle accepts one named
 | Keep provenance and waiting limits | Reject result and list aliases, cross-sourced batches, a live actor wait and work beyond the second checked batch. Retain the existing relay coverage. |
 
 Run exact base and candidate CLI probes, focused generated tests, three repeats with fixture cleanup, standalone compiler and runtime with guarded identity comparison, bootstrap, trusted documentation and automation, whitespace, and exact-base isolation and failure and recovery pilot attempts in byte-verified external archives with SDK `11.0.100`.
+
+### Two named reader direct Invoke verification
+
+- Eighteen exact base and candidate CLI probes confirm that both compilers accept the two inline controls and the single named control. Guarded and unguarded two-named batches report `DS2047` on the base and pass on the candidate. Result aliases, a cross-sourced writer list and an actor wait with a live reader still report `DS2047`.
+- All 35 focused generated ownership cases pass. The new case covers four continuing Invokes with the original request and exact reply, six writer refusals, six reader or guard refusals, twenty resource fault executions, and seven located rejections. It checks rejection of additional batch work and verifies that first-batch refusal or cleanup failure prevents a deliberately faulty second acquisition.
+- Standalone compiler passes 18 baseline and 607 feature cases in partitions of 356 and 251. All 606 prior feature identities remain, and the added case passes three further runs with fixture cleanup. Standalone runtime passes 2 baseline and 517 feature cases with all prior identities retained.
+- Bootstrap, whitespace, trusted documentation for 260 files and 683 local links, and all 130 trusted automation cases pass. The pinned MCR SDK image configuration returns `Forbidden` before local isolated compiler, exact-base runtime and runtime pilot execution in Docker-visible scratch. The executed source revision is `7ef7edd7e484068a02e710a1a78fe5d381148869`.

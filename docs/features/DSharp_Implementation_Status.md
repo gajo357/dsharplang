@@ -854,6 +854,10 @@ that each propagate the named result of their released reader. Each writer
 loop uses its own reader's list. Generated tests verify that first-batch
 refusals and cleanup faults stop the second acquisition, both batches finish
 before the relay, and aliased results and cross-sourced writer lists are rejected.
+A direct Invoke can follow the same two checked batches. Both named results
+are propagated after release. A typed guard can stop its batch before writer
+acquisition, and a refusal in the first batch prevents the second acquisition.
+The generated direct example forwards the original request and exact reply.
 An iteration can bind successive immutable results from separately checked
 scopes before its final owned work. A completed reader can supply a validator,
 whose released result feeds a writer. A typed validation refusal returns after
