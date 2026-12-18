@@ -2861,3 +2861,37 @@ Run exact archived CLI probes and generated cases with three focused repetitions
 - All 53 focused generated cases passed. The added case tests typed refusal before a writer whose acquisition would fail for that item, prior reader release and writer failure precedence, the optional skip path, and retention of the original Invoke request and exact reply. It rejects unchecked calls or waits in guards, unproven and aliased lists, aliased Results, missing writer paths, changed relay requests, and unbound item inputs. The targeted run also passes the existing rejection of a pure prefix on an ordinary request-list loop.
 - Standalone compiler passed 18 baseline and 625 feature cases in guarded partitions of 374 and 251, retaining all 624 earlier identities. The new case passed three additional runs with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
 - Bootstrap, documentation for 260 files and 683 local links, all 130 trusted automation cases and whitespace passed. The pinned MCR SDK image returned `Forbidden` before local isolated compiler, exact-base runtime and runtime pilot execution. The tested source revision is `52dcaa0002c7084d7781375a47982a6dc96cf1a5`.
+
+## Propagate an inline selected writer result after release
+
+Base `ca0f5533a2bdd68fc4120ed65e02f259b19af9ad` on `main`. A checked per-item loop sourced from a released
+reader can already name a Result from a conditional or exhaustive match of
+owned writers and then apply `?`. The exact-main controls compile while the
+four equivalent inline selections report `DS2047`, across required and
+optional batches before direct Invoke or its ordinary relay. Extend the same
+ownership proof to inline `Result<Unit, E>` propagation at the end of an
+iteration. [#45](https://github.com/gajo357/dsharplang/issues/45) [#722](https://github.com/gajo357/dsharplang/pull/722)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the checked selection and
+   finished-resource proof for the operand of terminal Unit propagation in
+   the reader's proven own loop. Require an owned completed writer in every
+   continuing arm and pure immutable conditions, scrutinees and guards.
+2. Add one generated regression to `tests/features/BatchWriterReleasedResultTests.cs`
+   and record the checked scope in `docs/features/DSharp_Implementation_Status.md`.
+   Keep the existing assertions. No new interface or syntax decision is
+   required. The lifecycle, Result, loop, async and interface prerequisites
+   #17, #31, #39, #41, #43 and #44 are completed. Production resource binding
+   and fixture migration retain their existing dependencies.
+
+| #45 criterion | Planned verification |
+| --- | --- |
+| Propagate only after the chosen writer releases | Compile the four named controls and four equivalent inline selections. Execute both kinds of choice across required and selected optional batches. Inject typed refusal and cleanup faults so reader release, selected writer release and later work have observable precedence. |
+| Keep the proven source, live-wait rules and lexical scope | Require the original released reader's list. Reject copied reader results and lists, effectful selection, fabricated arm results, a live Invoke within a writer, a changed relay argument and an iteration binding outside its scope. |
+| Preserve the existing actor boundary | Continuing paths await the original Invoke with the same request and exact reply. The optional skip observes no acquisition. Retain all prior compiler and runtime test identities. |
+
+Use byte-verified external archives and SDK `11.0.100`. Run the exact CLI
+matrix, generated execution, `bash .github/ai/bootstrap.sh`,
+`bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`,
+`bash scripts/verify-runtime.sh` and whitespace checks. Repeat the new
+case three times and confirm fixture cleanup. Attempt the trusted local
+isolated verifiers and runtime failure and recovery pilot.
