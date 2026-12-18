@@ -8491,16 +8491,16 @@ public static class Binder
                     // A later batch can use released data and still prove its own writer list.
                     var secondData = new HashSet<string>(allowed, StringComparer.Ordinal);
                     secondData.UnionWith(batch.Values);
-                    if (batch.End == statements.Count - 1 &&
-                        CompletedOptionalBatch(statements[batch.End], secondData, arm => CompletedResultBatch(arm, secondData)))
+                    var next = batch.End;
+                    if (statements[next] is BoundExpressionStatement guard && PureActorReturnGuard(guard.Expression, secondData))
+                        next++;
+
+                    if (next == statements.Count - 1 &&
+                        CompletedOptionalBatch(statements[next], secondData, arm => CompletedResultBatch(arm, secondData)))
                     {
                         requestData?.UnionWith(batch.Values);
                         return true;
                     }
-
-                    var next = batch.End;
-                    if (statements[next] is BoundExpressionStatement guard && PureActorReturnGuard(guard.Expression, secondData))
-                        next++;
 
                     var second = ConsumeNamedBatch(statements, secondData, next);
                     if (second is null && (named is not null || isRelay))

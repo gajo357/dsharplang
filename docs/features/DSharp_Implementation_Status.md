@@ -901,6 +901,10 @@ data from the first released reader after its writers finish. Generated
 direct and ordinary-relay tests cover the skipped second acquisition,
 first-stage failure precedence and the second writer's separate list on
 continuation.
+The same guard can run before an optional second batch. Generated direct
+and ordinary-relay tests cover both arm positions and verify that a typed
+return skips the second acquisition. A selected second reader still releases
+and supplies its own writer list.
 A directly awaited same-actor helper can also skip its first batch before
 propagating the required second reader's named result. The second writer
 uses its own reader's list. Generated tests cover both arm positions, the
