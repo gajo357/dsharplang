@@ -1476,6 +1476,162 @@ public sealed class BatchWriterReleasedResultTests
             ["SingleCaller", "FirstGuardCaller", "LastGuardCaller", "BothGuardsCaller"], checks);
     }
 
+    [Fact]
+    public async Task DirectInvokeUsesImmutableDataFromReleasedNamedReaderResults()
+    {
+        const string path = "named-reader-request-data.ds";
+        const string reader = """
+
+            type RequestBatch { values: (List<int>, bool) }
+            resource RequestReader(seed: int, cleanup: int) {
+                async read(first: int, second: int): Result<RequestBatch, string> {
+                    if seed < 0 { Error("reader refused") }
+                    else {
+                        let items: List<int> = if seed > 0 { [await later(first), second] } else { [] }
+                        Success(RequestBatch { values = (items, seed == 42) })
+                    }
+                }
+                async release(): Unit {
+                    let checked = 2147483647 + await later(cleanup)
+                    ()
+                }
+            }
+            fn openRequestReader(divisor: int, cleanup: int): RequestReader { RequestReader(84 / divisor, cleanup) }
+            fn namedReaderRefused(result: Result<int, string>): bool {
+                match result {
+                    Success(_) => false
+                    Error(reason) => reason == "reader refused"
+                }
+            }
+            """;
+        const string firstScope = "using reader = openRequestReader(" +
+            "if message.first < 0 { message.first } else { if message.first == 4 { 2 } else { 1 } }, 0)" +
+            " { await reader.read(2, 3) }";
+        const string lastScope = "using reader = openRequestReader(message.readOpen, message.readCleanup)" +
+            " { await reader.read(message.first, message.second) }";
+        const string firstInline = "let firstPage = (" + firstScope + ")?";
+        const string lastInline = "let lastPage = (" + lastScope + ")?";
+        const string firstNamed = "let firstOutcome = " + firstScope + "\nlet firstPage = firstOutcome?";
+        const string lastNamed = "let lastOutcome = " + lastScope + "\nlet lastPage = lastOutcome?";
+        const string firstValue = "(if firstBlocked { 100 } else { 200 })";
+        const string lastValue = "(if lastBlocked { 10 } else { 20 })";
+        const string derived = "await Invoke<Worker>(message with { first = " + firstValue + " + " + lastValue + " })";
+        const string single = "await Invoke<Worker>(message with { first = " + lastValue + " })";
+        static string Caller(string name, string first, string last, string invoke)
+        {
+            var preparation = first.Length == 0 ? string.Empty :
+                first + "\nlet (firstItems, firstBlocked) = firstPage.values\n" +
+                Batch("(using writer = openWriter(1, 0) { await writer.put(item, 0) })?", "firstItems");
+            return $$"""
+
+                actor {{name}} { Handle(message: Request): Result<int, string> {
+                    {{preparation}}
+                    {{last}}
+                    let (items, lastBlocked) = lastPage.values
+                    {{Batch(Outside)}}
+                    {{invoke}}
+                } }
+                """;
+        }
+
+        var module = Module + Relay + reader;
+        var compiled = DSharpCompiler.Compile(module +
+            Caller("Control", firstNamed, lastNamed, Invoke) +
+            Caller("SingleDerived", "", lastNamed, single) +
+            Caller("NamedFirstDerived", firstNamed, lastInline, derived) +
+            Caller("NamedLastDerived", firstInline, lastNamed, derived) +
+            Caller("BothDerived", firstNamed, lastNamed, derived), path);
+        Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+            $"Expected proven reader values in direct Invoke requests: {string.Join("; ", compiled.Diagnostics)}");
+
+        string[] rejected =
+        [
+            Caller("Bad", firstNamed, lastNamed.Replace("let lastPage = lastOutcome?",
+                "let alias = lastOutcome\nlet lastPage = alias?", StringComparison.Ordinal), derived),
+            Caller("Bad", firstNamed, lastNamed, "let alias = lastBlocked\n" +
+                derived.Replace("lastBlocked", "alias", StringComparison.Ordinal)),
+            Caller("Bad", firstNamed, lastNamed, derived)
+                .Replace("for item in items", "for item in firstItems", StringComparison.Ordinal),
+            Caller("Bad", firstNamed, lastNamed.Replace("reader.read(message.first,",
+                "reader.read((" + Invoke + ")?,", StringComparison.Ordinal), derived),
+            Caller("Bad", firstNamed, lastNamed, "await Invoke<Worker>(message with { first = identity(" + lastValue + ") })"),
+            Caller("Bad", firstNamed, lastNamed, derived.Replace("Invoke<Worker>(", "relay(2, ", StringComparison.Ordinal))
+        ];
+        AssertOwnershipErrors(module, path, rejected);
+
+        const string observer = """
+
+            sealed class ReaderRequestObserver(object original, int first) : global::DSharp.Runtime.IActorDispatcher
+            {
+                public int Calls;
+                public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                public TaskCompletionSource<object> Reply { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+                public async Task<TResult> Invoke<TMessage, TResult>(global::DSharp.Runtime.ActorRoute<TMessage, TResult> route, TMessage message)
+                {
+                    Calls++;
+                    var type = original.GetType();
+                    if (route.Key != "Demo.Worker" || message.GetType() != type || ReferenceEquals(original, message))
+                        throw new Exception("Invoke must forward a new request for the same nominal target");
+                    foreach (var property in type.GetProperties())
+                    {
+                        var expected = property.Name == "first" ? first : property.GetValue(original);
+                        if (!Equals(expected, property.GetValue(message)))
+                            throw new Exception("unexpected derived request field " + property.Name);
+                    }
+                    Entered.SetResult();
+                    return (TResult)await Reply.Task;
+                }
+
+                public Task<global::DSharp.Runtime.InvocationReceipt> Dispatch<TMessage, TResult>(global::DSharp.Runtime.ActorRoute<TMessage, TResult> route, TMessage message) =>
+                    throw new Exception("unexpected Dispatch");
+                public Task<global::DSharp.Runtime.PublicationReceipt> Publish<TMessage>(global::DSharp.Runtime.MessageContract<TMessage> contract, TMessage message) =>
+                    throw new Exception("unexpected Publish");
+            }
+            """;
+        const string checks = """
+            async Task Check(MethodInfo caller, object request, int expected)
+            {
+                var recorder = new DSharp.Generated.ReaderRequestObserver(request, expected);
+                var pending = (Task)caller.Invoke(null, [recorder, request])!;
+                await recorder.Entered.Task.WaitAsync(Timeout);
+                Require(recorder.Calls == 1 && !pending.IsCompleted, "the changed request must await one Invoke");
+                var reply = Call("reply");
+                recorder.Reply.SetResult(reply);
+                await pending.WaitAsync(Timeout);
+                Require(ReferenceEquals(Result(pending), reply), "the exact Invoke reply must be forwarded");
+            }
+
+            string[] derivedMethods = [DERIVED_METHODS];
+            for (int i = 0; i < derivedMethods.Length; i++)
+            {
+                var caller = Find(derivedMethods[i]);
+                await Check(caller, Request(), i == 0 ? 20 : 220);
+                await Check(caller, Request(first: 4, readOpen: 2), i == 0 ? 10 : 110);
+
+                var refused = Request(readOpen: -1, writerOpen: 0);
+                var recorder = new DSharp.Generated.ReaderRequestObserver(refused, 0);
+                var pending = (Task)caller.Invoke(null, [recorder, refused])!;
+                await pending.WaitAsync(Timeout);
+                Require(recorder.Calls == 0 && (bool)Call("namedReaderRefused", Result(pending)),
+                    "a released reader refusal must bypass Invoke");
+
+                var cleanup = Request(readOpen: -1, readCleanup: 1, writerOpen: 0);
+                recorder = new DSharp.Generated.ReaderRequestObserver(cleanup, 0);
+                pending = (Task)caller.Invoke(null, [recorder, cleanup])!;
+                try { await pending.WaitAsync(Timeout); throw new Exception("expected reader cleanup fault"); }
+                catch (OverflowException) { }
+                Require(recorder.Calls == 0, "a cleanup fault must take precedence over the refusal and Invoke");
+            }
+            """;
+        string[] names = ["SingleDerived", "NamedFirstDerived", "NamedLastDerived", "BothDerived"];
+        var actors = names.Select(name => Assert.Single(compiled.Actors, actor => actor.Name == name)).ToArray();
+        Assert.All(actors, actor => Assert.True(actor.RequiresDispatcher));
+        var methods = string.Join(", ", actors.Select(actor => $"\"{actor.ImplementationName}\""));
+        await AssertGeneratedExecution(compiled with { CSharp = compiled.CSharp + observer },
+            path, ["Control"], checks.Replace("DERIVED_METHODS", methods, StringComparison.Ordinal));
+    }
+
     private static void AssertOwnershipErrors(string module, string path, string[] rejected)
     {
         foreach (var source in rejected)

@@ -8461,26 +8461,33 @@ public static class Binder
             }
 
             bool CompletedNamedBatch(IReadOnlyList<BoundStatement> statements, ISet<string> allowed) =>
-                ConsumeNamedBatch(statements, allowed) == statements.Count;
+                ConsumeNamedBatch(statements, allowed)?.End == statements.Count;
 
             bool CompletedReaderBatches(IReadOnlyList<BoundStatement> statements, ISet<string> allowed,
-                bool allowInlineOnly = false)
+                bool allowInlineOnly = false, ISet<string>? requestData = null)
             {
                 // Each batch proves its own released reader and materialized list.
-                var namedEnd = ConsumeNamedBatch(statements, allowed);
-                if (namedEnd >= 0)
-                    return namedEnd == statements.Count ||
-                        ConsumeNamedBatch(statements, allowed, namedEnd) == statements.Count ||
-                        ConsumeInlineBatch(statements, allowed, namedEnd) == statements.Count;
+                var named = ConsumeNamedBatch(statements, allowed);
+                var first = named ?? ConsumeInlineBatch(statements, allowed, 0);
+                if (first is not { } batch) return false;
 
-                var inlineEnd = ConsumeInlineBatch(statements, allowed, 0);
-                return inlineEnd >= 0 &&
-                    (ConsumeNamedBatch(statements, allowed, inlineEnd) == statements.Count ||
-                     allowInlineOnly && (inlineEnd == statements.Count ||
-                         ConsumeInlineBatch(statements, allowed, inlineEnd) == statements.Count));
+                if (batch.End != statements.Count)
+                {
+                    var second = ConsumeNamedBatch(statements, allowed, batch.End);
+                    if (second is null && (named is not null || allowInlineOnly))
+                        second = ConsumeInlineBatch(statements, allowed, batch.End);
+                    if (second is not { } last || last.End != statements.Count) return false;
+                    requestData?.UnionWith(last.Values);
+                }
+                else if (named is null && !allowInlineOnly) return false;
+
+                // Only a complete prefix contributes immutable values to the direct request.
+                requestData?.UnionWith(batch.Values);
+                return true;
             }
 
-            int ConsumeNamedBatch(IReadOnlyList<BoundStatement> statements, ISet<string> allowed, int start = 0)
+            (int End, HashSet<string> Values)? ConsumeNamedBatch(
+                IReadOnlyList<BoundStatement> statements, ISet<string> allowed, int start = 0)
             {
                 // Tie the batch to the original Result of the released reader
                 // and the immutable value produced by propagating that exact result.
@@ -8491,23 +8498,25 @@ public static class Binder
                     result.Name != received.Name ||
                     !DataType(read.OperandType) ||
                     !CompletedOwnedSelection(reader, allowed, FinishedActorResourceOperation, allowBranchSequence: false))
-                    return -1;
+                    return null;
 
                 return ConsumeBatchBody(statements, allowed, start + 2, materialized.Name);
             }
 
-            int ConsumeInlineBatch(IReadOnlyList<BoundStatement> statements, ISet<string> allowed, int start)
+            (int End, HashSet<string> Values)? ConsumeInlineBatch(
+                IReadOnlyList<BoundStatement> statements, ISet<string> allowed, int start)
             {
                 if (statements.Count - start < 2 ||
                     statements[start] is not BoundLetStatement
                         { Local: { Expression: BoundPropagation { Operand: BoundUsing } read } materialized } ||
                     !CompletedOwnedBinding(read, allowed, allowBranchSequence: false))
-                    return -1;
+                    return null;
 
                 return ConsumeBatchBody(statements, allowed, start + 1, materialized.Name);
             }
 
-            int ConsumeBatchBody(IReadOnlyList<BoundStatement> statements, ISet<string> allowed, int start, string materialized)
+            (int End, HashSet<string> Values)? ConsumeBatchBody(
+                IReadOnlyList<BoundStatement> statements, ISet<string> allowed, int start, string materialized)
             {
                 var batchData = new HashSet<string>(allowed, StringComparer.Ordinal) { materialized };
                 var sources = new HashSet<string>(StringComparer.Ordinal) { materialized };
@@ -8517,7 +8526,7 @@ public static class Binder
 
                 return next < statements.Count && statements[next] is BoundExpressionStatement { Expression: BoundFor batch } &&
                     MaterializedLoopSource(batch) is { } source && sources.Contains(source) &&
-                    CompletedOwnedStatement(batch, batchData) ? next + 1 : -1;
+                    CompletedOwnedStatement(batch, batchData) ? (next + 1, sources) : null;
             }
 
             static string? MaterializedLoopSource(BoundFor batch)
@@ -8687,7 +8696,7 @@ public static class Binder
                     : actorHandle.Method.Body.Bindings.ToArray();
                 var bindingIndex = 0;
                 var hasCompletedBinding = false;
-                var statements = CompletedReaderBatches(body.Block.Statements, allowed)
+                var statements = CompletedReaderBatches(body.Block.Statements, allowed, requestData: allowed)
                     ? Array.Empty<BoundStatement>()
                     : body.Block.Statements;
                 foreach (var statement in statements)
@@ -8740,7 +8749,7 @@ public static class Binder
                 var inputParameter = helper.Parameters[inputPositions[0]];
                 var allowed = helper.Parameters.Select(parameter => parameter.Name.Text).ToHashSet(StringComparer.Ordinal);
                 var statements = body.Block.Statements;
-                var namedFirstEnd = ConsumeNamedBatch(statements, allowed);
+                var namedFirstEnd = ConsumeNamedBatch(statements, allowed)?.End ?? -1;
                 if ((statements.Count != 0 || body.Block.Locals.Count != 0) && namedFirstEnd != statements.Count)
                 {
                     bool CheckedOwnedLocal(BoundLetStatement binding) => binding.Local.Expression is { } initializer &&
@@ -8794,7 +8803,7 @@ public static class Binder
                     {
                         next = ConsumeReturnGuard(statements, ConsumePureData(statements, next, allowed), allowed);
                         if (statements.Count == next + 1 && CheckedOptionalBatch(next)) return true;
-                        if (ConsumeNamedBatch(statements, allowed, next) == statements.Count) return true;
+                        if (ConsumeNamedBatch(statements, allowed, next)?.End == statements.Count) return true;
                         if (statements.Count == next || statements[next] is not BoundLetStatement second ||
                             !CheckedOwnedLocal(second)) return false;
 
