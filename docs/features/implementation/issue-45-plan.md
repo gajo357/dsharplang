@@ -2917,3 +2917,10 @@ Base `dfa8ec2e185fa54904b1d3ece7c08c1dc191750e` on `main`. The checked released-
 | Preserve the existing actor boundary | A continuing item completes both resources before the next item or Invoke. A skipped selected batch performs neither acquisition. Invoke receives the exact original request and returns the exact dispatcher result. |
 
 Use byte-verified archives and pinned SDK `11.0.100`. Run the exact CLI matrix, generated feature execution, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, and whitespace checks. Compare prior test identities, repeat the new test three times with cleanup, and attempt trusted local isolation and the runtime failure and recovery pilot.
+
+### Verification results
+
+- Exact base `dfa8ec2e185fa54904b1d3ece7c08c1dc191750e` accepted the four named two-writer controls and rejected the four equivalent inline sequences with `DS2047`. Candidate `9c5a2c2a7acecc4185d6bc80c6157ea76cf981ef` (tree `f2e8b9f257d59717dd2d4d3f6ea9cedda2c0e42b`) accepts all eight. The 36-row matrix retained all ten rejection probes on both snapshots.
+- All 55 focused cases passed. The selected first writer releases before a separate writer can acquire for the current item. First typed refusal and cleanup failure stop a would-fail second acquisition. The test also checks successful continuation, separate second acquisition failure and typed refusal, both choices, optional skip, and the exact original Invoke request and reply.
+- Standalone compiler passed 18 baseline and 627 feature cases (376 and 251), retained all 626 prior feature identities, and passed three additional replays with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
+- Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
