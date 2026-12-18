@@ -8469,7 +8469,18 @@ public static class Binder
                 // Each batch proves its own released reader and materialized list.
                 var named = ConsumeNamedBatch(statements, allowed);
                 var first = named ?? ConsumeInlineBatch(statements, allowed, 0);
-                if (first is not { } batch) return false;
+                if (first is not { } batch)
+                {
+                    if (statements.Count < 3 ||
+                        !CompletedOptionalBatch(statements[0], allowed, arm => CompletedResultBatch(arm, allowed)))
+                        return false;
+
+                    // Only the independently completed second batch binds names outside the selection.
+                    var required = ConsumeNamedBatch(statements, allowed, 1) ?? ConsumeInlineBatch(statements, allowed, 1);
+                    if (required is not { } completed || completed.End != statements.Count) return false;
+                    requestData?.UnionWith(completed.Values);
+                    return true;
+                }
 
                 if (batch.End != statements.Count)
                 {
