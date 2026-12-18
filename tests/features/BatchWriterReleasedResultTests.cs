@@ -3342,7 +3342,7 @@ public sealed class BatchWriterReleasedResultTests
         static string Optional(string batch, bool reverse = false) => reverse
             ? "if message.first != 4 {\n" + batch + "\n} else { () }"
             : "if message.first == 4 { () } else {\n" + batch + "\n}";
-        static string Caller(string name, string batch, string invoke = Invoke) => $"""
+        static string Caller(string name, string batch, string invoke = Invoke) => $$"""
 
             actor {{name}} { Handle(message: Request): Result<int, string> {
                 {{first}}
