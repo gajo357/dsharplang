@@ -8475,12 +8475,14 @@ public static class Binder
                         !CompletedOptionalBatch(statements[0], allowed, arm => CompletedResultBatch(arm, allowed)))
                         return false;
 
-                    var next = 1;
-                    if (statements[next] is BoundExpressionStatement guard && PureActorReturnGuard(guard.Expression, allowed))
+                    var secondData = new HashSet<string>(allowed, StringComparer.Ordinal);
+                    var next = ConsumePureData(statements, 1, secondData);
+                    if (next < statements.Count && statements[next] is BoundExpressionStatement guard &&
+                        PureActorReturnGuard(guard.Expression, secondData))
                         next++;
 
                     // Only the independently completed second batch binds names outside the selection.
-                    var required = ConsumeNamedBatch(statements, allowed, next) ?? ConsumeInlineBatch(statements, allowed, next);
+                    var required = ConsumeNamedBatch(statements, secondData, next) ?? ConsumeInlineBatch(statements, secondData, next);
                     if (required is not { } completed || completed.End != statements.Count) return false;
                     requestData?.UnionWith(completed.Values);
                     return true;

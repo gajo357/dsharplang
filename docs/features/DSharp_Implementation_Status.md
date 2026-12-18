@@ -910,6 +910,10 @@ define local values for the typed guard, the next acquisition and an
 optional second-batch choice. Generated direct and ordinary-relay tests
 check acquisition overrides and skipped scopes while retaining the second
 writer's own reader provenance.
+After an optional first batch, pure locals on the common path can supply the
+typed guard and the required second reader's settings. Generated direct and
+ordinary-relay tests cover both branch orders, a skipped first acquisition
+and adjusted second settings while keeping first-arm bindings lexical.
 A directly awaited same-actor helper can also skip its first batch before
 propagating the required second reader's named result. The second writer
 uses its own reader's list. Generated tests cover both arm positions, the
