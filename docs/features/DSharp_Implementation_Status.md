@@ -880,6 +880,10 @@ A directly awaited same-actor helper can likewise use its first named reader's
 released immutable data to select the second acquisition or skip the optional
 second batch. Generated tests cover inline and named propagation of the second
 result, separate writer lists, cleanup order and forwarding the original request.
+An ordinary Invoke relay can follow the same optional second reader batch.
+The empty arm skips the second acquisition. The selected arm proves its own
+reader release and writer list. Generated tests cover both arm positions and
+forward the original request and exact reply on continuing paths.
 An iteration can bind successive immutable results from separately checked
 scopes before its final owned work. A completed reader can supply a validator,
 whose released result feeds a writer. A typed validation refusal returns after
