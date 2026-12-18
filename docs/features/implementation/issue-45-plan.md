@@ -2700,3 +2700,10 @@ Base `c67311beb9e455eb1384055b60ce32663371e484` on `main`. Both an ordinary rela
 | Guard is a pure, bounded decision | Reject effectful conditions, duplicate guards, second-reader data outside its binding point, absent second writers and modified relay requests. |
 
 Run `dsharp check` on exact archived controls, focused generated execution and three additional runs with fixture cleanup, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, verifier failure and recovery pilots where available, all prior test identities and whitespace checks in byte-verified SDK `11.0.100` archives.
+
+### Required inter-batch guard verification
+
+- Thirty-two exact base and candidate CLI probes matched their expected outcomes. All four unguarded controls pass on both revisions. The four guarded direct and relayed cases report `DS2047` on exact main and pass on the candidate. Eight negative probes preserve their located ownership or scope diagnostics.
+- All 46 focused generated ownership cases passed. Across its four checked handlers the new case executes eight successful Invokes, twelve writer refusals, eight typed reader or guard refusals, thirty-six resource faults and ten located rejections. The guard skips a second acquisition configured to fault. First-reader and first-writer failures take precedence. Continuing paths forward the original request and exact reply.
+- Standalone compiler passed 18 baseline and 618 feature tests in guarded partitions of 367 and 251, retaining all 617 prior identities. The new case passed three further runs and cleaned up its fixtures. Standalone runtime passed 2 baseline and 517 feature tests with all previous identities retained.
+- Bootstrap, documentation validation for 260 files and 683 local links, 130 unchanged trusted automation cases and whitespace passed. The pinned MCR SDK image returned `Forbidden` before local isolated compiler, exact-base runtime and runtime pilot execution. The tested source revision is `f21565ef194d0704bb5302464d7c09602b040799`.
