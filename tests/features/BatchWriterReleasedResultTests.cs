@@ -2950,6 +2950,132 @@ public sealed class BatchWriterReleasedResultTests
         await AssertGeneratedExecution(compiled, path, ["NamedDirect", "InlineDirect", "NamedRelay", "InlineRelay"], checks);
     }
 
+    [Fact]
+    public async Task ReleasedReaderDataMayDefineCheckedWriterSettings()
+    {
+        const string path = "checked-writer-settings.ds";
+        const string reader = """
+
+            type WriterPage { values: (List<int>, bool) }
+            resource WriterSettingsReader(seed: int, cleanup: int) {
+                async first(): Result<List<int>, string> {
+                    if seed < 0 { Error("reader refused") } else { Success([await later(2), 3]) }
+                }
+                async read(first: int, second: int): Result<WriterPage, string> {
+                    if seed < 0 { Error("reader refused") }
+                    else {
+                        let items: List<int> = if seed > 0 { [await later(first), second] } else { [] }
+                        Success(WriterPage { values = (items, seed == 42) })
+                    }
+                }
+                async release(): Unit {
+                    let checked = 2147483647 + await later(cleanup)
+                    ()
+                }
+            }
+            fn openWriterSettingsReader(divisor: int, cleanup: int): WriterSettingsReader {
+                WriterSettingsReader(84 / divisor, cleanup)
+            }
+            fn writerSettingsRefused(result: Result<int, string>, expected: string): bool {
+                match result {
+                    Success(_) => false
+                    Error(reason) => reason == expected
+                }
+            }
+            """;
+        const string first = "let firstOutcome = using reader = openWriterSettingsReader(" +
+            "if message.first < 0 { message.first } else { 1 }, if message.first == 7 { 1 } else { 0 })" +
+            " { await reader.first() }\nlet firstItems = firstOutcome?\n" +
+            "for item in firstItems { (using writer = openWriter(1, 0) { await writer.put(item, 0) })? }";
+        const string secondRead = "using reader = openWriterSettingsReader(message.readOpen, message.readCleanup)" +
+            " { await reader.read(message.first, message.second) }";
+        const string named = "let secondOutcome = " + secondRead + "\nlet secondPage = secondOutcome?";
+        const string inline = "let secondPage = (" + secondRead + ")?";
+        const string refuse = "blocked && message.second == 77";
+        const string divisor = "if blocked { 1 } else { message.writerOpen }";
+        const string bindings = "let refuseWriters = " + refuse + "\nlet writerDivisor = " + divisor;
+        const string guard = "if refuseWriters { return Error(\"writer batch declined\") } else { () }";
+        const string reversedGuard = "if !refuseWriters { () } else { return Error(\"writer batch declined\") }";
+
+        static string Second(string binding, string locals = bindings, string gate = guard,
+            string open = "writerDivisor", string source = "items", string operation = Write) =>
+            binding + "\nlet (items, blocked) = secondPage.values\n" + locals + "\n" + gate + "\n" +
+            Batch("(using writer = openWriter(" + open + ", message.writerCleanup) { " + operation + " })?", source);
+        static string Optional(string body, bool reverse = false) => reverse
+            ? "if message.first != 4 {\n" + body + "\n} else { () }"
+            : "if message.first == 4 { () } else {\n" + body + "\n}";
+        static string Caller(string name, string batch, string invoke = Invoke) => $$"""
+
+            actor {{name}} { Handle(message: Request): Result<int, string> {
+                {{first}}
+                {{batch}}
+                {{invoke}}
+            } }
+            """;
+
+        var module = Module + Relay + reader;
+        var inlineGuard = guard.Replace("refuseWriters", refuse, StringComparison.Ordinal);
+        var controls = DSharpCompiler.Compile(module +
+            Caller("RequiredControl", Second(named, locals: "", gate: inlineGuard, open: divisor)) +
+            Caller("OptionalControl", Optional(Second(inline, locals: "", gate: inlineGuard, open: divisor)), RelayInvoke), path);
+        Assert.True(controls.CSharp is not null && controls.Diagnostics.Count == 0,
+            $"Expected inline writer setup and guard controls: {string.Join("; ", controls.Diagnostics)}");
+
+        var required = Second(named);
+        var optional = Optional(Second(inline, gate: reversedGuard), reverse: true);
+        var compiled = DSharpCompiler.Compile(module +
+            Caller("RequiredDirect", required) +
+            Caller("RequiredRelay", Second(inline, gate: reversedGuard), RelayInvoke) +
+            Caller("OptionalDirect", optional) +
+            Caller("OptionalRelay", Optional(required), RelayInvoke), path);
+        Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+            $"Expected checked writer inputs from a released reader: {string.Join("; ", compiled.Diagnostics)}");
+
+        string[] rejected =
+        [
+            Caller("Bad", Second(named, locals: bindings.Replace(divisor, "identity(message.writerOpen)", StringComparison.Ordinal))),
+            Caller("Bad", Second(named, locals: bindings.Replace(refuse, "identity(message.second) == 77", StringComparison.Ordinal))),
+            Caller("Bad", Second(named, locals: bindings + "\nlet copied = items", source: "copied")),
+            Caller("Bad", Optional(Second(named, source: "firstItems")), RelayInvoke),
+            Caller("Bad", Second(named.Replace("let secondPage = secondOutcome?",
+                "let alias = secondOutcome\nlet secondPage = alias?", StringComparison.Ordinal))),
+            Caller("Bad", Second(inline, gate: guard + "\n" + guard)),
+            Caller("Bad", Second(named, operation: Write.Replace("item,", "(" + Invoke + ")?,", StringComparison.Ordinal))),
+            Caller("Bad", optional, "await relay(2, message with { first = 0 })"),
+            Caller("Bad", required.Replace(Batch("(using writer = openWriter(writerDivisor, message.writerCleanup) { " + Write + " })?"),
+                "()", StringComparison.Ordinal))
+        ];
+        AssertOwnershipErrors(module, path, rejected);
+        var outsideArm = DSharpCompiler.Compile(module + Caller("BadScope", optional, guard + "\n" + RelayInvoke), path);
+        Assert.True(outsideArm.CSharp is null && outsideArm.Diagnostics.Any(diagnostic =>
+            diagnostic.Code == "DS2007" && diagnostic.Path == path),
+            $"Expected the writer settings to stay inside the selected arm: {string.Join("; ", outsideArm.Diagnostics)}");
+
+        const string checks = """
+            async Task RefuseBeforeWriters(object request, string expected)
+            {
+                var dispatcher = new Dispatcher(request);
+                var pending = Start(handle, request, dispatcher);
+                await pending.WaitAsync(Timeout);
+                Require(dispatcher.Calls == 0 && (bool)Call("writerSettingsRefused", Result(pending), expected),
+                    "the refusal must precede the writer and Invoke");
+            }
+            await Accept(handle, Request(readOpen: 2, writerOpen: 0));
+            await RefuseBeforeWriters(Request(second: 77, readOpen: 2, writerOpen: 0, writerCleanup: 1), "writer batch declined");
+            await RefuseBeforeWriters(Request(readOpen: -1, writerOpen: 0), "reader refused");
+            await RefuseBeforeWriters(Request(first: -1, readOpen: 0), "reader refused");
+            await Reject<OverflowException>(handle, Request(second: 77, readOpen: 2, readCleanup: 1, writerOpen: 0));
+            await Reject<OverflowException>(handle, Request(readOpen: 2, writerOpen: 0, writerCleanup: 1));
+            await Reject<OverflowException>(handle, Request(first: 7, readOpen: 0, writerOpen: 0));
+            """;
+        const string skipChecks = checks + """
+
+            await Accept(handle, Request(first: 4, readOpen: 0, readCleanup: 1, writerOpen: 0, writerCleanup: 1));
+            """;
+        await AssertGeneratedExecution(compiled, path, ["RequiredDirect", "RequiredRelay"], checks);
+        await AssertGeneratedExecution(compiled, path, ["OptionalDirect", "OptionalRelay"], skipChecks);
+    }
+
     private static void AssertOwnershipErrors(string module, string path, string[] rejected)
     {
         foreach (var source in rejected)
