@@ -8831,10 +8831,10 @@ public static class Binder
                     bool CheckedOptionalBatch(int next) => statements.Count > next &&
                         CompletedOptionalBatch(statements[next], allowed, CheckedBatchArm);
 
-                    bool CheckedSecondStage(int next)
+                    bool CheckedSecondStage(int next, bool allowOptional = true)
                     {
                         next = ConsumeReturnGuard(statements, ConsumePureData(statements, next, allowed), allowed);
-                        if (statements.Count == next + 1 && CheckedOptionalBatch(next)) return true;
+                        if (allowOptional && statements.Count == next + 1 && CheckedOptionalBatch(next)) return true;
                         if (ConsumeNamedBatch(statements, allowed, next)?.End == statements.Count) return true;
                         if (statements.Count == next || statements[next] is not BoundLetStatement second ||
                             !CheckedOwnedLocal(second)) return false;
@@ -8858,19 +8858,18 @@ public static class Binder
                         allowed.UnionWith(firstBatch.Values);
                         if (!CheckedSecondStage(firstBatch.End)) Fail("DS2047", helper.Name, error);
                     }
+                    else if (CheckedOptionalBatch(0))
+                    {
+                        if (!CheckedSecondStage(1, allowOptional: false)) Fail("DS2047", helper.Name, error);
+                    }
                     else
                     {
-                        var optionalFirstBatch = CheckedOptionalBatch(0);
-                        var readerIndex = optionalFirstBatch
-                            ? ConsumeReturnGuard(statements, ConsumePureData(statements, 1, allowed), allowed)
-                            : 0;
-                        if (statements.Count <= readerIndex || statements[readerIndex] is not BoundLetStatement local ||
-                            !CheckedOwnedLocal(local))
+                        if (statements is not [BoundLetStatement local, ..] || !CheckedOwnedLocal(local))
                             Fail("DS2047", helper.Name, "Actor helper locals before Invoke must hold one immutable result from a completed owned scope.");
                         allowed.Add(local.Local.Name);
                         materialized.Add(local.Local.Name);
-                        var afterProjections = ConsumeMaterializedProjections(statements, readerIndex + 1, allowed, materialized);
-                        var hasProjections = afterProjections > readerIndex + 1;
+                        var afterProjections = ConsumeMaterializedProjections(statements, 1, allowed, materialized);
+                        var hasProjections = afterProjections > 1;
                         var next = ConsumePureData(statements, afterProjections, allowed);
                         var hasDerivedInputs = next > afterProjections;
                         next = ConsumeReturnGuard(statements, next, allowed);
@@ -8880,13 +8879,12 @@ public static class Binder
                                 !CompletedOwnedStatement(requiredBatch, allowed))
                                 Fail("DS2047", helper.Name, error);
                             next++;
-                            if (statements.Count > next &&
-                                (optionalFirstBatch || !CheckedSecondStage(next)))
+                            if (statements.Count > next && !CheckedSecondStage(next))
                                 Fail("DS2047", helper.Name, error);
                         }
-                        else if (optionalFirstBatch || hasDerivedInputs)
+                        else if (hasDerivedInputs)
                         {
-                            // Optional first work and derived batch inputs both require a checked loop on continuation.
+                            // Derived batch inputs require a checked loop on continuation.
                             Fail("DS2047", helper.Name, error);
                         }
                         else if (hasProjections || statements.Count > next)
