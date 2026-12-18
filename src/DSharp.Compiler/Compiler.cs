@@ -8491,8 +8491,9 @@ public static class Binder
                     // A later batch can use released data and still prove its own writer list.
                     var secondData = new HashSet<string>(allowed, StringComparer.Ordinal);
                     secondData.UnionWith(batch.Values);
-                    var next = batch.End;
-                    if (statements[next] is BoundExpressionStatement guard && PureActorReturnGuard(guard.Expression, secondData))
+                    var next = ConsumePureData(statements, batch.End, secondData);
+                    if (next < statements.Count && statements[next] is BoundExpressionStatement guard &&
+                        PureActorReturnGuard(guard.Expression, secondData))
                         next++;
 
                     if (next == statements.Count - 1 &&
@@ -8527,6 +8528,18 @@ public static class Binder
                 BoundStatement[] statements = [.. arm.Statements, new BoundExpressionStatement(loop)];
                 var batch = ConsumeNamedBatch(statements, allowed) ?? ConsumeInlineBatch(statements, allowed, 0);
                 return batch?.End == statements.Length;
+            }
+
+            int ConsumePureData(IReadOnlyList<BoundStatement> preparation, int next, ISet<string> data)
+            {
+                while (preparation.Count > next && preparation[next] is BoundLetStatement binding &&
+                    binding.Local.Expression is { } value && DataType(binding.Local.Type) &&
+                    PureActorData(value, data))
+                {
+                    data.Add(binding.Local.Name);
+                    next++;
+                }
+                return next;
             }
 
             (int End, HashSet<string> Values)? ConsumeNamedBatch(
@@ -8804,18 +8817,6 @@ public static class Binder
                         preparation.Count > next && preparation[next] is BoundExpressionStatement guard &&
                         PureActorReturnGuard(guard.Expression, data)
                         ? next + 1 : next;
-
-                    int ConsumePureData(IReadOnlyList<BoundStatement> preparation, int next, ISet<string> data)
-                    {
-                        while (preparation.Count > next && preparation[next] is BoundLetStatement binding &&
-                            binding.Local.Expression is { } value && DataType(binding.Local.Type) &&
-                            PureActorData(value, data))
-                        {
-                            data.Add(binding.Local.Name);
-                            next++;
-                        }
-                        return next;
-                    }
 
                     bool CheckedBatchArm(BoundBlock arm)
                     {
