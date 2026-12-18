@@ -8402,7 +8402,7 @@ public static class Binder
             bool CompletedRelayPrefix(IReadOnlyList<BoundStatement> statements, string input)
             {
                 var allowed = new HashSet<string>(StringComparer.Ordinal) { input };
-                if (CompletedReaderBatches(statements, allowed, allowInlineOnly: true)) return true;
+                if (CompletedReaderBatches(statements, allowed, isRelay: true)) return true;
                 if (statements is [BoundExpressionStatement statement])
                     return CompletedOwnedStatement(statement.Expression, allowed);
                 if (statements is not [BoundLetStatement, .., BoundExpressionStatement next])
@@ -8464,7 +8464,7 @@ public static class Binder
                 ConsumeNamedBatch(statements, allowed)?.End == statements.Count;
 
             bool CompletedReaderBatches(IReadOnlyList<BoundStatement> statements, ISet<string> allowed,
-                bool allowInlineOnly = false, ISet<string>? requestData = null)
+                bool isRelay = false, ISet<string>? requestData = null)
             {
                 // Each batch proves its own released reader and materialized list.
                 var named = ConsumeNamedBatch(statements, allowed);
@@ -8476,17 +8476,35 @@ public static class Binder
                     // A later batch can use released data and still prove its own writer list.
                     var secondData = new HashSet<string>(allowed, StringComparer.Ordinal);
                     secondData.UnionWith(batch.Values);
+                    if (isRelay && batch.End == statements.Count - 1 &&
+                        CompletedOptionalBatch(statements[batch.End], secondData, arm => CompletedResultBatch(arm, secondData)))
+                        return true;
+
                     var second = ConsumeNamedBatch(statements, secondData, batch.End);
-                    if (second is null && (named is not null || allowInlineOnly))
+                    if (second is null && (named is not null || isRelay))
                         second = ConsumeInlineBatch(statements, secondData, batch.End);
                     if (second is not { } last || last.End != statements.Count) return false;
                     requestData?.UnionWith(last.Values);
                 }
-                else if (named is null && !allowInlineOnly) return false;
+                else if (named is null && !isRelay) return false;
 
                 // Only a complete prefix contributes immutable values to the direct request.
                 requestData?.UnionWith(batch.Values);
                 return true;
+            }
+
+            bool CompletedOptionalBatch(BoundStatement statement, ISet<string> allowed, Func<BoundBlock, bool> checksBatch) =>
+                statement is BoundExpressionStatement { Expression: BoundIf { Type: "Unit" } selection } &&
+                PureActorData(selection.Condition, allowed) &&
+                (EmptyUnit(selection.Then) && checksBatch(selection.Else) ||
+                 checksBatch(selection.Then) && EmptyUnit(selection.Else));
+
+            bool CompletedResultBatch(BoundBlock arm, ISet<string> allowed)
+            {
+                if (arm is not { CanComplete: true, EvaluateResult: true, Result: BoundFor loop }) return false;
+                BoundStatement[] statements = [.. arm.Statements, new BoundExpressionStatement(loop)];
+                var batch = ConsumeNamedBatch(statements, allowed) ?? ConsumeInlineBatch(statements, allowed, 0);
+                return batch?.End == statements.Length;
             }
 
             (int End, HashSet<string> Values)? ConsumeNamedBatch(
@@ -8797,10 +8815,7 @@ public static class Binder
                     }
 
                     bool CheckedOptionalBatch(int next) => statements.Count > next &&
-                        statements[next] is BoundExpressionStatement { Expression: BoundIf { Type: "Unit" } selection } &&
-                        PureActorData(selection.Condition, allowed) &&
-                        (EmptyUnit(selection.Then) && CheckedBatchArm(selection.Else) ||
-                         CheckedBatchArm(selection.Then) && EmptyUnit(selection.Else));
+                        CompletedOptionalBatch(statements[next], allowed, CheckedBatchArm);
 
                     bool CheckedSecondStage(int next)
                     {
