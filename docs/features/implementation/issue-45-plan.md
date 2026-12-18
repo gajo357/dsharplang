@@ -2832,3 +2832,10 @@ Base `f20175beb651059591599b89186732269c462d1f` on `main`. A checked writer loop
 | Maintain ownership and lexical checks | Reject calls or actor waits in settings, pure-only loop bodies, escaped iteration locals, copied lists, Result aliases and changed relay inputs. |
 
 Run exact archived CLI probes, focused generated cases and three additional runs with cleanup, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, available verifier failure and recovery pilots, all prior test identities and whitespace with the pinned SDK `11.0.100`.
+
+### Per-item writer inputs verification
+
+- All 32 exact CLI outcomes matched. The four inline controls pass on both revisions. Binding the per-item calculation reports `DS2047` on exact main and passes on the candidate. Eight negative probes retain their located diagnostics.
+- All 52 focused generated cases passed. The added test executes fourteen continuing Invokes, twelve typed writer refusals, thirty-two fault paths and ten located rejections. Different items use separate acquisition inputs. Earlier refusal prevents a later failing acquisition, and cleanup failure takes precedence. Continuing paths preserve the original Invoke request and exact reply. The targeted run also passed the existing projection test that rejects a pure prefix on an ordinary request-list loop.
+- Standalone compiler passed 18 baseline and 624 feature cases in guarded partitions of 373 and 251, retaining all 623 earlier identities. The new case passed three additional runs with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
+- Bootstrap, documentation validation for 260 files and 683 local links, all 130 trusted automation cases and whitespace passed. The pinned MCR SDK image returned `Forbidden` before local isolated compiler, exact-base runtime and runtime pilot execution. The tested source revision is `37bc4b3d3fe2ddd51c1471ed0e6e624bf4b66067`.
