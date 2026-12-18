@@ -2465,3 +2465,18 @@ Run exact base and candidate CLI probes, focused generated tests, three repeats 
 - All 35 focused generated ownership cases pass. The new case covers four continuing Invokes with the original request and exact reply, six writer refusals, six reader or guard refusals, twenty resource fault executions, and seven located rejections. It checks rejection of additional batch work and verifies that first-batch refusal or cleanup failure prevents a deliberately faulty second acquisition.
 - Standalone compiler passes 18 baseline and 607 feature cases in partitions of 356 and 251. All 606 prior feature identities remain, and the added case passes three further runs with fixture cleanup. Standalone runtime passes 2 baseline and 517 feature cases with all prior identities retained.
 - Bootstrap, whitespace, trusted documentation for 260 files and 683 local links, and all 130 trusted automation cases pass. The pinned MCR SDK image configuration returns `Forbidden` before local isolated compiler, exact-base runtime and runtime pilot execution in Docker-visible scratch. The executed source revision is `7ef7edd7e484068a02e710a1a78fe5d381148869`.
+
+## Compose inline and named reader results across two checked batches
+
+Base `1496130822ed19fc4efdb54cb0951fffe3c96f59` on `main`. Exact-tree CLI probes accept the two inline and two named controls before direct Invoke and an ordinary awaited relay. Either order of mixed propagation reports DS2047. Naming one reader result should preserve which completed reader supplies each immutable list and which cleanup finishes before the next acquisition. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#31](https://github.com/gajo357/dsharplang/issues/31) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44) [#704](https://github.com/gajo357/dsharplang/pull/704)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, recognize a result propagated immediately from a checked completed reader scope at either position of the two-batch named proof. Use the same guard, loop source and scope proof for each batch. Start each batch with the original allowed data and require its own reader result.
+2. Add generated ownership coverage to `tests/features/BatchWriterReleasedResultTests.cs`. Record verified behavior in `docs/features/DSharp_Implementation_Status.md`.
+
+| Acceptance | Evidence |
+|---|---|
+| Both propagation orders compose before direct and relayed Invoke | Compare exact base and candidate against inline, named and mixed controls. Execute both orders on both Invoke paths with the original request and exact reply. |
+| Reader and writer release precede the second acquisition or Invoke | Generate controlled first-stage refusal or cleanup fault with a deliberately failing second acquisition. Exercise second-stage refusal, empty batches and fault precedence. |
+| Each writer uses its own released reader's data | Require located DS2047 for aliased results, cross-sourced and aliased lists, an unowned replacement for a reader, a live actor wait and trailing work. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh` and `bash scripts/verify-runtime.sh` from byte-verified archives with SDK 11.0.100. Record exact CLI results, generated outcomes and fixture cleanup, full test identities and actual isolated verification. Production binding and fixture migration remain with the sequence's separate implementation tasks. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
