@@ -2678,3 +2678,10 @@ Base `93c74fb0be3af33b53aa3afdd73d9cf42ad6b69d` on `main`. A directly awaited sa
 | Preserve purity, provenance and lexical scope | Reject effects or extra work in the guard, first-arm data escaping into the guard, absent second writers, aliases, changed relay inputs and live waits. |
 
 Run exact CLI probes, focused generated tests, three repeats with fixture cleanup, standalone compiler and runtime verification with guarded identity comparisons, bootstrap, trusted documentation and automation, whitespace and exact-base isolation and failure and recovery pilot attempts in byte-verified external archives with SDK `11.0.100`.
+
+### Optional first batch guard verification
+
+- Twenty-eight exact base and candidate CLI probes matched the expected outcomes. All four unguarded controls compile on both revisions. The guarded forms in either arm position report `DS2047` on exact main and compile on the candidate. Six rejected examples retain their located ownership or scope diagnostics.
+- All 45 focused generated ownership tests passed. The added case covers twelve successful Invokes, twelve writer refusals, twelve reader or guard refusals, forty faults and ten located rejections. The typed guard bypasses a second acquisition configured to fault whether the first batch runs or is skipped. First-batch cleanup and typed refusal take precedence, and continuing paths await one Invoke and forward its exact reply.
+- Standalone compiler passed 18 baseline and 617 feature tests in guarded partitions of 366 and 251, retaining all 616 prior identities. The added test passed three further runs with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature tests with the same identities as the base.
+- Bootstrap, documentation validation for 260 files and 683 local links, all 130 trusted automation cases and whitespace passed. The pinned MCR SDK image configuration returned `Forbidden` before local isolated compiler, exact-base runtime and runtime pilot execution. The tested source revision is `f553e10378294ba72d8282f1d5ab443a9a5ddd6b`.
