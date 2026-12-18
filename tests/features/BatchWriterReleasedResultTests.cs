@@ -3330,7 +3330,7 @@ public sealed class BatchWriterReleasedResultTests
             " { await reader.read(message.first, message.second) }";
         const string named = "let secondOutcome = " + secondRead + "\nlet items = secondOutcome?";
         const string inline = "let items = (" + secondRead + ")?";
-        const string settings = "let itemDivisor = if item == 3 { 1 } else { message.writerOpen }";
+        const string settings = "let itemDivisor = if item == 3 && message.second == 77 { 1 } else { message.writerOpen }";
         const string guard = """
             let refuseItem = item == 77
             if refuseItem { return Error("item refused") } else { () }
