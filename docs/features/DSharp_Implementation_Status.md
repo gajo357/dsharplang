@@ -876,6 +876,10 @@ first released reader can select the second acquisition. The second writer
 loop still uses the second reader's own list. Generated tests verify the
 selected acquisition, first-batch refusal and cleanup ordering, and original
 request forwarding through direct Invoke and ordinary relay.
+A directly awaited same-actor helper can likewise use its first named reader's
+released immutable data to select the second acquisition or skip the optional
+second batch. Generated tests cover inline and named propagation of the second
+result, separate writer lists, cleanup order and forwarding the original request.
 An iteration can bind successive immutable results from separately checked
 scopes before its final owned work. A completed reader can supply a validator,
 whose released result feeds a writer. A typed validation refusal returns after

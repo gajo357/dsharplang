@@ -1742,6 +1742,122 @@ public sealed class BatchWriterReleasedResultTests
         await AssertGeneratedExecution(compiled, path, ["NamedDirect", "NamedRelay", "MixedDirect", "MixedRelay"], checks);
     }
 
+    [Fact]
+    public async Task HelperUsesReleasedNamedReaderDataToSelectTheSecondBatch()
+    {
+        const string path = "dependent-helper-batches.ds";
+        const string reader = """
+
+            type HelperPage { values: (List<int>, bool) }
+            resource HelperReader(seed: int, cleanup: int) {
+                async read(first: int, second: int): Result<HelperPage, string> {
+                    if seed < 0 { Error("reader refused") }
+                    else {
+                        let items: List<int> = if seed > 0 { [await later(first), second] } else { [] }
+                        Success(HelperPage { values = (items, seed == 42) })
+                    }
+                }
+                async release(): Unit {
+                    let checked = 2147483647 + await later(cleanup)
+                    ()
+                }
+            }
+            fn openHelperReader(divisor: int, cleanup: int): HelperReader { HelperReader(84 / divisor, cleanup) }
+            fn helperBatchRefused(result: Result<int, string>, expected: string): bool {
+                match result {
+                    Success(_) => false
+                    Error(reason) => reason == expected
+                }
+            }
+            """;
+        const string firstScope = "using reader = openHelperReader(" +
+            "if message.first < 0 { message.first } else { if message.first == 4 { 2 } else { 1 } }, " +
+            "if message.first == 7 || message.first < 0 && message.second == 88 { 1 } else { 0 }) { await reader.read(2, 3) }";
+        const string selector = "if selectSecond { 2 } else { message.readOpen }";
+        const string secondScope = "using reader = openHelperReader(" + selector + ", message.readCleanup)" +
+            " { await reader.read(message.first, message.second) }";
+        const string firstNamed = "let firstOutcome = " + firstScope + "\nlet firstPage = firstOutcome?";
+        const string firstInline = "let firstPage = (" + firstScope + ")?";
+        const string secondNamed = "let secondOutcome = " + secondScope + "\nlet secondPage = secondOutcome?";
+        const string secondInline = "let secondPage = (" + secondScope + ")?";
+        const string firstWriter = """
+            (using writer = openWriter(1, if message.first == 8 { 1 } else { 0 }) {
+                await writer.put(item, if message.first == 9 { 2 } else { 0 })
+            })?
+            """;
+        static string Caller(string name, string first = firstNamed, string second = secondNamed,
+            bool optional = false, string source = "items", string invoke = Invoke)
+        {
+            var secondBatch = second + "\nlet (items, blocked) = secondPage.values\n" +
+                "if blocked { return Error(\"second acquisition selected\") } else { () }\n" + Batch(Outside, source);
+            return $$"""
+
+                actor {{name}} {
+                    async finish(marker: int, message: Request): Result<int, string> {
+                        {{first}}
+                        let (firstItems, selectSecond) = firstPage.values
+                        {{Batch(firstWriter, "firstItems")}}
+                        {{(optional ? "if selectSecond { () } else {\n" + secondBatch + "\n}" : secondBatch)}}
+                        {{invoke}}
+                    }
+                    Handle(message: Request): Result<int, string> { await finish(2, message) }
+                }
+                """;
+        }
+
+        var module = Module + reader;
+        var control = DSharpCompiler.Compile(module + Caller("InlineControl", firstInline) +
+            Caller("InlineOptionalControl", firstInline, optional: true), path);
+        Assert.True(control.CSharp is not null && control.Diagnostics.Count == 0,
+            $"Expected both inline-first helper controls: {string.Join("; ", control.Diagnostics)}");
+        var compiled = DSharpCompiler.Compile(module + Caller("NamedRequired") +
+            Caller("InlineSecondRequired", second: secondInline) + Caller("NamedOptional", optional: true) +
+            Caller("InlineSecondOptional", second: secondInline, optional: true), path);
+        Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+            $"Expected the first named reader to select a checked second helper batch: {string.Join("; ", compiled.Diagnostics)}");
+
+        string[] rejected =
+        [
+            Caller("Bad", first: firstNamed.Replace("let firstPage = firstOutcome?",
+                "let alias = firstOutcome\nlet firstPage = alias?", StringComparison.Ordinal)),
+            Caller("Bad", source: "firstItems"),
+            Caller("Bad", optional: true).Replace("for item in items", "let alias = items\nfor item in alias", StringComparison.Ordinal),
+            Caller("Bad", second: secondNamed.Replace(selector, "identity(" + selector + ")", StringComparison.Ordinal)),
+            Caller("Bad", second: secondNamed.Replace("reader.read(message.first,", "reader.read((" + Invoke + ")?,",
+                StringComparison.Ordinal)),
+            Caller("Bad", invoke: Batch(Outside) + "\n" + Invoke),
+            Caller("Bad", invoke: "await Invoke<Worker>(message with { first = 2 })"),
+            Caller("Bad").Replace("await finish(2, message)", "await finish(identity(2), message)", StringComparison.Ordinal)
+        ];
+        AssertOwnershipErrors(module, path, rejected);
+
+        const string checks = """
+            async Task RefuseBatch(object request, string expected)
+            {
+                var dispatcher = new Dispatcher(request);
+                var pending = Start(handle, request, dispatcher);
+                await pending.WaitAsync(Timeout);
+                Require(dispatcher.Calls == 0 && (bool)Call("helperBatchRefused", Result(pending), expected),
+                    "a released batch must return its refusal before later work or Invoke");
+            }
+            if (name == names[2] || name == names[3])
+                await Accept(handle, Request(first: 4, readOpen: 0, readCleanup: 1, writerOpen: 0));
+            else
+            {
+                await RefuseBatch(Request(first: 4, readOpen: 0, writerOpen: 0), "second acquisition selected");
+                await Reject<OverflowException>(handle, Request(first: 4, readOpen: 0, readCleanup: 1, writerOpen: 0));
+            }
+            await RefuseBatch(Request(first: -1, readOpen: 0, writerOpen: 0), "reader refused");
+            await RefuseBatch(Request(readOpen: -1, writerOpen: 0), "reader refused");
+            await Refuse(handle, Request(first: 9, readOpen: 0, writerOpen: 0));
+            await Reject<OverflowException>(handle, Request(first: 7, readOpen: 0, writerOpen: 0));
+            await Reject<OverflowException>(handle, Request(first: 8, readOpen: 0, writerOpen: 0));
+            await Reject<OverflowException>(handle, Request(first: -1, second: 88, readOpen: 0));
+            """;
+        await AssertGeneratedExecution(compiled, path,
+            ["NamedRequired", "InlineSecondRequired", "NamedOptional", "InlineSecondOptional"], checks);
+    }
+
     private static void AssertOwnershipErrors(string module, string path, string[] rejected)
     {
         foreach (var source in rejected)
