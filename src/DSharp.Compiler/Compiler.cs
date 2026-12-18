@@ -8579,6 +8579,7 @@ public static class Binder
                 var batchData = new HashSet<string>(allowed, StringComparer.Ordinal) { materialized };
                 var sources = new HashSet<string>(StringComparer.Ordinal) { materialized };
                 var next = ConsumeMaterializedProjections(statements, start, batchData, sources);
+                next = ConsumePureData(statements, next, batchData);
                 if (next < statements.Count && statements[next] is BoundExpressionStatement guard &&
                     PureActorReturnGuard(guard.Expression, batchData)) next++;
 
