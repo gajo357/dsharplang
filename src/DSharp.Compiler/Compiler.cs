@@ -8465,10 +8465,15 @@ public static class Binder
 
             bool CompletedNamedBatches(IReadOnlyList<BoundStatement> statements, ISet<string> allowed)
             {
-                // Recheck the second batch against its own released reader and list.
-                var firstEnd = ConsumeNamedBatch(statements, allowed);
-                return firstEnd == statements.Count ||
-                    firstEnd >= 0 && ConsumeNamedBatch(statements, allowed, firstEnd) == statements.Count;
+                // Each batch proves its own released reader and materialized list.
+                var namedEnd = ConsumeNamedBatch(statements, allowed);
+                if (namedEnd >= 0)
+                    return namedEnd == statements.Count ||
+                        ConsumeNamedBatch(statements, allowed, namedEnd) == statements.Count ||
+                        ConsumeInlineBatch(statements, allowed, namedEnd) == statements.Count;
+
+                var inlineEnd = ConsumeInlineBatch(statements, allowed, 0);
+                return inlineEnd >= 0 && ConsumeNamedBatch(statements, allowed, inlineEnd) == statements.Count;
             }
 
             int ConsumeNamedBatch(IReadOnlyList<BoundStatement> statements, ISet<string> allowed, int start = 0)
@@ -8484,9 +8489,25 @@ public static class Binder
                     !CompletedOwnedSelection(reader, allowed, FinishedActorResourceOperation, allowBranchSequence: false))
                     return -1;
 
-                var batchData = new HashSet<string>(allowed, StringComparer.Ordinal) { materialized.Name };
-                var sources = new HashSet<string>(StringComparer.Ordinal) { materialized.Name };
-                var next = ConsumeMaterializedProjections(statements, start + 2, batchData, sources);
+                return ConsumeBatchBody(statements, allowed, start + 2, materialized.Name);
+            }
+
+            int ConsumeInlineBatch(IReadOnlyList<BoundStatement> statements, ISet<string> allowed, int start)
+            {
+                if (statements.Count - start < 2 ||
+                    statements[start] is not BoundLetStatement
+                        { Local: { Expression: BoundPropagation { Operand: BoundUsing } read } materialized } ||
+                    !CompletedOwnedBinding(read, allowed, allowBranchSequence: false))
+                    return -1;
+
+                return ConsumeBatchBody(statements, allowed, start + 1, materialized.Name);
+            }
+
+            int ConsumeBatchBody(IReadOnlyList<BoundStatement> statements, ISet<string> allowed, int start, string materialized)
+            {
+                var batchData = new HashSet<string>(allowed, StringComparer.Ordinal) { materialized };
+                var sources = new HashSet<string>(StringComparer.Ordinal) { materialized };
+                var next = ConsumeMaterializedProjections(statements, start, batchData, sources);
                 if (next < statements.Count && statements[next] is BoundExpressionStatement guard &&
                     PureActorReturnGuard(guard.Expression, batchData)) next++;
 
