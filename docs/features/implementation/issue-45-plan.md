@@ -2502,3 +2502,10 @@ Base `346b8df507a0e34565243749e980995ee54fa950` on `main`. An actor can propagat
 | Keep bounded ownership and relay rules | Reject list aliases, earlier lists, repeated or impure guards, a live actor wait, extra batch work and replaced relay input. Retain the existing unguarded and named checks. |
 
 Run exact base and candidate CLI probes, focused generated tests, three repeats with fixture cleanup, standalone compiler and runtime with guarded identity comparisons, bootstrap, trusted documentation and automation, whitespace, and exact-base isolation and failure and recovery pilot attempts in byte-verified external archives with SDK `11.0.100`.
+
+### Inline reader relay guard verification
+
+- Twenty-four exact base and candidate CLI probes pass their expected outcomes. The four inline guarded relay forms report `DS2047` on exact main and pass on the candidate. Both compilers accept the unguarded and direct controls, including the direct message derived from the released reader. Aliases, earlier list reuse, a live actor wait and extra batch work remain rejected.
+- All 37 focused generated ownership cases pass. The new case covers eight continuing Invokes with exact request and reply forwarding, eleven writer refusals, twelve reader or guard refusals, 37 resource fault executions and seven located ownership rejections. Faults in first-batch release take precedence over a deliberately faulty second acquisition. The final reader releases before its guard can return.
+- Standalone compiler passes 18 baseline and 609 feature cases in partitions of 358 and 251. The reports retain all 608 prior feature identities. The new case passes three further runs with fixture cleanup. Standalone runtime passes 2 baseline and 517 feature cases and retains all prior identities.
+- Bootstrap, whitespace, trusted documentation for 260 files and 683 local links and all 130 trusted automation cases pass. The pinned MCR SDK image configuration returns `Forbidden` before local isolated compiler, exact-base runtime and runtime pilot execution in Docker-visible scratch. The executed source revision is `fda3340afcbedb065c2ab77dada089988f1f741e`.

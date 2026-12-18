@@ -862,6 +862,10 @@ Either of those two batches can propagate its reader result inline while the
 other propagates its own named result. Generated direct and ordinary-relay
 tests cover both orders, preserve refusal and cleanup precedence, and verify
 that each writer loop uses only the list from its own completed reader.
+Before an ordinary Invoke relay, one or two inline reader batches can use
+pure typed guards after reader release. A continuing guard preserves the
+source of its own writer loop. Generated tests cover each guard position,
+skipped acquisitions, cleanup precedence and exact request and reply forwarding.
 An iteration can bind successive immutable results from separately checked
 scopes before its final owned work. A completed reader can supply a validator,
 whose released result feeds a writer. A typed validation refusal returns after
