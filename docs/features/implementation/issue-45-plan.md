@@ -2810,3 +2810,10 @@ Base `9de4c316b4d5ef7d078ae39fe4177984d4b088e5` on `main`. A checked reader batc
 | Preserve lexical scope and ownership | Reject effects after the guard, settings referred to before their binding, invalid aliases, other reader lists, absent writer work and changed relay inputs. |
 
 Run exact archived CLI probes, generated execution and three repeats with fixture cleanup, bootstrap, trusted verifier checks, standalone compiler and runtime suites, available isolation pilots, guarded prior test identity comparisons and whitespace. Use the pinned SDK `11.0.100` in byte-verified external archives.
+
+### Post-guard writer settings verification
+
+- Thirty exact base and candidate CLI probes matched their expected outcomes. Four before-guard controls compile on both revisions. Required and selected batches with pure settings on the continuing path report `DS2047` on exact main and compile on the candidate. Seven negative probes retain their located ownership or scope diagnostics.
+- All 51 focused generated ownership tests passed. The added case covers fourteen continuing Invokes, twelve writer refusals, twelve reader or guard refusals, thirty-six faults and nine located rejections. A typed guard bypasses a writer configured to fail. Reader cleanup still takes precedence, and selected work uses its own reader list before forwarding the original request and exact reply.
+- Standalone compiler verification passed 18 baseline and 623 feature tests in guarded partitions of 372 and 251. All 622 prior identities remained, and the added test passed three further runs with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature tests with the same identities as the base.
+- Bootstrap, documentation validation for 260 files and 683 local links, all 130 trusted automation cases and whitespace passed. The pinned MCR SDK image configuration returned `Forbidden` before local isolated compiler, exact-base runtime and runtime pilot execution. The tested source revision is `c4c60621c376b4d1e74a8584101239707d782ffb`.
