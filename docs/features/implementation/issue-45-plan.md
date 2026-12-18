@@ -2575,3 +2575,18 @@ Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/v
 - All 40 focused generated ownership tests passed. The new case covers ten successful Invokes, twelve writer refusals, ten reader or guard refusals, thirty-eight faults and eight located rejections. An optional skip bypasses deliberately failing acquisition. First-batch release faults and refusals take precedence, and a checked second reader supplies its own writer list.
 - Standalone compiler verification passed 18 baseline and 612 feature tests in partitions of 361 and 251. All 611 prior feature identities passed, and the new case passed three further runs with fixture cleanup. Standalone runtime verification passed 2 baseline and 517 feature tests with all prior identities retained.
 - Bootstrap, documentation validation for 260 files and 683 local links, 130 trusted automation tests and `git diff --check` passed. The pinned SDK pull from MCR returned Forbidden before local isolated compiler/runtime verification and the runtime pilot. The draft's hosted checks exercise those paths.
+
+## Choose or skip a checked second batch before an ordinary Invoke relay
+
+Base `5858090823d72974ba4241777a14586b1ea3cdcb` on `main`. An ordinary Invoke relay can follow two checked reader batches, and a same-actor helper can choose an optional second batch from the first reader's released metadata. The equivalent ordinary-relay form reports `DS2047` when the optional work is in either arm. A required second batch and the helper control already pass. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#31](https://github.com/gajo357/dsharplang/issues/31) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44) [#709](https://github.com/gajo357/dsharplang/pull/709)
+
+1. Reuse the pure conditional and checked reader-batch proofs in `src/DSharp.Compiler/Compiler.cs` for a terminal optional second batch on the ordinary relay path. Require one empty Unit arm and one complete independently sourced reader and writer batch. Keep direct request checking, same-actor helper behavior and relay input identity.
+2. Add one generated regression in `tests/features/BatchWriterReleasedResultTests.cs` and record the tested behavior. Production registration and legacy service fixture changes remain with their owners. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Choose the second batch after releasing the first scope | Compare exact-base and candidate named, mixed and inline cases and both arm positions. Execute a skip with a deliberately failing second acquisition, and selected empty and nonempty cases. |
+| Preserve release, failure and request ordering | Check first-reader and writer refusals and release faults before a failing second acquisition, the selected reader's typed outcome and release precedence, and exact original request and reply forwarding. |
+| Preserve checked provenance and pure selection | Reject a nonempty skip arm, impure selection, a result or list alias, earlier list reuse, a live actor wait, extra work and replaced relay input. |
+
+Run exact base and candidate CLI probes, focused generated tests, three repeats with fixture cleanup, standalone compiler and runtime with guarded identity comparisons, bootstrap, trusted documentation and automation, whitespace and exact-base isolation and failure and recovery pilot attempts in byte-verified external archives with SDK `11.0.100`.
