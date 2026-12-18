@@ -2854,3 +2854,10 @@ Base `99a9765fa0c7672df5598e3118c7f4413b2a5a8d` on `main`. Direct Invoke and ord
 | Preserve scope, purity and materialized list provenance | Retain the existing ordinary request-list rejection. Reject unchecked calls or waits in guards, unowned or aliased lists and Results, missing writers, unbound names and changed relay inputs. |
 
 Run exact archived CLI probes and generated cases with three focused repetitions and fixture cleanup. Run bootstrap, trusted verifier checks, standalone compiler and runtime suites, available isolation pilots, guarded prior test identity comparisons, and whitespace. Use SDK `11.0.100` and byte-verified external archives.
+
+### Per-item refusal verification
+
+- All 32 exact CLI outcomes matched. Four unguarded controls pass on both revisions. The four guarded forms report `DS2047` on exact main and pass on the candidate. Eight negative probes retain their diagnostics.
+- All 53 focused generated cases passed. The added case tests typed refusal before a writer whose acquisition would fail for that item, prior reader release and writer failure precedence, the optional skip path, and retention of the original Invoke request and exact reply. It rejects unchecked calls or waits in guards, unproven and aliased lists, aliased Results, missing writer paths, changed relay requests, and unbound item inputs. The targeted run also passes the existing rejection of a pure prefix on an ordinary request-list loop.
+- Standalone compiler passed 18 baseline and 625 feature cases in guarded partitions of 374 and 251, retaining all 624 earlier identities. The new case passed three additional runs with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
+- Bootstrap, documentation for 260 files and 683 local links, all 130 trusted automation cases and whitespace passed. The pinned MCR SDK image returned `Forbidden` before local isolated compiler, exact-base runtime and runtime pilot execution. The tested source revision is `52dcaa0002c7084d7781375a47982a6dc96cf1a5`.
