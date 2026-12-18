@@ -3497,6 +3497,108 @@ public sealed class BatchWriterReleasedResultTests
         await AssertGeneratedExecution(compiled, path, ["RequiredDirect", "RequiredRelay", "OptionalDirect", "OptionalRelay"], checks);
     }
 
+    [Fact]
+    public async Task InlineSelectionReleasesBeforeTheNextWriterAcquires()
+    {
+        const string path = "sequential-selected-writer-result.ds";
+        const string reader = """
+
+            resource BatchReader(seed: int, cleanup: int) {
+                async read(first: int, second: int): Result<List<int>, string> {
+                    let items: List<int> = if seed > 0 { [await later(first), second] } else { [] }
+                    Success(items)
+                }
+                async release(): Unit {
+                    let checked = 2147483647 + await later(cleanup)
+                    ()
+                }
+            }
+            fn openBatchReader(divisor: int, cleanup: int): BatchReader { BatchReader(84 / divisor, cleanup) }
+            """;
+        const string first = """
+            let firstOutcome = using reader = openBatchReader(1, 0) { await reader.read(2, 3) }
+            let firstItems = firstOutcome?
+            for item in firstItems { (using writer = openWriter(1, 0) { await writer.put(item, 0) })? }
+            """;
+        const string second = "using reader = openBatchReader(message.readOpen, message.readCleanup)" +
+            " { await reader.read(message.first, message.second) }";
+        const string named = "let outcome = " + second + "\nlet items = outcome?";
+        const string inline = "let items = (" + second + ")?";
+        const string low = "using writer = openWriter(if item <= 3 { message.writerOpen } else { 0 }, message.writerCleanup)" +
+            " { " + Write + " }";
+        const string high = "using writer = openWriter(if item > 3 { message.writerOpen } else { 0 }, message.writerCleanup)" +
+            " { " + Write + " }";
+        const string finish = """
+            (using writer = openWriter(if message.second == 66 { 0 } else { 1 }, 0) {
+                await writer.put(item, if message.second == 68 { item } else { 0 })
+            })?
+            """;
+        var conditional = "if item <= 3 { " + low + " } else { " + high + " }";
+        var matched = $$"""
+            match item {
+                small when small <= 3 => {{low.Replace("item", "small", StringComparison.Ordinal)}}
+                _ => {{high}}
+            }
+            """;
+
+        static string Caller(string name, string read, string action, string invoke, bool optional = false,
+            string source = "items", string last = finish)
+        {
+            var batch = read + "\n" + Batch(action + "\n" + last, source);
+            if (optional) batch = "if message.first == 4 { () } else {\n" + batch + "\n}";
+            return $$"""
+
+                actor {{name}} { Handle(message: Request): Result<int, string> {
+                    {{first}}
+                    {{batch}}
+                    {{invoke}}
+                } }
+                """;
+        }
+
+        var module = Module + Relay + reader;
+        var controls = DSharpCompiler.Compile(module +
+            Caller("DirectControl", named, "let written = " + conditional + "\nwritten?", Invoke) +
+            Caller("RelayControl", inline, "let written = " + matched + "\nwritten?", RelayInvoke, optional: true), path);
+        Assert.True(controls.CSharp is not null && controls.Diagnostics.Count == 0,
+            $"Expected the named writer sequence controls: {string.Join("; ", controls.Diagnostics)}");
+
+        var choose = "(" + conditional + ")?";
+        var select = "(" + matched + ")?";
+        var compiled = DSharpCompiler.Compile(module + Caller("RequiredDirect", named, choose, Invoke) +
+            Caller("RequiredRelay", inline, select, RelayInvoke) +
+            Caller("OptionalDirect", inline, choose, Invoke, optional: true) +
+            Caller("OptionalRelay", named, select, RelayInvoke, optional: true), path);
+        Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+            $"Expected inline released writer propagation before a separate writer: {string.Join("; ", compiled.Diagnostics)}");
+
+        string[] rejected =
+        [
+            Caller("Bad", named, choose.Replace("if item <= 3", "if identity(item) <= 3", StringComparison.Ordinal), Invoke),
+            Caller("Bad", named, choose.Replace(high, "unrelated(item)", StringComparison.Ordinal), Invoke),
+            Caller("Bad", inline, select.Replace("when small <= 3", "when identity(small) <= 3", StringComparison.Ordinal), RelayInvoke),
+            Caller("Bad", inline, select.Replace("writer.put(small,", "writer.put((" + Invoke + ")?,", StringComparison.Ordinal),
+                RelayInvoke),
+            Caller("Bad", named + "\nlet copied = items", select, RelayInvoke, source: "copied"),
+            Caller("Bad", named, select, Invoke, source: "[message.first, message.second]"),
+            Caller("Bad", named, "let written = " + conditional + "\nlet alias = written\nalias?", Invoke),
+            Caller("Bad", named, select, "await relay(2, message with { first = 0 })", optional: true),
+            Caller("Bad", named, choose, Invoke, last: "()")
+        ];
+        AssertOwnershipErrors(module, path, rejected);
+
+        const string checks = """
+            await Refuse(handle, Request(second: 66, decline: 3));
+            await Refuse(handle, Request(first: 5, second: 66, decline: 5));
+            await Reject<OverflowException>(handle, Request(first: 5, second: 66, decline: 5, writerCleanup: 1));
+            await Reject<DivideByZeroException>(handle, Request(second: 66));
+            await Refuse(handle, Request(second: 68));
+            if (name == names[2] || name == names[3])
+                await Accept(handle, Request(first: 4, second: 66, readOpen: 0, readCleanup: 1, writerOpen: 0));
+            """;
+        await AssertGeneratedExecution(compiled, path, ["RequiredDirect", "RequiredRelay", "OptionalDirect", "OptionalRelay"], checks);
+    }
+
     private static void AssertOwnershipErrors(string module, string path, string[] rejected)
     {
         foreach (var source in rejected)
