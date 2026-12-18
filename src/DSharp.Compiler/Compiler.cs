@@ -8402,7 +8402,11 @@ public static class Binder
             bool CompletedRelayPrefix(IReadOnlyList<BoundStatement> statements, string input)
             {
                 var allowed = new HashSet<string>(StringComparer.Ordinal) { input };
-                if (CompletedNamedBatch(statements, allowed)) return true;
+                // Recheck the second batch against its own released reader and list.
+                var namedFirstEnd = ConsumeNamedBatch(statements, allowed);
+                if (namedFirstEnd == statements.Count ||
+                    namedFirstEnd >= 0 && ConsumeNamedBatch(statements, allowed, namedFirstEnd) == statements.Count)
+                    return true;
                 if (statements is [BoundExpressionStatement statement])
                     return CompletedOwnedStatement(statement.Expression, allowed);
                 if (statements is not [BoundLetStatement, .., BoundExpressionStatement next])
