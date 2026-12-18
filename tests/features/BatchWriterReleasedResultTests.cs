@@ -2322,6 +2322,126 @@ public sealed class BatchWriterReleasedResultTests
             ["NamedHelper", "ReversedNamedHelper", "InlineHelper", "ReversedInlineHelper"], checks);
     }
 
+    [Fact]
+    public async Task AReleasedOptionalFirstBatchMayReturnBeforeTheRequiredReader()
+    {
+        const string path = "optional-first-guard.ds";
+        const string reader = """
+
+            resource GuardReader(seed: int, cleanup: int) {
+                async read(first: int, second: int): Result<List<int>, string> {
+                    if seed < 0 { Error("reader refused") }
+                    else {
+                        let items: List<int> = if seed > 0 { [await later(first), second] } else { [] }
+                        Success(items)
+                    }
+                }
+                async release(): Unit {
+                    let checked = 2147483647 + await later(cleanup)
+                    ()
+                }
+            }
+            fn openGuardReader(divisor: int, cleanup: int): GuardReader { GuardReader(84 / divisor, cleanup) }
+            fn guardRefused(result: Result<int, string>, expected: string): bool {
+                match result {
+                    Success(_) => false
+                    Error(reason) => reason == expected
+                }
+            }
+            """;
+        const string firstRead = "using reader = openGuardReader(" +
+            "if message.first == 4 { 0 } else { if message.first < 0 { message.first } else { 1 } }, " +
+            "if message.first == 7 || message.first < 0 && message.decline == 65 { 1 } else { 0 }) { await reader.read(2, 3) }";
+        const string requiredRead = "using reader = openGuardReader(message.readOpen, message.readCleanup)" +
+            " { await reader.read(message.first, message.second) }";
+        const string optionalNamed = "let firstOutcome = " + firstRead + "\nlet firstItems = firstOutcome?";
+        const string optionalInline = "let firstItems = (" + firstRead + ")?";
+        const string requiredNamed = "let requiredOutcome = " + requiredRead + "\nlet items = requiredOutcome?";
+        const string requiredInline = "let items = (" + requiredRead + ")?";
+        const string firstWriter = """
+            (using writer = openWriter(1, if message.first == 8 { 1 } else { 0 }) {
+                await writer.put(item, if message.first == 9 { 2 } else { 0 })
+            })?
+            """;
+        const string guard = "if message.second == 88 { return Error(\"batch declined\") } else { () }";
+        const string reversedGuard = "if message.second != 88 { () } else { return Error(\"batch declined\") }";
+
+        static string FirstBatch(string binding) => binding + "\n" + Batch(firstWriter, "firstItems");
+        static string Select(string batch, bool reversed = false) => reversed
+            ? "if message.first != 4 {\n" + batch + "\n} else { () }"
+            : "if message.first == 4 { () } else {\n" + batch + "\n}";
+        static string Caller(string name, string first, string required, string gate = guard, string invoke = Invoke) => $$"""
+
+            actor {{name}} { Handle(message: Request): Result<int, string> {
+                {{first}}
+                {{gate}}
+                {{required}}
+                {{invoke}}
+            } }
+            """;
+
+        var writers = Batch(Outside);
+        var required = requiredNamed + "\n" + writers;
+        var inline = requiredInline + "\n" + writers;
+        var first = FirstBatch(optionalNamed);
+        var optional = Select(first);
+        var reversed = Select(FirstBatch(optionalInline), reversed: true);
+        var module = Module + Relay + reader;
+        var control = DSharpCompiler.Compile(module + Caller("DirectControl", optional, required, gate: "") +
+            Caller("RelayControl", reversed, inline, gate: "", invoke: RelayInvoke), path);
+        Assert.True(control.CSharp is not null && control.Diagnostics.Count == 0,
+            $"Expected the checked optional-first controls: {string.Join("; ", control.Diagnostics)}");
+        var compiled = DSharpCompiler.Compile(module + Caller("NamedDirect", optional, required) +
+            Caller("InlineDirect", reversed, inline, reversedGuard) +
+            Caller("NamedRelay", optional, required, invoke: RelayInvoke) +
+            Caller("InlineRelay", reversed, inline, reversedGuard, RelayInvoke), path);
+        Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+            $"Expected the return guard after optional first work: {string.Join("; ", compiled.Diagnostics)}");
+
+        string[] rejected =
+        [
+            Caller("Bad", optional, required, guard.Replace("message.second", "identity(message.second)", StringComparison.Ordinal)),
+            Caller("Bad", optional, required, guard.Replace("Error(\"batch declined\")", Invoke, StringComparison.Ordinal)),
+            Caller("Bad", optional, required, guard.Replace("else { () }", "else { let extra = message.first\n() }", StringComparison.Ordinal)),
+            Caller("Bad", optional, requiredNamed),
+            Caller("Bad", optional, Select(required, reversed: true), invoke: RelayInvoke),
+            Caller("Bad", Select(first.Replace("let firstItems = firstOutcome?",
+                "let alias = firstOutcome\nlet firstItems = alias?", StringComparison.Ordinal)), required),
+            Caller("Bad", optional, required.Replace("let items = requiredOutcome?",
+                "let alias = requiredOutcome\nlet items = alias?", StringComparison.Ordinal)),
+            Caller("Bad", optional, required.Replace("reader.read(message.first,",
+                "reader.read((" + Invoke + ")?,", StringComparison.Ordinal)),
+            Caller("Bad", optional, required, invoke: "await relay(2, message with { first = 0 })")
+        ];
+        AssertOwnershipErrors(module, path, rejected);
+        var outsideArm = DSharpCompiler.Compile(module + Caller("BadScope", optional, required,
+            guard.Replace("message.second == 88", "firstItems == firstItems", StringComparison.Ordinal)), path);
+        Assert.True(outsideArm.CSharp is null && outsideArm.Diagnostics.Any(diagnostic =>
+            diagnostic.Code == "DS2007" && diagnostic.Path == path),
+            $"Expected the optional first reader bindings to stay in their arm: {string.Join("; ", outsideArm.Diagnostics)}");
+
+        const string checks = """
+            async Task RefuseBatch(object request, string expected)
+            {
+                var dispatcher = new Dispatcher(request);
+                var pending = Start(handle, request, dispatcher);
+                await pending.WaitAsync(Timeout);
+                Require(dispatcher.Calls == 0 && (bool)Call("guardRefused", Result(pending), expected),
+                    "the typed guard or first reader refusal must prevent Invoke");
+            }
+            await Accept(handle, Request(first: 4));
+            await RefuseBatch(Request(first: 4, second: 88, readOpen: 0, writerOpen: 0), "batch declined");
+            await RefuseBatch(Request(second: 88, readOpen: 0, writerOpen: 0), "batch declined");
+            await RefuseBatch(Request(first: -1, second: 88, readOpen: 0, writerOpen: 0), "reader refused");
+            await Refuse(handle, Request(first: 9, second: 88, readOpen: 0, writerOpen: 0));
+            await Reject<OverflowException>(handle, Request(first: 7, second: 88, readOpen: 0));
+            await Reject<OverflowException>(handle, Request(first: 8, second: 88, readOpen: 0));
+            await Reject<OverflowException>(handle, Request(first: -2, second: 88, decline: 65, readOpen: 0));
+            await Reject<DivideByZeroException>(handle, Request(first: 4, readOpen: 0));
+            """;
+        await AssertGeneratedExecution(compiled, path, ["NamedDirect", "InlineDirect", "NamedRelay", "InlineRelay"], checks);
+    }
+
     private static void AssertOwnershipErrors(string module, string path, string[] rejected)
     {
         foreach (var source in rejected)
