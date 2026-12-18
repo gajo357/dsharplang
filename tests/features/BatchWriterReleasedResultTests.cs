@@ -971,9 +971,7 @@ public sealed class BatchWriterReleasedResultTests
         const string first = "let firstResult = " + firstScope + "\nlet firstPage = firstResult?\n" + firstBatch;
         const string inline = "let firstPage = (" + firstScope + ")?\n" + firstBatch;
         const string second = """
-            let secondResult = using reader = openBatchReader(message.readOpen, message.readCleanup) {
-                await reader.read(message.first, message.second)
-            }
+            let secondResult = using reader = openBatchReader(message.readOpen, message.readCleanup) { await reader.read(message.first, message.second) }
             let secondPage = secondResult?
             let (items, secondBlocked) = secondPage.values
             if secondBlocked { return Error("second batch declined") } else { () }
