@@ -8476,9 +8476,12 @@ public static class Binder
                     // A later batch can use released data and still prove its own writer list.
                     var secondData = new HashSet<string>(allowed, StringComparer.Ordinal);
                     secondData.UnionWith(batch.Values);
-                    if (isRelay && batch.End == statements.Count - 1 &&
+                    if (batch.End == statements.Count - 1 &&
                         CompletedOptionalBatch(statements[batch.End], secondData, arm => CompletedResultBatch(arm, secondData)))
+                    {
+                        requestData?.UnionWith(batch.Values);
                         return true;
+                    }
 
                     var second = ConsumeNamedBatch(statements, secondData, batch.End);
                     if (second is null && (named is not null || isRelay))
