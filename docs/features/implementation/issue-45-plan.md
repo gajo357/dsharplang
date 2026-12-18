@@ -2902,3 +2902,25 @@ isolated verifiers and runtime failure and recovery pilot.
 - All 54 focused tests passed. The generated regression covers 10 continuing Invokes, 12 typed writer refusals, 28 fault paths and seven located ownership rejections. The selected writer's cleanup runs before propagation and takes precedence over a typed refusal. An optional skip avoids would-fail reader and writer acquisition. Successful Invokes receive the original request and return the exact dispatcher reply.
 - Standalone compiler passed 18 baseline and 626 feature cases (375 and 251), retained all 625 prior feature identities and passed the new case three more times with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
 - Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Sequence the inline selected writer before a separate per-item scope
+
+Base `dfa8ec2e185fa54904b1d3ece7c08c1dc191750e` on `main`. The checked released-reader batch can inline a selected writer Result as the final loop action. A named selection can propagate and then acquire another writer for the same item. Equivalent inline propagation before that independent writer reports `DS2047` for conditional and exhaustive-match selections. The two-writer sequence can express a first completed write whose typed refusal or release fault prevents opening the second writer. [#45](https://github.com/gajo357/dsharplang/issues/45) [#723](https://github.com/gajo357/dsharplang/pull/723)
+
+1. Reuse the existing selected owned Unit propagation check in `src/DSharp.Compiler/Compiler.cs` for both loop statements and the final loop result. Admit the preceding action only on the released reader's exact proven list and leave the last owned action and named-binding proof intact.
+2. Add one generated regression in `tests/features/BatchWriterReleasedResultTests.cs` and document the boundary in `docs/features/DSharp_Implementation_Status.md`. Existing assertions and language contracts remain as adopted. The lifecycle, Result, iteration, async and interface prerequisites #17, #31, #39, #41, #43 and #44 are complete. Fixture migration and production binding remain in their own issues.
+
+| #45 criterion | Planned verification |
+| --- | --- |
+| First release and typed propagation finish before acquiring the second writer | Compare named and inline variants, execute direct and ordinary-relay choices of both kinds, and use would-fail second acquisitions to distinguish successful first operations from first refusals and release faults. |
+| Preserve source, purity, wait and continuation guards | Reject aliased or fabricated reader data, unchecked arm choices, live waits, a changed relay request, unbound locals and a continuation without the final owned action. |
+| Preserve the existing actor boundary | A continuing item completes both resources before the next item or Invoke. A skipped selected batch performs neither acquisition. Invoke receives the exact original request and returns the exact dispatcher result. |
+
+Use byte-verified archives and pinned SDK `11.0.100`. Run the exact CLI matrix, generated feature execution, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, and whitespace checks. Compare prior test identities, repeat the new test three times with cleanup, and attempt trusted local isolation and the runtime failure and recovery pilot.
+
+### Verification results
+
+- Exact base `dfa8ec2e185fa54904b1d3ece7c08c1dc191750e` accepted the four named two-writer controls and rejected the four equivalent inline sequences with `DS2047`. Candidate `9c5a2c2a7acecc4185d6bc80c6157ea76cf981ef` (tree `f2e8b9f257d59717dd2d4d3f6ea9cedda2c0e42b`) accepts all eight. The 36-row matrix retained all ten rejection probes on both snapshots.
+- All 55 focused cases passed. The selected first writer releases before a separate writer can acquire for the current item. First typed refusal and cleanup failure stop a would-fail second acquisition. The test also checks successful continuation, separate second acquisition failure and typed refusal, both choices, optional skip, and the exact original Invoke request and reply.
+- Standalone compiler passed 18 baseline and 627 feature cases (376 and 251), retained all 626 prior feature identities, and passed three additional replays with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
+- Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
