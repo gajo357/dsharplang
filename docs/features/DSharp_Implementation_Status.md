@@ -896,6 +896,11 @@ A pure typed return guard can follow the completed or skipped first batch
 before either direct or relayed Invoke. Generated tests cover first-scope
 cleanup and refusal precedence. Continuing paths still prove the second
 reader's release and its own writer list.
+Between two required batches, a pure typed guard can return using immutable
+data from the first released reader after its writers finish. Generated
+direct and ordinary-relay tests cover the skipped second acquisition,
+first-stage failure precedence and the second writer's separate list on
+continuation.
 A directly awaited same-actor helper can also skip its first batch before
 propagating the required second reader's named result. The second writer
 uses its own reader's list. Generated tests cover both arm positions, the

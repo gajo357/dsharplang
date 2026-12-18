@@ -2442,6 +2442,122 @@ public sealed class BatchWriterReleasedResultTests
         await AssertGeneratedExecution(compiled, path, ["NamedDirect", "InlineDirect", "NamedRelay", "InlineRelay"], checks);
     }
 
+    [Fact]
+    public async Task ReleasedRequiredBatchesMayReturnBetweenOwnedStages()
+    {
+        const string path = "inter-batch-guard.ds";
+        const string readers = """
+
+            type FirstPage { values: (List<int>, bool) }
+            resource OrderedReader(seed: int, cleanup: int) {
+                async first(value: int): Result<FirstPage, string> {
+                    if seed < 0 { Error("first reader refused") }
+                    else { Success(FirstPage { values = ([await later(2), 3], value == 77) }) }
+                }
+                async second(first: int, second: int): Result<List<int>, string> {
+                    let items: List<int> = if seed > 0 { [await later(first), second] } else { [] }
+                    Success(items)
+                }
+                async release(): Unit {
+                    let checked = 2147483647 + await later(cleanup)
+                    ()
+                }
+            }
+            fn openOrderedReader(divisor: int, cleanup: int): OrderedReader { OrderedReader(84 / divisor, cleanup) }
+            fn refusedBetweenBatches(result: Result<int, string>, expected: string): bool {
+                match result {
+                    Success(_) => false
+                    Error(reason) => reason == expected
+                }
+            }
+            """;
+        const string firstRead = "let firstOutcome = using reader = openOrderedReader(" +
+            "if message.first == 74 { 0 } else { if message.first < 0 { message.first } else { 1 } }, " +
+            "if message.first == 77 && message.decline == 8 { 1 } else { 0 }) { await reader.first(message.first) }";
+        const string first = firstRead + "\n" + """
+            let firstPage = firstOutcome?
+            let (firstItems, firstBlocked) = firstPage.values
+            for item in firstItems {
+                (using writer = openWriter(1, if message.first == 77 && message.decline == 9 { 1 } else { 0 }) {
+                    await writer.put(item, if message.first == 77 && message.decline == 10 { 2 } else { 0 })
+                })?
+            }
+            """;
+        const string secondRead = "using reader = openOrderedReader(message.readOpen, message.readCleanup)" +
+            " { await reader.second(message.first, message.second) }";
+        const string named = "let secondOutcome = " + secondRead + "\nlet items = secondOutcome?";
+        const string inline = "let items = (" + secondRead + ")?";
+        const string guard = "if firstBlocked { return Error(\"between batches declined\") } else { () }";
+        const string reversed = "if !firstBlocked { () } else { return Error(\"between batches declined\") }";
+
+        static string Caller(string name, string next, string gate = guard, string invoke = Invoke,
+            string firstBatch = first, string writerBatch = "for item in items { " + Outside + " }") => $$"""
+
+            actor {{name}} { Handle(message: Request): Result<int, string> {
+                {{firstBatch}}
+                {{gate}}
+                {{next}}
+                {{writerBatch}}
+                {{invoke}}
+            } }
+            """;
+
+        var module = Module + Relay + readers;
+        var controls = DSharpCompiler.Compile(module +
+            Caller("NamedDirectControl", named, gate: "") +
+            Caller("InlineDirectControl", inline, gate: "") +
+            Caller("NamedRelayControl", named, gate: "", invoke: RelayInvoke) +
+            Caller("InlineRelayControl", inline, gate: "", invoke: RelayInvoke), path);
+        Assert.True(controls.CSharp is not null && controls.Diagnostics.Count == 0,
+            $"Expected both required batches without the inter-batch guard: {string.Join("; ", controls.Diagnostics)}");
+
+        var compiled = DSharpCompiler.Compile(module +
+            Caller("NamedDirect", named) + Caller("InlineDirect", inline, reversed) +
+            Caller("NamedRelay", named, invoke: RelayInvoke) + Caller("InlineRelay", inline, reversed, RelayInvoke), path);
+        Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+            $"Expected a checked typed return between the two required batches: {string.Join("; ", compiled.Diagnostics)}");
+
+        string[] rejected =
+        [
+            Caller("Bad", named, guard.Replace("firstBlocked", "identity(message.first) == 77", StringComparison.Ordinal)),
+            Caller("Bad", named, guard + "\n" + guard),
+            Caller("Bad", inline, guard.Replace("Error(\"between batches declined\")", Invoke, StringComparison.Ordinal)),
+            Caller("Bad", named, firstBatch: first.Replace("let firstPage = firstOutcome?",
+                "let alias = firstOutcome\nlet firstPage = alias?", StringComparison.Ordinal)),
+            Caller("Bad", named.Replace("let items = secondOutcome?",
+                "let alias = secondOutcome\nlet items = alias?", StringComparison.Ordinal)),
+            Caller("Bad", inline, writerBatch: Batch(Outside, "firstItems")),
+            Caller("Bad", named, writerBatch: ""),
+            Caller("Bad", named.Replace("reader.second(message.first,",
+                "reader.second((" + Invoke + ")?,", StringComparison.Ordinal)),
+            Caller("Bad", named, invoke: "await relay(2, message with { first = 0 })")
+        ];
+        AssertOwnershipErrors(module, path, rejected);
+        var earlySecond = DSharpCompiler.Compile(module + Caller("BadScope", named,
+            guard.Replace("firstBlocked", "items == items", StringComparison.Ordinal)), path);
+        Assert.True(earlySecond.CSharp is null && earlySecond.Diagnostics.Any(diagnostic =>
+            diagnostic.Code == "DS2007" && diagnostic.Path == path),
+            $"Expected second-reader bindings to stay out of the earlier guard: {string.Join("; ", earlySecond.Diagnostics)}");
+
+        const string checks = """
+            async Task RefuseBeforeSecond(object request, string expected)
+            {
+                var dispatcher = new Dispatcher(request);
+                var pending = Start(handle, request, dispatcher);
+                await pending.WaitAsync(Timeout);
+                Require(dispatcher.Calls == 0 && (bool)Call("refusedBetweenBatches", Result(pending), expected),
+                    "the typed refusal must precede the required second reader and Invoke");
+            }
+            await RefuseBeforeSecond(Request(first: 77, readOpen: 0, writerOpen: 0), "between batches declined");
+            await RefuseBeforeSecond(Request(first: -1, readOpen: 0, writerOpen: 0), "first reader refused");
+            await Refuse(handle, Request(first: 77, decline: 10, readOpen: 0, writerOpen: 0));
+            await Reject<OverflowException>(handle, Request(first: 77, decline: 8, readOpen: 0));
+            await Reject<OverflowException>(handle, Request(first: 77, decline: 9, readOpen: 0));
+            await Reject<DivideByZeroException>(handle, Request(first: 74, readOpen: 99));
+            """;
+        await AssertGeneratedExecution(compiled, path, ["NamedDirect", "InlineDirect", "NamedRelay", "InlineRelay"], checks);
+    }
+
     private static void AssertOwnershipErrors(string module, string path, string[] rejected)
     {
         foreach (var source in rejected)

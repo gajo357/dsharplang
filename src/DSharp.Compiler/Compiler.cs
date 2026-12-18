@@ -8498,9 +8498,13 @@ public static class Binder
                         return true;
                     }
 
-                    var second = ConsumeNamedBatch(statements, secondData, batch.End);
+                    var next = batch.End;
+                    if (statements[next] is BoundExpressionStatement guard && PureActorReturnGuard(guard.Expression, secondData))
+                        next++;
+
+                    var second = ConsumeNamedBatch(statements, secondData, next);
                     if (second is null && (named is not null || isRelay))
-                        second = ConsumeInlineBatch(statements, secondData, batch.End);
+                        second = ConsumeInlineBatch(statements, secondData, next);
                     if (second is not { } last || last.End != statements.Count) return false;
                     requestData?.UnionWith(last.Values);
                 }
