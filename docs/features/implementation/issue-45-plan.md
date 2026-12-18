@@ -2744,3 +2744,10 @@ Base `f281919179b1d5a5850e8613b6f3fde3599c00cb` on `main`. Direct Invoke and ord
 | Preserve pure immutable and lexical proof | Reject effectful derived locals, future or arm-local data, additional unproved owned work, aliases used to reuse a writer list and changed relay inputs. |
 
 Run exact archived `dsharp check` controls and rejections, generated execution and three additional runs with cleanup, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, available failure/recovery pilots, all prior test identities and whitespace with the pinned SDK `11.0.100`.
+
+### Immutable inter-batch inputs verification
+
+- All 32 CLI probes matched their expected outcomes on the exact base and candidate. The four controls with inline calculations run on both revisions. Their named counterparts report `DS2047` on main and pass on the candidate. Eight negative probes retain their located diagnostics.
+- All 48 focused generated cases passed. The added test executes fourteen continuing Invokes, twenty typed refusals, thirty-six faults and ten located rejections. It checks the second acquisition configured by released data, typed refusal and optional skip before that acquisition, first-batch release precedence and original request and exact reply forwarding.
+- Standalone compiler passed 18 baseline and 620 feature cases in guarded partitions of 369 and 251, retaining all 619 prior identities. The new case passed three additional runs with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities retained.
+- Bootstrap, documentation for 260 files and 683 local links, 130 unchanged trusted automation tests and whitespace passed. The pinned MCR SDK image returned `Forbidden` before local isolated compiler, exact-base runtime and runtime pilot execution. The tested source revision is `9433e3abf134187172d7130e78621fe8359cc201`.
