@@ -2822,7 +2822,7 @@ Run exact archived CLI probes, generated execution and three repeats with fixtur
 
 Base `f20175beb651059591599b89186732269c462d1f` on `main`. A checked writer loop over a released reader's list can compute an acquisition input inline from its current item. Exact inline controls pass with required and selected batches before direct Invoke or ordinary relay. Binding the same calculation within each iteration before acquiring its writer reports `DS2047` in all four forms. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44) [#720](https://github.com/gajo357/dsharplang/pull/720)
 
-1. Allow pure immutable data bindings at the start of a checked iteration in `src/DSharp.Compiler/Compiler.cs`. Keep the checks for a real completed owned operation, propagation from original owned Results, lexical iteration bindings and the loop's proven reader source.
+1. In `src/DSharp.Compiler/Compiler.cs`, allow pure immutable data bindings at the start of an iteration whose list has been proven to come from its own released reader. Keep the first-owned-operation check for ordinary iteration, the final owned operation, propagation from original owned Results, and lexical iteration bindings.
 2. Add one generated regression in `tests/features/BatchWriterReleasedResultTests.cs` covering writer settings from the current item and immutable input, and record the boundary in `docs/features/DSharp_Implementation_Status.md`. Preserve existing tests, resource release ordering and the Invoke request and reply.
 
 | #45 criterion | Planned evidence |
