@@ -849,6 +849,11 @@ A directly awaited same-actor helper can also propagate its first reader's
 named result after release before the first writer batch. A typed reader or
 writer refusal stops before the second acquisition. Each continuing batch
 uses its own reader's list, whether the second batch is required or optional.
+A Handle can also await an ordinary Invoke relay after two checked batches
+that each propagate the named result of their released reader. Each writer
+loop uses its own reader's list. Generated tests verify that first-batch
+refusals and cleanup faults stop the second acquisition, both batches finish
+before the relay, and aliased results and cross-sourced writer lists are rejected.
 An iteration can bind successive immutable results from separately checked
 scopes before its final owned work. A completed reader can supply a validator,
 whose released result feeds a writer. A typed validation refusal returns after
