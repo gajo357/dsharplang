@@ -2487,3 +2487,18 @@ Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/v
 - All 36 focused generated ownership cases passed. The new case covers eight successful Invokes, twelve writer refusals, sixteen reader or guard refusals, forty resource faults and eight located rejections. A first-stage refusal or cleanup fault prevents a deliberately failing second acquisition. Both Invoke paths await the original request and forward the exact reply.
 - Standalone compiler verification passed 18 baseline and 608 feature tests in partitions of 357 and 251, with all 607 prior feature identities retained. The added case passed three further runs with fixture cleanup. Standalone runtime verification passed 2 baseline and 517 feature tests with all prior identities retained.
 - Bootstrap, documentation validation for 260 files and 683 local links, all 130 trusted automation tests, and `git diff --check` passed. The pinned MCR SDK pull returned Forbidden before local isolated compiler/runtime verification and the runtime pilot. The draft's hosted checks exercise those paths.
+
+## Guard inline reader batches before an ordinary Invoke relay
+
+Base `346b8df507a0e34565243749e980995ee54fa950` on `main`. An actor can propagate an owned reader result inline after release and run a checked writer loop before an ordinary Invoke relay. The unguarded one- and two-batch forms pass. A pure typed guard using the reader's immutable output before the writer loop currently reports `DS2047` in either stage. The corresponding direct Invoke control and the named reader form already pass. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#31](https://github.com/gajo357/dsharplang/issues/31) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44) [#705](https://github.com/gajo357/dsharplang/pull/705)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, allow the ordinary relay to use the existing checked batch body for one or two inline reader results. Validate each pure guard and each loop against its own released reader. Preserve the direct Handle's existing message-data check and the original relay request requirements.
+2. Add one generated regression in `tests/features/BatchWriterReleasedResultTests.cs` and record its tested behavior. Keep production wiring and legacy service fixture migration with their owners. [#58](https://github.com/gajo357/dsharplang/issues/58) [#240](https://github.com/gajo357/dsharplang/issues/240)
+
+| #45 requirement | Planned evidence |
+| --- | --- |
+| Evaluate the guard after its reader releases | Compare exact-base and candidate CLI checks for one guarded batch and guard placements in two batches. Execute first- and second-batch typed outcomes and release failures with deliberately faulty later acquisitions. |
+| Preserve checked continuation and forwarding | Verify successful and empty batches and the original request and exact reply. Retain the guarded direct control including a message computed from released data. |
+| Keep bounded ownership and relay rules | Reject list aliases, earlier lists, repeated or impure guards, a live actor wait, extra batch work and replaced relay input. Retain the existing unguarded and named checks. |
+
+Run exact base and candidate CLI probes, focused generated tests, three repeats with fixture cleanup, standalone compiler and runtime with guarded identity comparisons, bootstrap, trusted documentation and automation, whitespace, and exact-base isolation and failure and recovery pilot attempts in byte-verified external archives with SDK `11.0.100`.
