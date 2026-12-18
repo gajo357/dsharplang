@@ -2788,3 +2788,10 @@ Base `55112e1808d51c7e8dfde88d6f71d98937e716c1` on `main`. A checked required or
 | Preserve lexical and effect restrictions | Reject effectful new bindings, named Result aliases, live actor waits, duplicate guards, and changed relay inputs. Prove selected-arm metadata stays in its arm. |
 
 Run exact archived CLI controls and rejections, focused generated execution and three further runs with cleanup, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, available verifier failure and recovery pilots, all prior test identities and whitespace using the pinned SDK `11.0.100`.
+
+### Checked writer settings verification
+
+- All 32 exact CLI outcomes matched. Four controls with inline calculations pass on both revisions. Their named counterparts report `DS2047` on exact main and pass on the candidate. Eight rejected probes retain their located diagnostics.
+- All 50 focused generated cases passed. The added test executes fourteen continuing Invokes, twenty typed refusals, thirty-six faults and ten located rejections. It verifies the adjusted writer acquisition, a typed refusal that skips a faulting writer, reader cleanup precedence, and the original request and exact Invoke reply.
+- Standalone compiler passed 18 baseline and 622 feature cases in guarded partitions of 371 and 251, retaining all 621 prior identities. The new case passed three more runs with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities retained.
+- Bootstrap, documentation for 260 files and 683 local links, all 130 trusted automation tests and whitespace passed. The pinned MCR SDK image returned `Forbidden` before local isolated compiler, exact-base runtime and runtime pilot execution. The tested source revision is `923701361b9aebf2292a306283cb307d84dfc932`.
