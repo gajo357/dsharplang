@@ -8473,9 +8473,12 @@ public static class Binder
 
                 if (batch.End != statements.Count)
                 {
-                    var second = ConsumeNamedBatch(statements, allowed, batch.End);
+                    // A later batch can use released data and still prove its own writer list.
+                    var secondData = new HashSet<string>(allowed, StringComparer.Ordinal);
+                    secondData.UnionWith(batch.Values);
+                    var second = ConsumeNamedBatch(statements, secondData, batch.End);
                     if (second is null && (named is not null || allowInlineOnly))
-                        second = ConsumeInlineBatch(statements, allowed, batch.End);
+                        second = ConsumeInlineBatch(statements, secondData, batch.End);
                     if (second is not { } last || last.End != statements.Count) return false;
                     requestData?.UnionWith(last.Values);
                 }
