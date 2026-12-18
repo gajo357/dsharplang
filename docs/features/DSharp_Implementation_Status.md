@@ -905,6 +905,11 @@ The same guard can run before an optional second batch. Generated direct
 and ordinary-relay tests cover both arm positions and verify that a typed
 return skips the second acquisition. A selected second reader still releases
 and supplies its own writer list.
+Once the required first batch finishes, its released immutable data can
+define local values for the typed guard, the next acquisition and an
+optional second-batch choice. Generated direct and ordinary-relay tests
+check acquisition overrides and skipped scopes while retaining the second
+writer's own reader provenance.
 A directly awaited same-actor helper can also skip its first batch before
 propagating the required second reader's named result. The second writer
 uses its own reader's list. Generated tests cover both arm positions, the
