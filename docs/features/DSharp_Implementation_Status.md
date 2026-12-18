@@ -892,6 +892,10 @@ For a direct Invoke or ordinary relay, an optional first batch may be skipped
 before a required second reader and its own writer loop. Generated tests cover
 both arm positions, a skipped acquisition that would fail, and release and
 refusal ordering. Bindings from the optional first reader stay in its arm.
+A directly awaited same-actor helper can also skip its first batch before
+propagating the required second reader's named result. The second writer
+uses its own reader's list. Generated tests cover both arm positions, the
+mandatory acquisition after a skip, and forwarding the original request and reply.
 An iteration can bind successive immutable results from separately checked
 scopes before its final owned work. A completed reader can supply a validator,
 whose released result feeds a writer. A typed validation refusal returns after
