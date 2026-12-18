@@ -8402,7 +8402,7 @@ public static class Binder
             bool CompletedRelayPrefix(IReadOnlyList<BoundStatement> statements, string input)
             {
                 var allowed = new HashSet<string>(StringComparer.Ordinal) { input };
-                if (CompletedNamedBatches(statements, allowed)) return true;
+                if (CompletedReaderBatches(statements, allowed, allowInlineOnly: true)) return true;
                 if (statements is [BoundExpressionStatement statement])
                     return CompletedOwnedStatement(statement.Expression, allowed);
                 if (statements is not [BoundLetStatement, .., BoundExpressionStatement next])
@@ -8463,7 +8463,8 @@ public static class Binder
             bool CompletedNamedBatch(IReadOnlyList<BoundStatement> statements, ISet<string> allowed) =>
                 ConsumeNamedBatch(statements, allowed) == statements.Count;
 
-            bool CompletedNamedBatches(IReadOnlyList<BoundStatement> statements, ISet<string> allowed)
+            bool CompletedReaderBatches(IReadOnlyList<BoundStatement> statements, ISet<string> allowed,
+                bool allowInlineOnly = false)
             {
                 // Each batch proves its own released reader and materialized list.
                 var namedEnd = ConsumeNamedBatch(statements, allowed);
@@ -8473,7 +8474,10 @@ public static class Binder
                         ConsumeInlineBatch(statements, allowed, namedEnd) == statements.Count;
 
                 var inlineEnd = ConsumeInlineBatch(statements, allowed, 0);
-                return inlineEnd >= 0 && ConsumeNamedBatch(statements, allowed, inlineEnd) == statements.Count;
+                return inlineEnd >= 0 &&
+                    (ConsumeNamedBatch(statements, allowed, inlineEnd) == statements.Count ||
+                     allowInlineOnly && (inlineEnd == statements.Count ||
+                         ConsumeInlineBatch(statements, allowed, inlineEnd) == statements.Count));
             }
 
             int ConsumeNamedBatch(IReadOnlyList<BoundStatement> statements, ISet<string> allowed, int start = 0)
@@ -8683,7 +8687,7 @@ public static class Binder
                     : actorHandle.Method.Body.Bindings.ToArray();
                 var bindingIndex = 0;
                 var hasCompletedBinding = false;
-                var statements = CompletedNamedBatches(body.Block.Statements, allowed)
+                var statements = CompletedReaderBatches(body.Block.Statements, allowed)
                     ? Array.Empty<BoundStatement>()
                     : body.Block.Statements;
                 foreach (var statement in statements)
