@@ -2634,3 +2634,10 @@ Base `e3cf9dc5bd23caa12198a30f59b7d4eebe0426fe` on `main`. A same-actor helper c
 | Preserve provenance and lexical scope | Reject absent or optional second work, aliases, fabricated or branch-local writer sources, live waits, effectful or nonempty skip arms and changed relay inputs. |
 
 Run exact CLI probes, focused generated tests, three repeats with fixture cleanup, standalone compiler and runtime verification with guarded identity comparisons, bootstrap, trusted documentation and automation, whitespace and exact-base isolation and failure and recovery pilot attempts in byte-verified external archives with SDK `11.0.100`.
+
+### Optional first reader verification
+
+- Twenty-six exact-base and candidate CLI probes matched the expected outcomes. Both required-first controls compile on both revisions. Exact main reports `DS2047` for both arm positions before direct or relayed Invoke. The candidate compiles all four and retains all seven CLI ownership rejections.
+- All 43 focused generated ownership tests passed. The added case covers twelve successful Invokes, twelve writer refusals, twelve reader or guard refusals, forty-four faults and eleven located rejections. A skipped first acquisition would fault if started. Required-reader and writer errors still prevent Invoke, and continuing paths verify the original request and exact reply.
+- Standalone compiler passed 18 baseline and 615 feature tests in guarded partitions of 364 and 251, retaining all 614 prior feature identities. Three additional runs of the new case passed and the generated fixtures were removed. Standalone runtime passed 2 baseline and 517 feature tests with the same identities as the base.
+- Bootstrap, whitespace, documentation validation for 260 files and 683 local links and all 130 trusted automation cases passed. The pinned MCR SDK image configuration returned `Forbidden` before local isolated compiler, exact-base runtime and runtime pilot execution. The tested source revision is `a4904216c51062db206710c3e03d3e2bf7eb8ad5`.

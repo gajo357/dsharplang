@@ -888,6 +888,10 @@ A direct Invoke can follow this optional second batch as well. Generated
 tests cover both arm positions and inline or named reader propagation. The
 request proof can use the first reader's released data, and the second
 reader's bindings remain lexical to the selected arm.
+For a direct Invoke or ordinary relay, an optional first batch may be skipped
+before a required second reader and its own writer loop. Generated tests cover
+both arm positions, a skipped acquisition that would fail, and release and
+refusal ordering. Bindings from the optional first reader stay in its arm.
 An iteration can bind successive immutable results from separately checked
 scopes before its final owned work. A completed reader can supply a validator,
 whose released result feeds a writer. A typed validation refusal returns after
