@@ -2924,3 +2924,37 @@ Use byte-verified archives and pinned SDK `11.0.100`. Run the exact CLI matrix, 
 - All 55 focused cases passed. The selected first writer releases before a separate writer can acquire for the current item. First typed refusal and cleanup failure stop a would-fail second acquisition. The test also checks successful continuation, separate second acquisition failure and typed refusal, both choices, optional skip, and the exact original Invoke request and reply.
 - Standalone compiler passed 18 baseline and 627 feature cases (376 and 251), retained all 626 prior feature identities, and passed three additional replays with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
 - Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Propagate an inline writer result before the next writer
+
+Base `70cddd563703e5dec95ea55d325b52cd8d6d5b69` on `main`. In a checked iteration sourced from the released
+reader's own list, a named writer result can already propagate before a
+second writer. The same sequence works with an inline result from a
+conditional selection or exhaustive match. Applying `?` directly to one
+completed writer scope still reports `DS2047` when there is a separately
+checked writer afterward. Support that form in the same proven loop,
+before direct Invoke or an ordinary relay. [#45](https://github.com/gajo357/dsharplang/issues/45) [#724](https://github.com/gajo357/dsharplang/pull/724)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the existing inline writer
+   Result check for a single completed scope in the loop's statement list.
+   Require the reader's proven source, an immutable typed result and scoped
+   ownership, and keep the continuing iteration's final owned operation.
+2. Add one generated regression in `tests/features/BatchWriterReleasedResultTests.cs`
+   and record the tested contract in `docs/features/DSharp_Implementation_Status.md`.
+   Preserve the existing assertions. The lifecycle, Result, sequential loop,
+   async and interface prerequisites #17, #31, #39, #41, #43 and #44 are
+   complete. The implementation uses the established syntax and .NET
+   resource semantics and changes no public interface.
+
+| #45 criterion | Planned verification |
+| --- | --- |
+| Release the first writer before propagation or continuation | Compare the four named controls and four inline forms on exact main and candidate. Execute first-writer typed refusal and cleanup-fault cases where the next acquisition would fail, and verify second-writer failures after the first succeeds. |
+| Keep the proven source and ownership checks | Reject copied reader and writer results, copied or fabricated lists, effectful acquisition, a live Invoke inside the writer, a fabricated first result, missing second work and out-of-scope data. |
+| Preserve the actor wait boundary | Execute continuing paths through direct Invoke and ordinary relay with the original request and exact reply. Verify an optional skip avoids would-fail reader and writer acquisition. Reject a changed relay argument. |
+
+Use byte-verified external archives and SDK `11.0.100`. Run the exact
+CLI matrix, generated execution, `bash .github/ai/bootstrap.sh`,
+`bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`,
+`bash scripts/verify-runtime.sh` and whitespace checks. Repeat the new
+case three times with fixture cleanup. Attempt the unchanged trusted
+local isolated verifiers and runtime failure and recovery pilot.
