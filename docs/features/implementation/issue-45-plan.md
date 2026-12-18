@@ -2766,3 +2766,10 @@ Base `a25dd8cab7033f05b422328747aee60924f77c74` on `main`. A direct Invoke or or
 | Preserve lexical scope and ownership | Reject an optional-arm binding in the common path, effectful locals, missing or aliased second work, fabricated writer lists, live waits and changed relay arguments. |
 
 Run exact archived CLI controls and rejections, generated execution and three repeats with fixture cleanup, bootstrap, trusted verifier checks, standalone compiler and runtime suites, available isolation pilots, guarded prior test identity comparisons and whitespace. Use the pinned SDK `11.0.100` in byte-verified external archives.
+
+### Optional first batch common inputs verification
+
+- Thirty exact base and candidate CLI probes matched their expected outcomes. Four inline controls compile on both revisions. Both optional arm positions before direct or relayed Invoke report `DS2047` on exact main with the derived bindings and compile on the candidate. Seven negative probes retain their located ownership or scope diagnostics.
+- All 49 focused generated tests passed. The added case covers twelve continuing Invokes, twelve writer refusals, sixteen reader or guard refusals, forty resource faults and ten located rejections. Both selected and skipped first-batch paths exercise the typed guard. A continuing skip proves the adjusted required acquisition, and an early return or first-batch failure skips it. Continuing paths verify the original request and exact reply.
+- Standalone compiler verification passed 18 baseline and 621 feature tests in guarded partitions of 370 and 251. All 620 prior identities remained. The new case passed three further runs and its generated fixtures were removed. Standalone runtime passed 2 baseline and 517 feature tests with the same identities as the base.
+- Bootstrap, documentation validation for 260 files and 683 local links, all 130 trusted automation cases and whitespace passed. The pinned MCR SDK image configuration returned `Forbidden` before local isolated compiler, exact-base runtime and runtime pilot execution. The tested source revision is `46c554631e5934e06abe6410419420a664147839`.
