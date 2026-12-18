@@ -1513,9 +1513,9 @@ public sealed class BatchWriterReleasedResultTests
         const string lastInline = "let lastPage = (" + lastScope + ")?";
         const string firstNamed = "let firstOutcome = " + firstScope + "\nlet firstPage = firstOutcome?";
         const string lastNamed = "let lastOutcome = " + lastScope + "\nlet lastPage = lastOutcome?";
-        const string firstValue = "(if firstBlocked { 100 } else { 200 })";
         const string lastValue = "(if lastBlocked { 10 } else { 20 })";
-        const string derived = "await Invoke<Worker>(message with { first = " + firstValue + " + " + lastValue + " })";
+        const string derived = "await Invoke<Worker>(message with { first = if firstBlocked" +
+            " { if lastBlocked { 110 } else { 120 } } else { if lastBlocked { 210 } else { 220 } } })";
         const string single = "await Invoke<Worker>(message with { first = " + lastValue + " })";
         static string Caller(string name, string first, string last, string invoke)
         {
@@ -1555,7 +1555,8 @@ public sealed class BatchWriterReleasedResultTests
             Caller("Bad", firstNamed, lastNamed.Replace("reader.read(message.first,",
                 "reader.read((" + Invoke + ")?,", StringComparison.Ordinal), derived),
             Caller("Bad", firstNamed, lastNamed, "await Invoke<Worker>(message with { first = identity(" + lastValue + ") })"),
-            Caller("Bad", firstNamed, lastNamed, derived.Replace("Invoke<Worker>(", "relay(2, ", StringComparison.Ordinal))
+            Caller("Bad", firstNamed, lastNamed, derived.Replace("Invoke<Worker>(", "relay(2, ", StringComparison.Ordinal)),
+            Caller("Bad", firstNamed, lastNamed, "await Invoke<Worker>(message with { first = " + lastValue + " + 1 })")
         ];
         AssertOwnershipErrors(module, path, rejected);
 
@@ -1608,6 +1609,11 @@ public sealed class BatchWriterReleasedResultTests
                 var caller = Find(derivedMethods[i]);
                 await Check(caller, Request(), i == 0 ? 20 : 220);
                 await Check(caller, Request(first: 4, readOpen: 2), i == 0 ? 10 : 110);
+                if (i > 0)
+                {
+                    await Check(caller, Request(first: 4), 120);
+                    await Check(caller, Request(readOpen: 2), 210);
+                }
 
                 var refused = Request(readOpen: -1, writerOpen: 0);
                 var recorder = new DSharp.Generated.ReaderRequestObserver(refused, 0);
