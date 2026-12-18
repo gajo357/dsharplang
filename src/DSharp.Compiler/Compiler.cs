@@ -8586,7 +8586,7 @@ public static class Binder
 
                 return next < statements.Count && statements[next] is BoundExpressionStatement { Expression: BoundFor batch } &&
                     MaterializedLoopSource(batch) is { } source && sources.Contains(source) &&
-                    CompletedOwnedStatement(batch, batchData, allowPureIterationInputs: true) ? (next + 1, sources) : null;
+                    CompletedOwnedStatement(batch, batchData, hasProvenReaderList: true) ? (next + 1, sources) : null;
             }
 
             static string? MaterializedLoopSource(BoundFor batch)
@@ -8669,7 +8669,7 @@ public static class Binder
                 };
             }
             bool CompletedOwnedStatement(BoundExpression value, ISet<string> allowed, bool allowEarlyReturn = false,
-                bool allowPureIterationInputs = false)
+                bool hasProvenReaderList = false)
             {
                 if (value is BoundFor loop)
                 {
@@ -8685,7 +8685,7 @@ public static class Binder
                     {
                         if (statement is BoundExpressionStatement action)
                         {
-                            if ((hasCompletedBinding || allowPureIterationInputs) &&
+                            if ((hasCompletedBinding || hasProvenReaderList) &&
                                 PureActorReturnGuard(action.Expression, iterationData)) continue;
                             if (!hasCompletedBinding ||
                                 !(PropagatesCompletedResult(action.Expression, requireUnit: true) ||
@@ -8697,7 +8697,7 @@ public static class Binder
                         if (statement is not BoundLetStatement binding ||
                             binding.Local.Expression is not { } initializer || !DataType(binding.Local.Type)) return false;
 
-                        var pureInput = (hasCompletedBinding || allowPureIterationInputs) && PureActorData(initializer, iterationData);
+                        var pureInput = (hasCompletedBinding || hasProvenReaderList) && PureActorData(initializer, iterationData);
                         if (!PropagatesCompletedResult(initializer) && !pureInput)
                         {
                             if (!CompletedOwnedBinding(initializer, iterationData, allowBranchSequence: false)) return false;
@@ -8717,6 +8717,9 @@ public static class Binder
                     allowed = iterationData;
                     if (value is BoundPropagation { Type: "Unit", Operand: BoundUsing })
                         return CompletedOwnedBinding(value, allowed, allowBranchSequence: false);
+                    if (hasProvenReaderList && value is BoundPropagation { Type: "Unit", Operand: BoundIf or BoundMatch } selection)
+                        return DataType(selection.OperandType) &&
+                            CompletedOwnedBinding(selection.Operand, allowed, allowBranchSequence: false);
                     if (PropagatesCompletedResult(value, requireUnit: true)) return true;
 
                     // A named value may come from the first completed scope or a checked selection.
