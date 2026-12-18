@@ -2795,3 +2795,25 @@ Run exact archived CLI controls and rejections, focused generated execution and 
 - All 50 focused generated cases passed. The added test executes fourteen continuing Invokes, twenty typed refusals, thirty-six faults and ten located rejections. It verifies the adjusted writer acquisition, a typed refusal that skips a faulting writer, reader cleanup precedence, and the original request and exact Invoke reply.
 - Standalone compiler passed 18 baseline and 622 feature cases in guarded partitions of 371 and 251, retaining all 621 prior identities. The new case passed three more runs with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities retained.
 - Bootstrap, documentation for 260 files and 683 local links, all 130 trusted automation tests and whitespace passed. The pinned MCR SDK image returned `Forbidden` before local isolated compiler, exact-base runtime and runtime pilot execution. The tested source revision is `923701361b9aebf2292a306283cb307d84dfc932`.
+
+## Bind writer settings after the released reader's typed guard
+
+Base `9de4c316b4d5ef7d078ae39fe4177984d4b088e5` on `main`. A checked reader batch can derive immutable writer settings before its typed guard. Moving the same settings to the continuing path after that guard reports `DS2047` in a required or selected second batch, for both direct and ordinary-relay Invoke. The four controls that bind before the guard compile on this exact tree. [#45](https://github.com/gajo357/dsharplang/issues/45) [#17](https://github.com/gajo357/dsharplang/issues/17) [#31](https://github.com/gajo357/dsharplang/issues/31) [#39](https://github.com/gajo357/dsharplang/issues/39) [#41](https://github.com/gajo357/dsharplang/issues/41) [#43](https://github.com/gajo357/dsharplang/issues/43) [#44](https://github.com/gajo357/dsharplang/issues/44) [#719](https://github.com/gajo357/dsharplang/pull/719)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the pure-data proof on the continuing path after a checked reader-batch guard. Keep the writer loop sourced from the same reader. The settings participate in writer checking and stay separate from the proven materialized list names.
+2. Add one generated regression in `tests/features/BatchWriterReleasedResultTests.cs` and record the behavior in `docs/features/DSharp_Implementation_Status.md`. Preserve existing tests, language and runtime contracts. Provider and host integration remain separately scoped. [#58](https://github.com/gajo357/dsharplang/issues/58) [#244](https://github.com/gajo357/dsharplang/issues/244) [#245](https://github.com/gajo357/dsharplang/issues/245)
+
+| #45 criterion | Planned evidence |
+| --- | --- |
+| Release and typed refusal precede writer work | Execute a guard refusal with a writer that would fail, and exercise reader cleanup precedence. |
+| A continuing path uses checked settings and the same reader's list | Compare before-guard and after-guard probes before direct and ordinary-relay Invoke. Execute both required and selected batches and verify the original request and exact reply. |
+| Preserve lexical scope and ownership | Reject effects after the guard, settings referred to before their binding, invalid aliases, other reader lists, absent writer work and changed relay inputs. |
+
+Run exact archived CLI probes, generated execution and three repeats with fixture cleanup, bootstrap, trusted verifier checks, standalone compiler and runtime suites, available isolation pilots, guarded prior test identity comparisons and whitespace. Use the pinned SDK `11.0.100` in byte-verified external archives.
+
+### Post-guard writer settings verification
+
+- Thirty exact base and candidate CLI probes matched their expected outcomes. Four before-guard controls compile on both revisions. Required and selected batches with pure settings on the continuing path report `DS2047` on exact main and compile on the candidate. Seven negative probes retain their located ownership or scope diagnostics.
+- All 51 focused generated ownership tests passed. The added case covers fourteen continuing Invokes, twelve writer refusals, twelve reader or guard refusals, thirty-six faults and nine located rejections. A typed guard bypasses a writer configured to fail. Reader cleanup still takes precedence, and selected work uses its own reader list before forwarding the original request and exact reply.
+- Standalone compiler verification passed 18 baseline and 623 feature tests in guarded partitions of 372 and 251. All 622 prior identities remained, and the added test passed three further runs with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature tests with the same identities as the base.
+- Bootstrap, documentation validation for 260 files and 683 local links, all 130 trusted automation cases and whitespace passed. The pinned MCR SDK image configuration returned `Forbidden` before local isolated compiler, exact-base runtime and runtime pilot execution. The tested source revision is `c4c60621c376b4d1e74a8584101239707d782ffb`.

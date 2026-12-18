@@ -918,6 +918,9 @@ A released reader can supply immutable writer settings and a typed refusal
 before the checked writer loop. Generated direct and ordinary-relay tests
 cover required and selected batches, reader cleanup precedence and the
 current reader's own list as the source of the loop.
+The same guard can run before binding the writer settings on continuation.
+Generated direct and ordinary-relay tests cover adjusted settings in required
+and selected batches while retaining the reader's own writer list.
 A directly awaited same-actor helper can also skip its first batch before
 propagating the required second reader's named result. The second writer
 uses its own reader's list. Generated tests cover both arm positions, the

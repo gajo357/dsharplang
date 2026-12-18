@@ -8581,7 +8581,8 @@ public static class Binder
                 var next = ConsumeMaterializedProjections(statements, start, batchData, sources);
                 next = ConsumePureData(statements, next, batchData);
                 if (next < statements.Count && statements[next] is BoundExpressionStatement guard &&
-                    PureActorReturnGuard(guard.Expression, batchData)) next++;
+                    PureActorReturnGuard(guard.Expression, batchData))
+                    next = ConsumePureData(statements, next + 1, batchData);
 
                 return next < statements.Count && statements[next] is BoundExpressionStatement { Expression: BoundFor batch } &&
                     MaterializedLoopSource(batch) is { } source && sources.Contains(source) &&
