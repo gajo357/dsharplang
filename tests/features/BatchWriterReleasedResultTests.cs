@@ -2471,12 +2471,10 @@ public sealed class BatchWriterReleasedResultTests
                 }
             }
             """;
-        const string first = """
-            let firstOutcome = using reader = openOrderedReader(
-                if message.first == 74 { 0 } else { if message.first < 0 { message.first } else { 1 } },
-                if message.first == 77 && message.decline == 8 { 1 } else { 0 }) {
-                await reader.first(message.first)
-            }
+        const string firstRead = "let firstOutcome = using reader = openOrderedReader(" +
+            "if message.first == 74 { 0 } else { if message.first < 0 { message.first } else { 1 } }, " +
+            "if message.first == 77 && message.decline == 8 { 1 } else { 0 }) { await reader.first(message.first) }";
+        const string first = firstRead + "\n" + """
             let firstPage = firstOutcome?
             let (firstItems, firstBlocked) = firstPage.values
             for item in firstItems {
