@@ -8752,8 +8752,8 @@ public static class Binder
                 var inputParameter = helper.Parameters[inputPositions[0]];
                 var allowed = helper.Parameters.Select(parameter => parameter.Name.Text).ToHashSet(StringComparer.Ordinal);
                 var statements = body.Block.Statements;
-                var namedFirstEnd = ConsumeNamedBatch(statements, allowed)?.End ?? -1;
-                if ((statements.Count != 0 || body.Block.Locals.Count != 0) && namedFirstEnd != statements.Count)
+                var namedFirst = ConsumeNamedBatch(statements, allowed);
+                if ((statements.Count != 0 || body.Block.Locals.Count != 0) && namedFirst?.End != statements.Count)
                 {
                     bool CheckedOwnedLocal(BoundLetStatement binding) => binding.Local.Expression is { } initializer &&
                         DataType(binding.Local.Type) && CompletedOwnedBinding(initializer, allowed, allowBranchSequence: false);
@@ -8824,9 +8824,10 @@ public static class Binder
                     }
 
                     const string error = "Actor helper requires checked owned work before Invoke.";
-                    if (namedFirstEnd >= 0)
+                    if (namedFirst is { } firstBatch)
                     {
-                        if (!CheckedSecondStage(namedFirstEnd)) Fail("DS2047", helper.Name, error);
+                        allowed.UnionWith(firstBatch.Values);
+                        if (!CheckedSecondStage(firstBatch.End)) Fail("DS2047", helper.Name, error);
                     }
                     else
                     {
