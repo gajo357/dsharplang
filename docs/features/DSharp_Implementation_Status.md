@@ -845,6 +845,10 @@ The helper can choose or skip this second batch using an immutable condition.
 Both continuing paths forward the original request. Tests verify that the
 skip avoids the second acquisition and writes and that the selected arm
 still propagates its own named result after release.
+A directly awaited same-actor helper can also propagate its first reader's
+named result after release before the first writer batch. A typed reader or
+writer refusal stops before the second acquisition. Each continuing batch
+uses its own reader's list, whether the second batch is required or optional.
 An iteration can bind successive immutable results from separately checked
 scopes before its final owned work. A completed reader can supply a validator,
 whose released result feeds a writer. A typed validation refusal returns after
