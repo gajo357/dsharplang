@@ -8695,8 +8695,7 @@ public static class Binder
                         if (statement is not BoundLetStatement binding ||
                             binding.Local.Expression is not { } initializer || !DataType(binding.Local.Type)) return false;
 
-                        if (!PropagatesCompletedResult(initializer) &&
-                            (!hasCompletedBinding || !PureActorData(initializer, iterationData)))
+                        if (!PropagatesCompletedResult(initializer) && !PureActorData(initializer, iterationData))
                         {
                             if (!CompletedOwnedBinding(initializer, iterationData, allowBranchSequence: false)) return false;
                             firstOwnedBinding ??= binding.Local.Name;
