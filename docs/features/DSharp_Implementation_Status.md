@@ -858,6 +858,10 @@ A direct Invoke can follow the same two checked batches. Both named results
 are propagated after release. A typed guard can stop its batch before writer
 acquisition, and a refusal in the first batch prevents the second acquisition.
 The generated direct example forwards the original request and exact reply.
+Either of those two batches can propagate its reader result inline while the
+other propagates its own named result. Generated direct and ordinary-relay
+tests cover both orders, preserve refusal and cleanup precedence, and verify
+that each writer loop uses only the list from its own completed reader.
 An iteration can bind successive immutable results from separately checked
 scopes before its final owned work. A completed reader can supply a validator,
 whose released result feeds a writer. A typed validation refusal returns after
