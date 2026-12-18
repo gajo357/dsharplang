@@ -2722,3 +2722,10 @@ Base `6c37791dae31fc3fa6f7ffda35a5e7e8cfb7d020` on `main`. Direct Invoke and ord
 | Preserve pure selection and scoped provenance | Reject extra or effectful guards, result aliases, cross-batch lists, second-arm bindings in the guard and changed relay inputs. |
 
 Run exact CLI probes, focused generated tests, three repeats with fixture cleanup, standalone compiler and runtime verification with guarded identity comparisons, bootstrap, trusted documentation and automation, whitespace and exact-base isolation and failure and recovery pilot attempts in byte-verified external archives with SDK `11.0.100`.
+
+### Guard before an optional second batch verification
+
+- Thirty exact base and candidate CLI probes matched the expected outcomes. The four unguarded controls compile on both revisions. Both guarded arm positions before direct and relayed Invoke report `DS2047` on exact main and compile on the candidate. Seven negative probes retain their located ownership or scope diagnostics.
+- All 47 focused generated ownership tests passed. The new test covers twelve successful Invokes, twelve writer refusals, twenty reader or guard refusals, forty faults and ten located rejections. A typed return after the first reader and its writers bypasses a second acquisition configured to fail. First-batch cleanup and refusal retain precedence. Continuing cases verify the exact request and reply.
+- Standalone compiler passed 18 baseline and 619 feature tests in guarded partitions of 368 and 251, retaining all 618 prior identities. The added case passed three further runs and its generated fixtures were removed. Standalone runtime passed 2 baseline and 517 feature tests with the same identities as the base.
+- Bootstrap, documentation validation for 260 files and 683 local links, all 130 trusted automation cases and whitespace passed. The pinned MCR SDK image configuration returned `Forbidden` before local isolated compiler, exact-base runtime and runtime pilot execution. The tested source revision is `704978d525f15d66059327192aaad897890c4ace`.
