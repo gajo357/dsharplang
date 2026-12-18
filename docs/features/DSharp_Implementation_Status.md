@@ -884,6 +884,10 @@ An ordinary Invoke relay can follow the same optional second reader batch.
 The empty arm skips the second acquisition. The selected arm proves its own
 reader release and writer list. Generated tests cover both arm positions and
 forward the original request and exact reply on continuing paths.
+A direct Invoke can follow this optional second batch as well. Generated
+tests cover both arm positions and inline or named reader propagation. The
+request proof can use the first reader's released data, and the second
+reader's bindings remain lexical to the selected arm.
 An iteration can bind successive immutable results from separately checked
 scopes before its final owned work. A completed reader can supply a validator,
 whose released result feeds a writer. A typed validation refusal returns after
