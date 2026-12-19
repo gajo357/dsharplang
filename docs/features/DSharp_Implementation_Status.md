@@ -938,6 +938,10 @@ Inline propagation can also finish the selected scope before a separate
 writer opens for that item. Generated direct and ordinary-relay tests cover
 first release and refusal precedence, second acquisition and refusal, and
 the checked continuation through both writers.
+The first writer can also be a single scoped operation whose inline result
+propagates before the next writer opens. Required and optional batch tests
+cover release and fault precedence for both writers and preserve the
+original request and result through direct and ordinary-relayed Invoke.
 A directly awaited same-actor helper can also skip its first batch before
 propagating the required second reader's named result. The second writer
 uses its own reader's list. Generated tests cover both arm positions, the

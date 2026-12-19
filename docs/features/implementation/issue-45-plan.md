@@ -2958,3 +2958,10 @@ CLI matrix, generated execution, `bash .github/ai/bootstrap.sh`,
 `bash scripts/verify-runtime.sh` and whitespace checks. Repeat the new
 case three times with fixture cleanup. Attempt the unchanged trusted
 local isolated verifiers and runtime failure and recovery pilot.
+
+### Verification results
+
+- Exact base `70cddd563703e5dec95ea55d325b52cd8d6d5b69` accepted the four named controls and rejected the four corresponding inline writer forms with `DS2047`. Candidate `67b58283b097c11d5f1996e9d9fd2e521ac1cac5` (tree `47a8b382455b7d6894d99a471eb0a11c98f30453`) accepted all eight forms. The 36-row matrix retained all ten rejection probes on both versions, including the out-of-scope iteration binding.
+- All 56 focused tests passed. The generated regression covers 10 continuing Invokes, 20 typed writer refusals, 36 fault paths and eight located ownership rejections. First-writer cleanup precedes propagation and can supersede its typed refusal. A separately acquired second writer can also fail or refuse. An optional skip avoids would-fail reader and writer acquisition. Successful Invokes receive the original request and return the exact dispatcher reply.
+- Standalone compiler passed 18 baseline and 628 feature cases (377 and 251), retained all 627 prior feature identities and passed the new case three more times with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
+- Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
