@@ -3051,3 +3051,17 @@ Use byte-verified archives and pinned SDK `11.0.100`. Run the exact CLI matrix a
 - Standalone compiler passed 18 baseline and 631 feature cases (380 and 251), retained all 630 prior feature identities and passed three additional replays with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
 - The first standalone runtime run measured 20,140,632 bytes in the unchanged JSON allocation test against its 17,800,000-byte limit. A second byte-verified expansion of the exact candidate passed the complete suite at the original threshold.
 - Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Use one inline selected reader batch in an awaited actor helper
+
+Base `a262233c5b82cf9b0912b447a47dc67af51a5240` on `main`. A directly awaited same-actor helper can propagate the original named Result of a conditional or exhaustive match-selected reader. Its equivalent inline `?` reports `DS2047` before the helper can run its writer batch. Direct Invoke and ordinary relay already check the inline selection. This slice covers one complete batch inside the helper. [#45](https://github.com/gajo357/dsharplang/issues/45) [#728](https://github.com/gajo357/dsharplang/pull/728)
+
+The six prerequisite issues #17, #31, #39, #41, #43 and #44 are closed as completed. The implementation reuses the existing checked selection, propagation and owned writer loop proof in `src/DSharp.Compiler/Compiler.cs`. It applies only to a complete helper prefix starting with an inline conditional or match reader. The existing helper entry and original-request checks still apply. Add generated execution and diagnostic coverage in `tests/features/BatchWriterReleasedResultTests.cs` and record the tested boundary in the implementation status. Host registration, durable waits and migration of legacy fixtures remain assigned to their existing issues.
+
+| #45 criterion | Planned verification |
+| --- | --- |
+| Propagate the selected reader only after release and iterate its own immutable list | Compare the original named helper, unselected inline helper and direct controls against both inline selected helper forms. Execute both selection arms, including empty data and separate checked writers. |
+| End the helper before later work when acquisition, refusal or cleanup fails | Execute a typed refusal, failed reader acquisition and reader cleanup fault. Check that cleanup supersedes refusal before writer acquisition and that a writer failure prevents Invoke. |
+| Keep helper requests, ownership and waits constrained | Reject fabricated reader arms, impure conditions and guards, Result and list aliases, unproven lists, empty writer loops, live waits and changed helper or Invoke arguments. A successful call submits the original request exactly once and returns the dispatcher reply. |
+
+Run byte-verified archive CLI comparisons, focused generated compiler tests, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check`. Compare prior test identities and repeat the added generated case with fixture cleanup. The scope leaves the adopted syntax and provider contracts unchanged.
