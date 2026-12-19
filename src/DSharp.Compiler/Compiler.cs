@@ -8511,7 +8511,8 @@ public static class Binder
                     if (second is not { } last || last.End != statements.Count) return false;
                     requestData?.UnionWith(last.Values);
                 }
-                else if (named is null && !isRelay) return false;
+                else if (named is null && !isRelay && statements[0] is not BoundLetStatement
+                    { Local: { Expression: BoundPropagation { Operand: BoundIf or BoundMatch } } }) return false;
 
                 // Only a complete prefix contributes immutable values to the direct request.
                 requestData?.UnionWith(batch.Values);
