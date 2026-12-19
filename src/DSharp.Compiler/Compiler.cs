@@ -8701,7 +8701,8 @@ public static class Binder
                         var pureInput = (hasCompletedBinding || hasProvenReaderList) && PureActorData(initializer, iterationData);
                         if (!PropagatesCompletedResult(initializer) && !pureInput)
                         {
-                            if (!CompletedOwnedBinding(initializer, iterationData, allowBranchSequence: false)) return false;
+                            if (!PropagatesInlineOwnedResult(initializer, requireUnit: false) &&
+                                !CompletedOwnedBinding(initializer, iterationData, allowBranchSequence: false)) return false;
                             firstOwnedBinding ??= binding.Local.Name;
                             if (initializer is BoundUsing or BoundIf or BoundMatch)
                                 completedBindings.Add(binding.Local.Name, initializer);
@@ -8720,9 +8721,10 @@ public static class Binder
                         return CompletedOwnedBinding(value, allowed, allowBranchSequence: false);
                     if (PropagatesInlineOwnedResult(value) || PropagatesCompletedResult(value, requireUnit: true)) return true;
 
-                    bool PropagatesInlineOwnedResult(BoundExpression expression) =>
+                    bool PropagatesInlineOwnedResult(BoundExpression expression, bool requireUnit = true) =>
                         hasProvenReaderList &&
-                        expression is BoundPropagation { Type: "Unit", Operand: BoundUsing or BoundIf or BoundMatch } propagation &&
+                        expression is BoundPropagation { Operand: BoundUsing or BoundIf or BoundMatch } propagation &&
+                        (!requireUnit || propagation.Type == "Unit") &&
                         DataType(propagation.OperandType) &&
                         CompletedOwnedBinding(propagation.Operand, iterationData, allowBranchSequence: false);
 
