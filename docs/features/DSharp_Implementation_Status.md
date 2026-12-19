@@ -954,6 +954,10 @@ release precedence and the skipped batch.
 A single inline selected reader can also supply the checked batch before
 direct Invoke. Generated tests retain the original reader list, release
 and refusal precedence, and the exact request and reply.
+A directly awaited same-actor helper can also complete one inline
+conditional or match-selected reader batch. Generated tests cover
+both reader branches, empty data, acquisition and release precedence,
+and the original request through the writer loop and Invoke.
 A directly awaited same-actor helper can also skip its first batch before
 propagating the required second reader's named result. The second writer
 uses its own reader's list. Generated tests cover both arm positions, the
