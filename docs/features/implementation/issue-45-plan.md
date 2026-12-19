@@ -2988,3 +2988,43 @@ Use byte-verified archives and pinned SDK `11.0.100`. Run the exact CLI matrix, 
 - Standalone compiler passed 18 baseline and 629 feature cases (378 and 251), retained all 628 prior feature identities and passed the new case three additional times with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
 - The unchanged JSON allocation test passed on exact main. Three candidate runs from the first archive exceeded its 17,800,000-byte limit at 18,043,440 or 20,140,624 bytes. The complete unchanged runtime suite passed in a fresh byte-verified candidate archive.
 - Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Propagate a selected reader result before its writer batch
+
+Base `18e62b39a6b7a00bc80c911337ad24ea95d9fa40` on `main`. A checked writer batch can use the original
+immutable result of its selected reader after the scope releases. Naming
+the Result before applying `?` works for required and optional second
+batches. The equivalent inline form reports `DS2047` before direct Invoke
+and its ordinary relay. Accept inline propagation from a conditional or
+exhaustive match of owned readers at this same checked boundary.
+[#45](https://github.com/gajo357/dsharplang/issues/45) [#726](https://github.com/gajo357/dsharplang/pull/726)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, apply the existing completed
+   scope and selection proof to the operand of an inline reader Result.
+   Keep immutable conditions and match guards and the proven reader's
+   own list, including the existing record and tuple projection path.
+2. Add one generated regression in `tests/features/BatchWriterReleasedResultTests.cs`
+   and update `docs/features/DSharp_Implementation_Status.md`. Preserve
+   the existing assertions. The lifecycle, Result, sequential loop, async
+   and interface prerequisites #17, #31, #39, #41, #43 and #44 are complete.
+   The slice requires no new syntax or runtime interface.
+
+| #45 criterion | Planned verification |
+| --- | --- |
+| Release the selected reader before consuming its Result | Compare four named controls and four inline forms on exact main and candidate. Exercise both reader selections and an optional skip. A reader refusal or cleanup fault prevents its writers and Invoke. |
+| Keep the proven scope, original list and lexical bindings | Reject copied Results or lists, fabricated arms or sources, effectful selection, a live Invoke within the reader, missing checked work and data used outside the selected batch. |
+| Preserve the actor wait boundary | Execute required and optional second batches through direct Invoke and ordinary relay with the original request and exact reply. Reject a changed relay argument. |
+
+Use byte-verified external archives and SDK `11.0.100`. Run the exact
+CLI matrix, generated execution, `bash .github/ai/bootstrap.sh`,
+`bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`,
+`bash scripts/verify-runtime.sh` and whitespace checks. Repeat the new
+case three times with fixture cleanup. Attempt the existing trusted local
+isolated verifiers and runtime failure and recovery pilot.
+
+### Verification results
+
+- Exact base `18e62b39a6b7a00bc80c911337ad24ea95d9fa40` accepted the four named controls and rejected the four corresponding inline selected-reader forms with `DS2047`. Candidate `f3ca3069f3e0f5c927a5c07c78a03b6f3547aac9` (tree `028a3b1edad4a25384dabf04e8b5faa4ace8ca8d`) accepted all eight forms. The 36-row matrix retained all ten rejection probes on both versions, including the out-of-scope reader binding.
+- All 58 focused tests passed. The generated regression covers 18 continuing Invokes, 16 typed reader or writer refusals, 40 fault paths and eight located ownership rejections. The selected reader releases before its result is propagated and can fault before a writer opens. An optional skip avoids would-fail reader and writer acquisition. Successful Invokes receive the original request and return the exact dispatcher reply.
+- Standalone compiler passed 18 baseline and 630 feature cases (379 and 251), retained all 629 prior feature identities and passed the new case three more times with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities in a fresh byte-verified archive with the original allocation threshold. An initial run reported 18,043,440 bytes in the unchanged JSON allocation case against its 17,800,000-byte limit. The complete fresh-archive retry passed at the original threshold.
+- Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.

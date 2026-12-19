@@ -946,6 +946,11 @@ An inline conditional or exhaustive match can also propagate its released
 validator Result into an immutable binding on that proven reader list.
 Generated direct and ordinary-relay tests show that the separate writer
 uses the validated value, with refusal and cleanup checked before acquisition.
+An inline conditional or exhaustive match can also supply the complete
+Result of the selected reader for a required or optional second batch.
+The reader releases before its own materialized list feeds the writer loop.
+Generated direct and ordinary-relay tests cover acquisition, typed refusal,
+release precedence and the skipped batch.
 A directly awaited same-actor helper can also skip its first batch before
 propagating the required second reader's named result. The second writer
 uses its own reader's list. Generated tests cover both arm positions, the

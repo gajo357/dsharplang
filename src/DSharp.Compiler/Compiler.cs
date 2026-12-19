@@ -8566,8 +8566,9 @@ public static class Binder
             {
                 if (statements.Count - start < 2 ||
                     statements[start] is not BoundLetStatement
-                        { Local: { Expression: BoundPropagation { Operand: BoundUsing } read } materialized } ||
-                    !CompletedOwnedBinding(read, allowed, allowBranchSequence: false))
+                        { Local: { Expression: BoundPropagation { Operand: BoundUsing or BoundIf or BoundMatch } read } materialized } ||
+                    !DataType(read.OperandType) ||
+                    !CompletedOwnedSelection(read.Operand, allowed, FinishedActorResourceOperation, allowBranchSequence: false))
                     return null;
 
                 return ConsumeBatchBody(statements, allowed, start + 1, materialized.Name);
