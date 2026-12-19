@@ -8687,7 +8687,7 @@ public static class Binder
                         {
                             if ((hasCompletedBinding || hasProvenReaderList) &&
                                 PureActorReturnGuard(action.Expression, iterationData)) continue;
-                            if (PropagatesSelectedOwnedResult(action.Expression)) continue;
+                            if (PropagatesInlineOwnedResult(action.Expression)) continue;
                             if (!hasCompletedBinding ||
                                 !(PropagatesCompletedResult(action.Expression, requireUnit: true) ||
                                     CompletedOwnedUnitStatement(action.Expression, iterationData, allowBranchSequence: false)))
@@ -8718,13 +8718,13 @@ public static class Binder
                     allowed = iterationData;
                     if (value is BoundPropagation { Type: "Unit", Operand: BoundUsing })
                         return CompletedOwnedBinding(value, allowed, allowBranchSequence: false);
-                    if (PropagatesSelectedOwnedResult(value) || PropagatesCompletedResult(value, requireUnit: true)) return true;
+                    if (PropagatesInlineOwnedResult(value) || PropagatesCompletedResult(value, requireUnit: true)) return true;
 
-                    bool PropagatesSelectedOwnedResult(BoundExpression expression) =>
+                    bool PropagatesInlineOwnedResult(BoundExpression expression) =>
                         hasProvenReaderList &&
-                        expression is BoundPropagation { Type: "Unit", Operand: BoundIf or BoundMatch } selection &&
-                        DataType(selection.OperandType) &&
-                        CompletedOwnedBinding(selection.Operand, iterationData, allowBranchSequence: false);
+                        expression is BoundPropagation { Type: "Unit", Operand: BoundUsing or BoundIf or BoundMatch } propagation &&
+                        DataType(propagation.OperandType) &&
+                        CompletedOwnedBinding(propagation.Operand, iterationData, allowBranchSequence: false);
 
                     // A named value may come from the first completed scope or a checked selection.
                     // Unit propagation continues to use any checked completed binding in this iteration.
