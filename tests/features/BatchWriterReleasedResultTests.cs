@@ -4015,6 +4015,98 @@ public sealed class BatchWriterReleasedResultTests
         await AssertGeneratedExecution(compiled, path, ["DirectConditional", "DirectMatch"], checks);
     }
 
+    [Fact]
+    public async Task HelperPropagatesOneInlineSelectedReaderBeforeItsWriterBatch()
+    {
+        const string path = "helper-inline-selected-reader.ds";
+        const string reader = """
+
+            resource BatchReader(seed: int, cleanup: int) {
+                async read(first: int, second: int, refusal: string): Result<List<int>, string> {
+                    if seed < 0 { Error(refusal) }
+                    else { if seed > 0 { Success([await later(first), second]) } else { Success([]) } }
+                }
+                async release(): Unit {
+                    let checked = 2147483647 + await later(cleanup)
+                    ()
+                }
+            }
+            fn openBatchReader(divisor: int, cleanup: int): BatchReader { BatchReader(84 / divisor, cleanup) }
+            fn readerDeclined(result: Result<int, string>, expected: string): bool {
+                match result {
+                    Success(_) => false
+                    Error(reason) => reason == expected
+                }
+            }
+            fn inventedReader(): Result<List<int>, string> { Success([1]) }
+            """;
+        const string primary = "using reader = openBatchReader(message.readOpen, message.readCleanup)" +
+            " { await reader.read(message.first, message.second, \"primary reader refused\") }";
+        const string alternate = "using reader = openBatchReader(message.first, message.readCleanup)" +
+            " { await reader.read(message.second, message.first, \"alternate reader refused\") }";
+        var conditional = "if message.decline == 99 { " + alternate + " } else { " + primary + " }";
+        var matched = $$"""
+            match message.decline {
+                choice when choice == 99 => {{alternate}}
+                _ => {{primary}}
+            }
+            """;
+        static string Inline(string selection) => "let items = (" + selection + ")?";
+        static string NamedRead(string selection) => "let outcome = " + selection + "\nlet items = outcome?";
+
+        var module = Module + reader;
+        var controls = DSharpCompiler.Compile(module + Helper("OrdinaryInline", read: Inline(primary)) +
+            Helper("NamedConditional", read: NamedRead(conditional)) + Helper("NamedMatch", read: NamedRead(matched)), path);
+        Assert.True(controls.CSharp is not null && controls.Diagnostics.Count == 0 && controls.RequiresRuntime,
+            $"Expected the fixed inline and named selection controls: {string.Join("; ", controls.Diagnostics)}");
+
+        var compiled = DSharpCompiler.Compile(module + Helper("ConditionalHelper", read: Inline(conditional)) +
+            Helper("MatchHelper", read: Inline(matched)), path);
+        Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+            $"Expected one selected inline batch in the awaited helper: {string.Join("; ", compiled.Diagnostics)}");
+
+        string[] rejected =
+        [
+            Helper("Bad", read: Inline(conditional.Replace("if message.decline", "if identity(message.decline)", StringComparison.Ordinal))),
+            Helper("Bad", read: Inline(matched.Replace("when choice == 99", "when identity(choice) == 99", StringComparison.Ordinal))),
+            Helper("Bad", read: Inline(matched.Replace(alternate, "inventedReader()", StringComparison.Ordinal))),
+            Helper("Bad", read: Inline(conditional.Replace("reader.read(message.second,",
+                "reader.read((" + Invoke + ")?,", StringComparison.Ordinal))),
+            Helper("Bad", read: NamedRead(conditional).Replace("let items = outcome?", "let alias = outcome\nlet items = alias?",
+                StringComparison.Ordinal)),
+            Helper("Bad", read: Inline(matched) + "\nlet alias = items", source: "alias"),
+            Helper("Bad", read: Inline(conditional), source: "[message.first]"),
+            Helper("Bad", read: Inline(conditional), writer: "()"),
+            Helper("Bad", read: Inline(matched), result: "await Invoke<Worker>(message with { first = 0 })"),
+            Helper("Bad", read: Inline(conditional)).Replace("await finish(2, message)",
+                "await finish(2, message with { first = 0 })", StringComparison.Ordinal),
+            Helper("Bad", read: Inline(matched)).Replace("await finish(2, message)",
+                "await finish(identity(2), message)", StringComparison.Ordinal)
+        ];
+        AssertOwnershipErrors(module, path, rejected);
+
+        const string checks = """
+            await Accept(handle, Request());
+            await Accept(handle, Request(readOpen: 0, decline: 99));
+            await Accept(handle, Request(first: 0, readOpen: 99, writerOpen: 0));
+            await Reject<DivideByZeroException>(handle, Request(first: 0, decline: 99, readCleanup: 1));
+            await Reject<DivideByZeroException>(handle, Request(second: 0, readOpen: 0, decline: 99));
+            await Reject<OverflowException>(handle, Request(first: -1, readOpen: 0, decline: 99, readCleanup: 1, writerOpen: 0));
+
+            foreach (var (request, expected) in new[] {
+                (Request(readOpen: -1, writerOpen: 0), "primary reader refused"),
+                (Request(first: -1, readOpen: 0, decline: 99, writerOpen: 0), "alternate reader refused") })
+            {
+                var dispatcher = new Dispatcher(request);
+                var pending = Start(handle, request, dispatcher);
+                await pending.WaitAsync(Timeout);
+                Require(dispatcher.Calls == 0 && (bool)Call("readerDeclined", Result(pending), expected),
+                    "the released reader refusal must skip all writes and Invoke");
+            }
+            """;
+        await AssertGeneratedExecution(compiled, path, ["ConditionalHelper", "MatchHelper"], checks);
+    }
+
     private static void AssertOwnershipErrors(string module, string path, string[] rejected)
     {
         foreach (var source in rejected)
