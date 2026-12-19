@@ -3043,3 +3043,11 @@ Base `188ff287d2c4bc8f3d0f87f9b04d9a3784d7dda9` on `main`. A direct handler can 
 | The checked writer uses the released items and preserves the actor wait boundary | Observe written items via their typed writer refusals and preserve the exact original Invoke request and reply on continuing paths. Reject the missing writer. |
 
 Use byte-verified archives and pinned SDK `11.0.100`. Run the exact CLI matrix and generated feature execution, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and whitespace checks. Retain prior test identities, repeat the new test three times with fixture cleanup, and attempt the unchanged trusted isolation and runtime failure/recovery pilot.
+
+### Verification results
+
+- Exact base `188ff287d2c4bc8f3d0f87f9b04d9a3784d7dda9` passed five controls for named direct, inline relay and ordinary inline readers and reported `DS2047` for the two inline direct forms. Candidate `9d80d04e2184e573a6151dbb418b1c1c9b9565d4` (tree `4396820261262384240d777b6d692becc93cf8b7`) passed all seven. The 32-row matrix retained nine rejection probes on both snapshots.
+- All 59 focused tests passed. The generated regression verifies one checked batch without preceding resource work before direct Invoke, both reader alternatives, typed reader refusal and cleanup-fault precedence, and the original request and exact reply.
+- Standalone compiler passed 18 baseline and 631 feature cases (380 and 251), retained all 630 prior feature identities and passed three additional replays with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
+- The first standalone runtime run measured 20,140,632 bytes in the unchanged JSON allocation test against its 17,800,000-byte limit. A second byte-verified expansion of the exact candidate passed the complete suite at the original threshold.
+- Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.

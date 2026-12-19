@@ -951,6 +951,9 @@ Result of the selected reader for a required or optional second batch.
 The reader releases before its own materialized list feeds the writer loop.
 Generated direct and ordinary-relay tests cover acquisition, typed refusal,
 release precedence and the skipped batch.
+A single inline selected reader can also supply the checked batch before
+direct Invoke. Generated tests retain the original reader list, release
+and refusal precedence, and the exact request and reply.
 A directly awaited same-actor helper can also skip its first batch before
 propagating the required second reader's named result. The second writer
 uses its own reader's list. Generated tests cover both arm positions, the
