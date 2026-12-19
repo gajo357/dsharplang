@@ -3028,3 +3028,26 @@ isolated verifiers and runtime failure and recovery pilot.
 - All 58 focused tests passed. The generated regression covers 18 continuing Invokes, 16 typed reader or writer refusals, 40 fault paths and eight located ownership rejections. The selected reader releases before its result is propagated and can fault before a writer opens. An optional skip avoids would-fail reader and writer acquisition. Successful Invokes receive the original request and return the exact dispatcher reply.
 - Standalone compiler passed 18 baseline and 630 feature cases (379 and 251), retained all 629 prior feature identities and passed the new case three more times with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities in a fresh byte-verified archive with the original allocation threshold. An initial run reported 18,043,440 bytes in the unchanged JSON allocation case against its 17,800,000-byte limit. The complete fresh-archive retry passed at the original threshold.
 - Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Use one inline selected reader batch before direct Invoke
+
+Base `188ff287d2c4bc8f3d0f87f9b04d9a3784d7dda9` on `main`. A direct handler can already complete one named conditional or match-selected reader Result and write over its released list. The equivalent inline reader works through an ordinary relay. Direct Invoke reports `DS2047` for that same single inline selected batch. This slice checks the standalone selected batch without a preceding reader or writer. [#45](https://github.com/gajo357/dsharplang/issues/45) [#727](https://github.com/gajo357/dsharplang/pull/727)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, allow the existing completed-reader proof for a single direct inline batch when its reader is proven by a conditional or exhaustive match. Preserve existing ordinary reader behavior, exact source list, completed writer and lexical ownership.
+2. Add one generated regression in `tests/features/BatchWriterReleasedResultTests.cs` and record the tested behavior in `docs/features/DSharp_Implementation_Status.md`. Keep prior assertions. The lifecycle, Result, iteration, async and interface prerequisites #17, #31, #39, #41, #43 and #44 are complete. No syntax or runtime interface decision is required.
+
+| #45 criterion | Planned verification |
+| --- | --- |
+| The single selected reader releases before any writer or Invoke | Compare named direct and inline relay controls with the same inline selections before direct Invoke. Exercise both reader arms, a typed reader refusal, a failed acquisition and cleanup fault precedence. |
+| Prove owned source and immutable selection | Reject copied Results or lists, fabricated ownership, an unchecked selector or match guard, an unbound writer input and a live Invoke in a reader. Retain the ordinary single inline reader control. |
+| The checked writer uses the released items and preserves the actor wait boundary | Observe written items via their typed writer refusals and preserve the exact original Invoke request and reply on continuing paths. Reject the missing writer. |
+
+Use byte-verified archives and pinned SDK `11.0.100`. Run the exact CLI matrix and generated feature execution, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and whitespace checks. Retain prior test identities, repeat the new test three times with fixture cleanup, and attempt the unchanged trusted isolation and runtime failure/recovery pilot.
+
+### Verification results
+
+- Exact base `188ff287d2c4bc8f3d0f87f9b04d9a3784d7dda9` passed five controls for named direct, inline relay and ordinary inline readers and reported `DS2047` for the two inline direct forms. Candidate `9d80d04e2184e573a6151dbb418b1c1c9b9565d4` (tree `4396820261262384240d777b6d692becc93cf8b7`) passed all seven. The 32-row matrix retained nine rejection probes on both snapshots.
+- All 59 focused tests passed. The generated regression verifies one checked batch without preceding resource work before direct Invoke, both reader alternatives, typed reader refusal and cleanup-fault precedence, and the original request and exact reply.
+- Standalone compiler passed 18 baseline and 631 feature cases (380 and 251), retained all 630 prior feature identities and passed three additional replays with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
+- The first standalone runtime run measured 20,140,632 bytes in the unchanged JSON allocation test against its 17,800,000-byte limit. A second byte-verified expansion of the exact candidate passed the complete suite at the original threshold.
+- Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
