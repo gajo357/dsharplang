@@ -942,6 +942,10 @@ The first writer can also be a single scoped operation whose inline result
 propagates before the next writer opens. Required and optional batch tests
 cover release and fault precedence for both writers and preserve the
 original request and result through direct and ordinary-relayed Invoke.
+An inline conditional or exhaustive match can also propagate its released
+validator Result into an immutable binding on that proven reader list.
+Generated direct and ordinary-relay tests show that the separate writer
+uses the validated value, with refusal and cleanup checked before acquisition.
 A directly awaited same-actor helper can also skip its first batch before
 propagating the required second reader's named result. The second writer
 uses its own reader's list. Generated tests cover both arm positions, the
