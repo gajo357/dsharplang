@@ -3920,6 +3920,101 @@ public sealed class BatchWriterReleasedResultTests
         await AssertGeneratedExecution(compiled, path, ["RequiredDirect", "RequiredRelay", "OptionalDirect", "OptionalRelay"], checks);
     }
 
+    [Fact]
+    public async Task SingleInlineSelectedReaderSuppliesDirectInvokeAfterRelease()
+    {
+        const string path = "single-inline-selected-reader.ds";
+        const string reader = """
+
+            resource SelectedReader(seed: int, cleanup: int) {
+                async read(first: int, second: int, refusal: string): Result<List<int>, string> {
+                    if seed < 0 { Error(refusal) }
+                    else { if seed > 0 { Success([await later(first), second]) } else { Success([]) } }
+                }
+                async release(): Unit {
+                    let checked = 2147483647 + await later(cleanup)
+                    ()
+                }
+            }
+            fn openSelectedReader(divisor: int, cleanup: int): SelectedReader { SelectedReader(84 / divisor, cleanup) }
+            fn readerDeclined(result: Result<int, string>, expected: string): bool {
+                match result {
+                    Success(_) => false
+                    Error(reason) => reason == expected
+                }
+            }
+            fn fabricatedReader(): Result<List<int>, string> { Success([1]) }
+            """;
+        const string primary = "using reader = openSelectedReader(message.readOpen, message.readCleanup)" +
+            " { await reader.read(message.first, message.second, \"primary reader declined\") }";
+        const string archive = "using reader = openSelectedReader(message.first, message.readCleanup)" +
+            " { await reader.read(message.second, message.first, \"archive reader declined\") }";
+        var conditional = "if message.decline == 99 { " + archive + " } else { " + primary + " }";
+        var matched = $$"""
+            match message.decline {
+                choice when choice == 99 => {{archive}}
+                _ => {{primary}}
+            }
+            """;
+
+        static string NamedRead(string selection) => "let outcome = " + selection + "\nlet items = outcome?";
+        static string InlineRead(string selection) => "let items = (" + selection + ")?";
+        static string Caller(string name, string read, string invoke = Invoke, string source = "items", string writer = Outside) => $$"""
+
+            actor {{name}} { Handle(message: Request): Result<int, string> {
+                {{read}}
+                {{Batch(writer, source)}}
+                {{invoke}}
+            } }
+            """;
+
+        var module = Module + Relay + reader;
+        var controls = DSharpCompiler.Compile(module +
+            Caller("NamedConditional", NamedRead(conditional)) + Caller("NamedMatch", NamedRead(matched)) +
+            Caller("RelayedConditional", InlineRead(conditional), RelayInvoke) +
+            Caller("RelayedMatch", InlineRead(matched), RelayInvoke) + Caller("OrdinaryInline", InlineRead(primary)), path);
+        Assert.True(controls.CSharp is not null && controls.Diagnostics.Count == 0,
+            $"Expected the named direct and inline relay controls: {string.Join("; ", controls.Diagnostics)}");
+
+        var compiled = DSharpCompiler.Compile(module +
+            Caller("DirectConditional", InlineRead(conditional)) + Caller("DirectMatch", InlineRead(matched)), path);
+        Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+            $"Expected one completed inline selected reader batch before direct Invoke: {string.Join("; ", compiled.Diagnostics)}");
+
+        string[] rejected =
+        [
+            Caller("Bad", InlineRead(conditional.Replace("if message.decline", "if identity(message.decline)", StringComparison.Ordinal))),
+            Caller("Bad", InlineRead(matched.Replace("when choice == 99", "when identity(choice) == 99", StringComparison.Ordinal))),
+            Caller("Bad", InlineRead(matched.Replace(archive, "fabricatedReader()", StringComparison.Ordinal))),
+            Caller("Bad", InlineRead(conditional.Replace("await reader.read(message.second,",
+                "await reader.read((" + Invoke + ")?,", StringComparison.Ordinal))),
+            Caller("Bad", NamedRead(conditional).Replace("let items = outcome?", "let copy = outcome\nlet items = copy?",
+                StringComparison.Ordinal)),
+            Caller("Bad", InlineRead(matched) + "\nlet copy = items", source: "copy"),
+            Caller("Bad", InlineRead(conditional), source: "[message.first, message.second]"),
+            Caller("Bad", InlineRead(conditional), writer: "()")
+        ];
+        AssertOwnershipErrors(module, path, rejected);
+
+        const string checks = """
+            await Accept(handle, Request(readOpen: 0, decline: 99));
+            await Accept(handle, Request(first: 0, readOpen: 99, writerOpen: 0));
+            await Reject<DivideByZeroException>(handle, Request(first: 0, decline: 99, readCleanup: 1));
+            await Reject<OverflowException>(handle, Request(first: -1, readOpen: 0, decline: 99, readCleanup: 1, writerOpen: 0));
+            foreach (var (request, expected) in new[] {
+                (Request(readOpen: -1, writerOpen: 0), "primary reader declined"),
+                (Request(first: -1, readOpen: 0, decline: 99, writerOpen: 0), "archive reader declined") })
+            {
+                var dispatcher = new Dispatcher(request);
+                var pending = Start(handle, request, dispatcher);
+                await pending.WaitAsync(Timeout);
+                Require(dispatcher.Calls == 0 && (bool)Call("readerDeclined", Result(pending), expected),
+                    "the selected reader refusal must skip its writers and Invoke");
+            }
+            """;
+        await AssertGeneratedExecution(compiled, path, ["DirectConditional", "DirectMatch"], checks);
+    }
+
     private static void AssertOwnershipErrors(string module, string path, string[] rejected)
     {
         foreach (var source in rejected)
