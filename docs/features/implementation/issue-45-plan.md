@@ -3021,3 +3021,10 @@ CLI matrix, generated execution, `bash .github/ai/bootstrap.sh`,
 `bash scripts/verify-runtime.sh` and whitespace checks. Repeat the new
 case three times with fixture cleanup. Attempt the existing trusted local
 isolated verifiers and runtime failure and recovery pilot.
+
+### Verification results
+
+- Exact base `18e62b39a6b7a00bc80c911337ad24ea95d9fa40` accepted the four named controls and rejected the four corresponding inline selected-reader forms with `DS2047`. Candidate `f3ca3069f3e0f5c927a5c07c78a03b6f3547aac9` (tree `028a3b1edad4a25384dabf04e8b5faa4ace8ca8d`) accepted all eight forms. The 36-row matrix retained all ten rejection probes on both versions, including the out-of-scope reader binding.
+- All 58 focused tests passed. The generated regression covers 18 continuing Invokes, 16 typed reader or writer refusals, 40 fault paths and eight located ownership rejections. The selected reader releases before its result is propagated and can fault before a writer opens. An optional skip avoids would-fail reader and writer acquisition. Successful Invokes receive the original request and return the exact dispatcher reply.
+- Standalone compiler passed 18 baseline and 630 feature cases (379 and 251), retained all 629 prior feature identities and passed the new case three more times with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities in a fresh byte-verified archive with the original allocation threshold. An initial run reported 18,043,440 bytes in the unchanged JSON allocation case against its 17,800,000-byte limit. The complete fresh-archive retry passed at the original threshold.
+- Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
