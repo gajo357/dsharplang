@@ -3900,3 +3900,23 @@ owns fixture migration.
   `bash scripts/verify-compiler.sh` and `bash scripts/verify-runtime.sh`
   from byte-verified archives. Retain prior test identities and report
   limits, and repeat the new generated case with fixture cleanup.
+
+### Verification results
+
+- Exact base 8a63ea3bc4993ff802d95280089724bade0a6a7e passed four controls and reported DS2047 for all
+  four first-writer settings forms. Candidate 93974fe89520942f3d150d1c973bd9b1f48a56e8 (tree
+  6027f6b8f70fe69189e2da598bd3738b61c2ed8e) passed the eight positive probes and retained all
+  twelve negative diagnostics in the paired 40-row matrix.
+- All 82 focused cases passed. Generated execution exercised
+  plain and inline Result first readers, verified first-fault ordering
+  and released reader metadata, and checked second-item typed refusal,
+  cleanup and the exact Invoke request and reply. The earlier two
+  first-item return rejection cases passed with their original assertions.
+- Standalone compiler passed 18 baseline and 654 feature cases (396
+  and 258) and retained all 653 prior feature identities. The new case
+  passed three additional runs with fixture cleanup. Feature reports
+  were 511316 and 324753 bytes against the
+  existing 512000-byte limit. Standalone runtime passed 2 baseline and
+  517 feature cases with all prior identities.
+- Bootstrap, whitespace, documentation (260 files and 683 local links),
+  and all 130 trusted automation checks passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
