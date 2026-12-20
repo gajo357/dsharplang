@@ -3625,3 +3625,45 @@ and recovery. Keep existing report and discovery limits.
 - All 77 focused cases passed. Generated execution verifies first-stage acquisition, writer and cleanup faults prevent later work, the second reader releases before guarded writer acquisition, and the original Invoke request and exact reply are preserved.
 - Standalone compiler passed 18 baseline and 649 feature cases (396 and 253), retained all 648 prior feature identities and passed three additional replays with fixture cleanup. The feature reports were 511316 and 318647 bytes against the unchanged 512000-byte limit. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
 - Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Prepare the required plain-reader batch after an optional first batch
+
+Base commit `51044d98057c1c6337448e177114b90426f27da6` contains the required
+named-first work from #746 and the existing checked optional first batch.
+Both optional-first branch positions already accept an unprepared second
+plain reader. Preparing writer settings or a per-item guard from the
+required plain reader's released list currently produces `DS2047`.
+The equivalent required-first and named second-reader forms pass.
+
+### Scope and implementation
+
+- Reuse the helper's existing checked optional-first path and its separately
+  checked plain second-reader scope. Pass the second reader's list proof
+  into the existing per-item ownership check after the optional first batch.
+- Keep the second batch required on the continuing path. Keep arm bindings
+  lexical, require the second loop to use its own released reader's list,
+  and preserve original request, live-wait and resource cleanup rules.
+- Change the helper proof in `src/DSharp.Compiler/Compiler.cs` and add a
+  generated-execution case in `tests/features/PlainReaderPreparationTests.cs`.
+  Record measured results here and in the implementation status.
+
+### Dependencies and acceptance
+
+The lifecycle contract #17, async #41 and interface behavior #43 and #44
+are merged. The compiler's checked optional-first and fixed second-reader
+paths are present at the base above. This slice has no new public contract
+or provider prerequisite. The separate #240 migration remains outside it.
+
+- Pair base and candidate CLI checks for either optional-arm position
+  and unprepared, named and typed-request forms. Keep alias, wrong list,
+  missing reader/writer, effectful data, live-wait and changed-request
+  diagnostics.
+- Execute generated code with the first batch selected and skipped. Prove
+  the required second reader still runs on continuation and releases
+  before its item guard, typed early refusal stops writer acquisition and
+  Invoke, and acquisition and release faults retain precedence. Exercise
+  the original request and exact dispatcher reply.
+- Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+  `bash scripts/verify-compiler.sh` and `bash scripts/verify-runtime.sh`
+  using verified isolated source archives. Retain all previous test
+  identities and report limits and repeat the focused generated case.
