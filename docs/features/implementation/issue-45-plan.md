@@ -3072,3 +3072,37 @@ Run byte-verified archive CLI comparisons, focused generated compiler tests, `ba
 - All 60 focused cases passed. Generated tests exercised both reader choices in both entry forms, empty data, typed refusal, acquisition and writer faults, and release precedence. The runtime fixture required the exact original request and dispatcher reply. Eleven negative compiler cases retained the original scope and helper restrictions.
 - Standalone compiler passed 18 baseline and 632 feature cases (381 and 251), retained all 631 prior feature identities and passed three additional replays with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities. The unchanged JSON allocation test measured 20,141,152 bytes against its 17,800,000-byte limit on the first run. The complete runtime suite passed in a fresh byte-verified expansion at the original threshold.
 - Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Propagate the selected second reader in an actor helper
+
+Base `23daa13da3daf219dadd4e7f8831c97cc4ae7429` on `main`. A directly awaited same-actor helper can complete a
+first reader batch, then propagate a named Result from a selected second reader.
+The equivalent inline Result fails with `DS2047` for both required and
+optional second batches. The exact-main named conditional and match controls
+compile. Extend the existing proof for a completed inline reader selection to
+that second batch without changing the helper call or Invoke request.
+[#45](https://github.com/gajo357/dsharplang/issues/45) [#729](https://github.com/gajo357/dsharplang/pull/729)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the existing inline selected
+   reader proof for the required second stage and for an optional batch arm.
+   Require the exact released reader's immutable list and checked writers.
+   Preserve lexical scope, purity checks and the awaited helper's input proof.
+2. In `tests/features/BatchWriterReleasedResultTests.cs`, add one generated
+   regression. Record the checked forms in
+   `docs/features/DSharp_Implementation_Status.md`. Keep prior assertions.
+   Lifecycle, Result, iteration, async and interface prerequisites #17, #31,
+   #39, #41, #43 and #44 are complete. This uses established syntax and the
+   existing resource interface.
+
+| #45 criterion | Planned verification |
+| --- | --- |
+| Release the selected second reader before its writers | Check four named controls and four inline forms on exact main and candidate. Execute both selections, typed refusal, cleanup precedence, and a second-batch skip after mandatory first work. |
+| Keep ownership and provenance | Reject copied results and lists, the first reader's list in the second batch, a fabricated arm, effectful selection, live Invoke within the reader and missing writer work. Check that second-arm data stays lexical. |
+| Retain actor boundary behavior | Execute the original request and exact dispatcher reply through the directly awaited helper. Reject a computed helper argument and a changed Invoke request. |
+
+Use byte-verified external archives and SDK `11.0.100`. Run the exact CLI
+matrix, generated execution, `bash .github/ai/bootstrap.sh`,
+`bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`,
+`bash scripts/verify-runtime.sh` and whitespace checks. Repeat the new case
+three times and verify cleanup. Attempt the existing local trusted isolated
+verifiers and runtime failure and recovery pilot.
