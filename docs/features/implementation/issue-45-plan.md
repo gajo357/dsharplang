@@ -3238,3 +3238,17 @@ verifiers and the runtime failure and recovery pilot.
 - All 65 focused tests passed. The generated regression covers 8 continuing Invokes, 14 typed guard, reader or writer refusals, 26 fault paths and nine located ownership rejections. Each reader releases before its result feeds its own writers. First-stage refusal or fault prevents second-stage acquisition. Successful Invokes receive the original request and return the exact dispatcher reply.
 - Standalone compiler passed 18 baseline and 637 feature cases (386 and 251), retained all 636 prior feature identities and passed the new case three more times with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities in a fresh byte-verified archive with the original allocation threshold.
 - Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Check item guards in an optional fixed second reader batch
+
+Base `6b263eb28e1ad444ec6bd7bf1754fee2a98df18f` on `main`. A directly awaited same-actor helper can guard items from the fixed inline second reader after a selected first batch. The same checked fixed reader and per-item guard in either arm of an optional second batch reports `DS2047`. Named and selected second readers already support the optional arm. [#45](https://github.com/gajo357/dsharplang/issues/45) [#734](https://github.com/gajo357/dsharplang/pull/734)
+
+Reuse the existing verified second reader proof for the optional arm in `src/DSharp.Compiler/Compiler.cs`. Keep the released reader as the source of its own writer list, an empty opposite arm, lexical data and the original helper request. Add generated execution and diagnosed rejection cases in `tests/features/BatchWriterReleasedResultTests.cs`, then record the tested boundary in the implementation status. Prerequisites #17, #31, #39, #41, #43 and #44 are merged. No syntax, provider or host decision changes.
+
+| #45 criterion | Planned verification |
+| --- | --- |
+| Complete the first batch before starting or skipping the second | Compare required, named and selected controls with inline fixed readers in both optional arm positions. Execute the skipped arm with failing second acquisition inputs, and fail the first writer on a skipped path. |
+| Release the fixed reader before testing its own list items | Verify both first selections and both arm positions, reader refusal and cleanup fault precedence, guard refusal, and continuing writer work. Reject repeated or aliased ownership inputs, fabricated readers, effectful guards and live Invoke. |
+| Preserve the exact invocation and lexical boundary | Check the original request and dispatcher reply. Reject changed helper input and reading the optional list outside its arm. |
+
+Run the exact byte-verified archive CLI matrix, generated compiler tests, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and whitespace checks. Compare existing test identities, repeat the new generated case three times and verify fixture cleanup.
