@@ -8833,18 +8833,8 @@ public static class Binder
                 var readerStart = ConsumePureData(statements, 0, allowed);
                 var namedFirst = ConsumeNamedBatch(statements, allowed, readerStart);
                 var first = namedFirst ?? ConsumeInlineSelectedBatch(statements, allowed, readerStart);
-                if (readerStart != 0)
-                {
-                    var prepared = first ?? ConsumeInlineBatch(statements, allowed, readerStart);
-                    if (prepared is null && readerStart < statements.Count &&
-                        statements[readerStart] is BoundLetStatement { Local: { Expression: BoundUsing scope } reader } &&
-                        DataType(reader.Type) && FinishedActorResourceOperation(scope, allowed))
-                        prepared = ConsumeBatchBody(statements, allowed, readerStart + 1, reader.Name);
-                    if (prepared is not { } batch || batch.End != statements.Count)
-                        Fail("DS2047", helper.Name, "Actor helper requires one checked reader batch after its immutable preparation.");
-                    allowed.UnionWith(batch.Values);
-                }
-                else if ((statements.Count != 0 || body.Block.Locals.Count != 0) && first?.End != statements.Count)
+                if ((statements.Count != 0 || body.Block.Locals.Count != 0) &&
+                    (readerStart != 0 || first?.End != statements.Count))
                 {
                     bool CheckedOwnedLocal(BoundLetStatement binding, ISet<string>? inputs = null) =>
                         binding.Local.Expression is { } initializer && DataType(binding.Local.Type) &&
@@ -8927,15 +8917,27 @@ public static class Binder
                     }
 
                     const string error = "Actor helper requires checked owned work before Invoke.";
-                    if (first is { } firstBatch)
+                    if (CheckedOptionalBatch(readerStart, allowFixedReader: true))
+                    {
+                        if (!CheckedSecondStage(readerStart + 1, afterOptionalBatch: true))
+                            Fail("DS2047", helper.Name, error);
+                    }
+                    else if (readerStart != 0)
+                    {
+                        var prepared = first ?? ConsumeInlineBatch(statements, allowed, readerStart);
+                        if (prepared is null && readerStart < statements.Count &&
+                            statements[readerStart] is BoundLetStatement { Local: { Expression: BoundUsing scope } reader } &&
+                            DataType(reader.Type) && FinishedActorResourceOperation(scope, allowed))
+                            prepared = ConsumeBatchBody(statements, allowed, readerStart + 1, reader.Name);
+                        if (prepared is not { } batch || batch.End != statements.Count)
+                            Fail("DS2047", helper.Name, "Actor helper requires one checked reader batch after its immutable preparation.");
+                        allowed.UnionWith(batch.Values);
+                    }
+                    else if (first is { } firstBatch)
                     {
                         allowed.UnionWith(firstBatch.Values);
                         if (!CheckedSecondStage(firstBatch.End, allowFixedReader: namedFirst is not null))
                             Fail("DS2047", helper.Name, error);
-                    }
-                    else if (CheckedOptionalBatch(0, allowFixedReader: true))
-                    {
-                        if (!CheckedSecondStage(1, afterOptionalBatch: true)) Fail("DS2047", helper.Name, error);
                     }
                     else
                     {
