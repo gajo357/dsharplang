@@ -8467,8 +8467,9 @@ public static class Binder
                 start < statements.Count && statements[start] is
                     BoundLetStatement { Local: { Expression: BoundPropagation { Operand: BoundIf or BoundMatch } } };
 
-            bool CompletedInlineSelectedBatch(IReadOnlyList<BoundStatement> statements, ISet<string> allowed, int start = 0) =>
-                StartsWithInlineReaderSelection(statements, start) && ConsumeInlineBatch(statements, allowed, start)?.End == statements.Count;
+            (int End, HashSet<string> Values)? ConsumeInlineSelectedBatch(
+                IReadOnlyList<BoundStatement> statements, ISet<string> allowed, int start = 0) =>
+                StartsWithInlineReaderSelection(statements, start) ? ConsumeInlineBatch(statements, allowed, start) : null;
 
             bool CompletedReaderBatches(IReadOnlyList<BoundStatement> statements, ISet<string> allowed,
                 bool isRelay = false, ISet<string>? requestData = null)
@@ -8828,10 +8829,8 @@ public static class Binder
                 var inputParameter = helper.Parameters[inputPositions[0]];
                 var allowed = helper.Parameters.Select(parameter => parameter.Name.Text).ToHashSet(StringComparer.Ordinal);
                 var statements = body.Block.Statements;
-                var namedFirst = ConsumeNamedBatch(statements, allowed);
-                var inlineComplete = CompletedInlineSelectedBatch(statements, allowed);
-                if ((statements.Count != 0 || body.Block.Locals.Count != 0) &&
-                    namedFirst?.End != statements.Count && !inlineComplete)
+                var first = ConsumeNamedBatch(statements, allowed) ?? ConsumeInlineSelectedBatch(statements, allowed);
+                if ((statements.Count != 0 || body.Block.Locals.Count != 0) && first?.End != statements.Count)
                 {
                     bool CheckedOwnedLocal(BoundLetStatement binding) => binding.Local.Expression is { } initializer &&
                         DataType(binding.Local.Type) && CompletedOwnedBinding(initializer, allowed, allowBranchSequence: false);
@@ -8850,7 +8849,7 @@ public static class Binder
                             return false;
 
                         BoundStatement[] armStatements = [.. arm.Statements, new BoundExpressionStatement(loop)];
-                        if (CompletedInlineSelectedBatch(armStatements, allowed)) return true;
+                        if (ConsumeInlineSelectedBatch(armStatements, allowed)?.End == armStatements.Length) return true;
                         if (!CheckedOwnedLocal(reader)) return false;
                         if (CompletedNamedBatch(armStatements, allowed)) return true;
 
@@ -8872,7 +8871,7 @@ public static class Binder
                         next = ConsumeReturnGuard(statements, ConsumePureData(statements, next, allowed), allowed);
                         if (allowOptional && statements.Count == next + 1 && CheckedOptionalBatch(next)) return true;
                         if (ConsumeNamedBatch(statements, allowed, next)?.End == statements.Count) return true;
-                        if (CompletedInlineSelectedBatch(statements, allowed, next)) return true;
+                        if (ConsumeInlineSelectedBatch(statements, allowed, next)?.End == statements.Count) return true;
                         if (statements.Count == next || statements[next] is not BoundLetStatement second ||
                             !CheckedOwnedLocal(second)) return false;
 
@@ -8890,7 +8889,7 @@ public static class Binder
                     }
 
                     const string error = "Actor helper requires checked owned work before Invoke.";
-                    if (namedFirst is { } firstBatch)
+                    if (first is { } firstBatch)
                     {
                         allowed.UnionWith(firstBatch.Values);
                         if (!CheckedSecondStage(firstBatch.End)) Fail("DS2047", helper.Name, error);
