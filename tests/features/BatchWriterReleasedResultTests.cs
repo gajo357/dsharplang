@@ -5343,6 +5343,121 @@ public sealed class BatchWriterReleasedResultTests
         await AssertGeneratedExecution(compiled, path, ["RequiredFixed", "OptionalThen", "OptionalElse"], checks);
     }
 
+    [Fact]
+    public async Task HelperComputesImmutableSettingsBeforeItsReaderBatch()
+    {
+        const string path = "helper-leading-reader-settings.ds";
+        const string reader = """
+
+            resource BatchReader(seed: int, cleanup: int) {
+                async read(first: int, second: int): Result<List<int>, string> {
+                    if seed < 0 { Error("reader refused") }
+                    else {
+                        let items: List<int> = if seed == 0 { [] } else { [await later(first), second] }
+                        Success(items)
+                    }
+                }
+                async release(): Unit {
+                    let checked = 2147483647 + await later(cleanup)
+                    ()
+                }
+            }
+            fn openBatchReader(divisor: int, cleanup: int): BatchReader { BatchReader(84 / divisor, cleanup) }
+            fn fabricatedList(): Result<List<int>, string> { Success([1]) }
+            fn readerRefused(result: Result<int, string>): bool {
+                match result {
+                    Success(_) => false
+                    Error(reason) => reason == "reader refused"
+                }
+            }
+            """;
+        const string divisor = "if marker == 2 && message.second == 83 { 0 } else { message.readOpen }";
+        const string cleanup = "if message.second == 84 { 1 } else { message.readCleanup }";
+        const string settings = "let divisor = " + divisor + "\nlet cleanup = " + cleanup;
+        const string primary = "using reader = openBatchReader(divisor, cleanup)" +
+            " { await reader.read(message.first, message.second) }";
+        const string alternate = "using reader = openBatchReader(divisor, cleanup)" +
+            " { await reader.read(message.second, message.first) }";
+        const string fixedRead = "let items = (" + primary + ")?";
+        const string namedRead = "let outcome = " + primary + "\nlet items = outcome?";
+        const string guard = """
+            let refuse = message.second == 80 && item == message.decline
+            if refuse { return Error("writer declined") } else { () }
+            """;
+        var selectedRead = $$"""
+            let items = (match message.decline {
+                choice when choice == 99 => {{alternate}}
+                _ => {{primary}}
+            })?
+            """;
+
+        static string Caller(string name, string read = fixedRead, string preparation = settings,
+            string source = "items", string writer = Outside, string additional = "", string result = Invoke) => $$"""
+
+            actor {{name}} {
+                async finish(marker: int, message: Request): Result<int, string> {
+                    {{preparation}}
+                    {{read}}
+                    for item in {{source}} {
+                        {{guard}}
+                        {{writer}}
+                    }
+                    {{additional}}
+                    {{result}}
+                }
+                Handle(message: Request): Result<int, string> { await finish(2, message) }
+            }
+            """;
+
+        var module = Module + reader;
+        var inlineControl = fixedRead.Replace("divisor, cleanup", divisor + ", " + cleanup, StringComparison.Ordinal);
+        var control = DSharpCompiler.Compile(module + Caller("InlineControl", read: inlineControl, preparation: ""), path);
+        Assert.True(control.CSharp is not null && control.Diagnostics.Count == 0,
+            $"Expected the equivalent inline acquisition settings to compile: {string.Join("; ", control.Diagnostics)}");
+        var compiled = DSharpCompiler.Compile(module + Caller("PreparedFixed") + Caller("PreparedNamed", read: namedRead) +
+            Caller("PreparedSelected", read: selectedRead), path);
+        Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+            $"Expected checked reader batches after their immutable acquisition settings: {string.Join("; ", compiled.Diagnostics)}");
+
+        string[] rejected =
+        [
+            Caller("Bad", preparation: "let divisor = identity(message.readOpen)\nlet cleanup = message.readCleanup"),
+            Caller("Bad", preparation: "let divisor = 2147483647 + message.first\nlet cleanup = message.readCleanup"),
+            Caller("Bad", read: fixedRead + "\nlet alias = items", source: "alias"),
+            Caller("Bad", read: namedRead.Replace("let items = outcome?",
+                "let alias = outcome\nlet items = alias?", StringComparison.Ordinal)),
+            Caller("Bad", read: "let items = fabricatedList()?"),
+            Caller("Bad", read: fixedRead.Replace("reader.read(message.first,",
+                "reader.read((" + Invoke + ")?,", StringComparison.Ordinal)),
+            Caller("Bad", writer: "()"),
+            Caller("Bad", source: "[message.first, message.second]"),
+            Caller("Bad", additional: "let next = (" + primary + ")?\n" + Batch(Outside, "next")),
+            Caller("Bad", result: "await Invoke<Worker>(message with { first = 0 })"),
+            Caller("Bad").Replace("await finish(2, message)",
+                "await finish(2, message with { first = 0 })", StringComparison.Ordinal)
+        ];
+        AssertOwnershipErrors(module, path, rejected);
+
+        const string checks = """
+            await Accept(handle, Request(decline: 99));
+            await Accept(handle, Request(first: 2, second: 80, decline: 7));
+            await Refuse(handle, Request(second: 80, decline: 3, writerOpen: 0, writerCleanup: 1));
+            await Refuse(handle, Request(first: 2, second: 80, decline: 80));
+            await Reject<DivideByZeroException>(handle, Request(second: 83, readCleanup: 1));
+            await Reject<OverflowException>(handle, Request(second: 84, writerOpen: 0));
+            await Reject<OverflowException>(handle, Request(first: 2, second: 80, decline: 80, writerCleanup: 1));
+            await Reject<OverflowException>(handle, Request(readOpen: -1, readCleanup: 1, writerOpen: 0));
+
+            var refusal = Request(readOpen: -1, writerOpen: 0);
+            var dispatcher = new Dispatcher(refusal);
+            var pending = Start(handle, refusal, dispatcher);
+            await pending.WaitAsync(Timeout);
+            Require(dispatcher.Calls == 0 && (bool)Call("readerRefused", Result(pending)),
+                "a reader refusal must release before preventing writers and Invoke");
+            """;
+        await AssertGeneratedExecution(compiled, path, ["PreparedFixed", "PreparedNamed", "PreparedSelected"], checks);
+    }
+
     private static void AssertOwnershipErrors(string module, string path, string[] rejected)
     {
         foreach (var source in rejected)
