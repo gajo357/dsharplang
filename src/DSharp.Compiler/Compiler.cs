@@ -8883,7 +8883,8 @@ public static class Binder
                         return arm.Locals.Count == afterData &&
                             ConsumeReturnGuard(arm.Statements, afterData, armData) == arm.Statements.Count &&
                             MaterializedLoopSource(loop) is { } source && armSources.Contains(source) &&
-                            CompletedOwnedStatement(loop, armData);
+                            CompletedOwnedStatement(loop, armData,
+                                hasProvenReaderList: reader.Local.Expression is BoundUsing);
                     }
 
                     bool CheckedOptionalBatch(int next, bool allowFixedReader = false) => statements.Count > next &&

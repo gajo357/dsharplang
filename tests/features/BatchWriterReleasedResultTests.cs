@@ -5659,6 +5659,106 @@ public sealed class BatchWriterReleasedResultTests
             ["GuardedPlainReader", "PreparedPlainReader", "GuardedPreparedPlainReader"], checks);
     }
 
+    [Fact]
+    public async Task HelperPreparesItemsInAnOptionalPlainReaderBatch()
+    {
+        const string path = "helper-optional-plain-reader-preparation.ds";
+        const string requiredResource = """
+
+            resource RequiredReader(seed: int) {
+                async read(): Result<List<int>, string> { Success([await later(seed), 3]) }
+                async release(): Unit {
+                    let released = await later(0)
+                    ()
+                }
+            }
+            fn openRequiredReader(divisor: int): RequiredReader { RequiredReader(2 / divisor) }
+            """;
+        const string required = """
+            let requiredOutcome = using reader = openRequiredReader(if message.second == 83 { 0 } else { 1 }) { await reader.read() }
+            let requiredItems = requiredOutcome?
+            for item in requiredItems {
+                (using writer = openWriter(if message.second == 84 { 0 } else { 1 }, 0) { await writer.put(item, 0) })?
+            }
+            """;
+        const string guard = """
+            let refuse = message.second == 80 && item == message.decline
+            if refuse { return Error("writer declined") } else { () }
+            """;
+        const string settings = "let divisor = if item < 0 { 0 } else { message.writerOpen }";
+        const string preparedWriter = "(using writer = openWriter(divisor, message.writerCleanup) { " + Write + " })?";
+        const string combined = guard + "\n" + settings;
+
+        static string Caller(string name, bool optionalFirst = false, bool inThen = true,
+            string read = Read, string prepare = combined, string writer = preparedWriter,
+            string source = "items", bool bothOptional = false)
+        {
+            var plain = $"{read}\nfor item in {source} {{\n{prepare}\n{writer}\n}}";
+            var optional = inThen ? "if message.first != 4 {\n" + plain + "\n} else { () }"
+                : "if message.first == 4 { () } else {\n" + plain + "\n}";
+            var other = bothOptional ? "if message.second == 8 {\n" + required + "\n} else { () }" : required;
+            var stages = optionalFirst ? optional + "\n" + other : other + "\n" + optional;
+            return $$"""
+
+                actor {{name}} {
+                    async finish(marker: int, message: Request): Result<int, string> {
+                        {{stages}}
+                        {{Invoke}}
+                    }
+                    Handle(message: Request): Result<int, string> { await finish(2, message) }
+                }
+                """;
+        }
+
+        var module = Module + requiredResource;
+        var controls = DSharpCompiler.Compile(module + Caller("PlainFirst", optionalFirst: true, prepare: "", writer: Outside) +
+            Caller("PlainSecond", prepare: "", writer: Outside), path);
+        Assert.True(controls.CSharp is not null && controls.Diagnostics.Count == 0,
+            $"Expected unprepared optional plain reader controls: {string.Join("; ", controls.Diagnostics)}");
+        var compiled = DSharpCompiler.Compile(module + Caller("GuardedFirst", optionalFirst: true, prepare: guard, writer: Outside) +
+            Caller("PreparedFirst", optionalFirst: true, inThen: false, prepare: settings) +
+            Caller("CombinedSecondThen") + Caller("CombinedSecondElse", inThen: false), path);
+        Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+            $"Expected per-item preparation after a plain reader releases inside either arm: {string.Join("; ", compiled.Diagnostics)}");
+
+        string[] rejected =
+        [
+            Caller("Bad", read: Read + "\nlet copied = items", source: "copied"),
+            Caller("Bad", read: "let items = [1, 2]"),
+            Caller("Bad", source: "requiredItems"),
+            Caller("Bad", prepare: combined.Replace("item == message.decline", "identity(item) == message.decline", StringComparison.Ordinal)),
+            Caller("Bad", prepare: combined.Replace("if item < 0", "if identity(item) < 0", StringComparison.Ordinal)),
+            Caller("Bad", read: Read.Replace("reader.read(message.first,", "reader.read((" + Invoke + ")?,", StringComparison.Ordinal)),
+            Caller("Bad", writer: "()"),
+            Caller("Bad", optionalFirst: true, bothOptional: true),
+            Caller("Bad").Replace(Invoke, "await Invoke<Worker>(message with { first = 0 })", StringComparison.Ordinal),
+            Caller("Bad").Replace("await finish(2, message)", "await finish(2, message with { first = 0 })", StringComparison.Ordinal)
+        ];
+        AssertOwnershipErrors(module, path, rejected);
+        var escaped = DSharpCompiler.Compile(module + Caller("Escaped").Replace(Invoke,
+            "let escaped = items\n" + Invoke, StringComparison.Ordinal), path);
+        Assert.True(escaped.CSharp is null && escaped.Diagnostics.Any(diagnostic => diagnostic.Code == "DS2007" && diagnostic.Path == path),
+            $"Expected the plain reader's list to stay within the optional arm: {string.Join("; ", escaped.Diagnostics)}");
+
+        const string checks = """
+            await Accept(handle, Request(first: 4, readOpen: 0, readCleanup: 1, writerOpen: 0));
+            await Reject<DivideByZeroException>(handle, Request(first: 4, second: 83, readOpen: 0));
+            await Reject<DivideByZeroException>(handle, Request(first: 4, second: 84, readOpen: 0));
+            if (name == names[0] || name == names[1])
+                await Reject<OverflowException>(handle, Request(second: 83, readCleanup: 1));
+            else
+                await Reject<DivideByZeroException>(handle, Request(second: 83, readCleanup: 1));
+            if (name != names[1])
+            {
+                await Refuse(handle, Request(second: 80, decline: 3, writerOpen: 0, writerCleanup: 1));
+                await Reject<OverflowException>(handle, Request(second: 80, decline: 3, readCleanup: 1, writerOpen: 0));
+            }
+            if (name != names[0])
+                await Reject<DivideByZeroException>(handle, Request(first: -1));
+            """;
+        await AssertGeneratedExecution(compiled, path, ["GuardedFirst", "PreparedFirst", "CombinedSecondThen", "CombinedSecondElse"], checks);
+    }
+
     private static void AssertOwnershipErrors(string module, string path, string[] rejected)
     {
         foreach (var source in rejected)

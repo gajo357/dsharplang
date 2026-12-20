@@ -970,6 +970,10 @@ A directly awaited helper can also prepare writer items from a single
 reader that returns immutable data directly. The reader releases before
 its own list feeds the writer loop. Generated tests cover item guards,
 writer settings, failure order and the original Invoke request and reply.
+A plain reader in an optional helper arm also supports per-item guards
+and immutable writer settings on its own released list. Generated tests
+cover both batch positions, the required work when the arm is skipped,
+and the cleanup and refusal order before the original Invoke.
 A directly awaited helper can also bind pure acquisition settings before
 one fixed, named or selected reader batch. Generated tests verify that
 settings are evaluated before acquisition, the reader releases before
