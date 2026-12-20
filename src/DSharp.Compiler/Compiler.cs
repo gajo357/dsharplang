@@ -8830,10 +8830,7 @@ public static class Binder
                 var allowed = helper.Parameters.Select(parameter => parameter.Name.Text).ToHashSet(StringComparer.Ordinal);
                 var statements = body.Block.Statements;
                 var first = ConsumeNamedBatch(statements, allowed) ?? ConsumeInlineSelectedBatch(statements, allowed);
-                // A fixed inline reader can use the same proof for one complete batch.
-                var completesBatch = first?.End == statements.Count ||
-                    (first is null && ConsumeInlineBatch(statements, allowed, 0)?.End == statements.Count);
-                if ((statements.Count != 0 || body.Block.Locals.Count != 0) && !completesBatch)
+                if ((statements.Count != 0 || body.Block.Locals.Count != 0) && first?.End != statements.Count)
                 {
                     bool CheckedOwnedLocal(BoundLetStatement binding) => binding.Local.Expression is { } initializer &&
                         DataType(binding.Local.Type) && CompletedOwnedBinding(initializer, allowed, allowBranchSequence: false);
@@ -8922,8 +8919,11 @@ public static class Binder
                         next = ConsumeReturnGuard(statements, next, allowed);
                         if (statements.Count > next && statements[next] is BoundExpressionStatement { Expression: BoundFor requiredBatch })
                         {
+                            // A single inline reader can prove per-item preparation on its own list.
+                            var singleInlineBatch = next == statements.Count - 1 &&
+                                local.Local.Expression is BoundPropagation { Operand: BoundUsing };
                             if (MaterializedLoopSource(requiredBatch) is not { } source || !materialized.Contains(source) ||
-                                !CompletedOwnedStatement(requiredBatch, allowed))
+                                !CompletedOwnedStatement(requiredBatch, allowed, hasProvenReaderList: singleInlineBatch))
                                 Fail("DS2047", helper.Name, error);
                             next++;
                             if (statements.Count > next && !CheckedSecondStage(next))

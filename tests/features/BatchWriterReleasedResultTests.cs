@@ -5134,6 +5134,8 @@ public sealed class BatchWriterReleasedResultTests
                     Error(reason) => reason == "reader refused"
                 }
             }
+            type OutputRequest { items: List<int> }
+            actor OutputWorker { Handle(message: OutputRequest): Result<int, string> { Success(42) } }
             """;
         const string scope = "using reader = openBatchReader(message.readOpen, message.readCleanup)" +
             " { await reader.read(message.first, message.second) }";
@@ -5166,7 +5168,8 @@ public sealed class BatchWriterReleasedResultTests
 
         var module = Module + reader;
         var controls = DSharpCompiler.Compile(module + Caller("PlainControl", prepare: "") +
-            Caller("NamedControl", read: namedRead, prepare: combined, writer: adjustedWriter), path);
+            Caller("NamedControl", read: namedRead, prepare: combined, writer: adjustedWriter) +
+            Caller("DerivedControl", prepare: "", result: "await Invoke<OutputWorker>(OutputRequest { items = items })"), path);
         Assert.True(controls.CSharp is not null && controls.Diagnostics.Count == 0,
             $"Expected the fixed plain and named prepared controls: {string.Join("; ", controls.Diagnostics)}");
         var compiled = DSharpCompiler.Compile(module + Caller("GuardedReader") +
