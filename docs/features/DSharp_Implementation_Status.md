@@ -966,6 +966,11 @@ A directly awaited helper can also prepare items after a single fixed
 inline reader releases. Generated tests cover pure typed guards,
 immutable writer settings and their combined use on the reader’s own
 list, with failure precedence and the original Invoke request and reply.
+A directly awaited helper can also prepare writer items from the second
+of two required plain readers. Each checked writer loop consumes the
+immutable list from its own released reader. Generated execution checks
+that first-stage faults stop the second reader, metadata can configure
+the second acquisition, and the final Invoke forwards the exact reply.
 After the directly awaited helper selects or skips its optional first
 batch, the required plain reader can release its list for guarded
 per-item preparation and checked writer acquisition. Generated tests
