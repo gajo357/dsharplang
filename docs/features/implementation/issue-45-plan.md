@@ -3135,3 +3135,35 @@ Run exact byte-verified archive CLI comparisons, focused generated compiler case
 - Standalone compiler passed 18 baseline and 634 feature cases (383 and 251), retained all 633 prior feature identities and passed three additional replays with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
 - The draft generated fixture was corrected to use the compiler's existing checked acquisition inputs before final execution. The compiler baseline passed before a Cloud reconnect. The unfinished feature verification resumed on the same exact archive with the original complementary filters.
 - Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Propagate two selected reader results before direct Invoke
+
+Base `7a2309618e41732c55f107fa24194ecca92f7e31` on `main`. Each independently selected reader can already
+release and feed its own writer batch. Direct Invoke accepts the equivalent
+named second Result and an ordinary relay accepts two inline selections.
+Direct Invoke reports `DS2047` when both selected Results are propagated
+inline. Accept the two proven inline selections before direct Invoke.
+[#45](https://github.com/gajo357/dsharplang/issues/45) [#731](https://github.com/gajo357/dsharplang/pull/731)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, extend the existing second-stage
+   gate when both readers are inline selections. Reuse the complete scoped
+   reader and writer-loop proof for each batch. Preserve the requirement
+   that each loop uses its own reader's immutable data.
+2. Add one generated case in `tests/features/BatchWriterReleasedResultTests.cs`
+   and document the checked form in `docs/features/DSharp_Implementation_Status.md`.
+   Keep prior assertions. Lifecycle, Result, sequential loop, async and
+   interface prerequisites #17, #31, #39, #41, #43 and #44 are complete.
+   This uses established syntax and the existing scoped ownership rules.
+
+| #45 criterion | Planned verification |
+| --- | --- |
+| Release both selected readers before their writers | Compile the named and ordinary-relay controls and all four direct selection combinations on exact main and candidate. Execute both selections per batch and check acquisition, release, typed refusal and fault precedence. |
+| Keep the source and scope for each batch | Reject copied results and lists, the first reader's list in the second loop, fabricated arms, effectful selectors, a live Invoke in a reader, and missing writer work. |
+| Preserve Invoke behavior | Execute direct Invoke with the original request and exact dispatcher reply. Retain existing ordinary-relay request checks and preserve rejection of out-of-scope data. |
+
+Use byte-verified external archives and SDK `11.0.100`. Run the exact CLI
+matrix, generated execution, `bash .github/ai/bootstrap.sh`,
+`bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`,
+`bash scripts/verify-runtime.sh` and whitespace checks. Repeat the new
+case three times and verify cleanup. Attempt the current local trusted
+isolated verifiers and runtime failure and recovery pilot.
