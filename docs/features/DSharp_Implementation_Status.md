@@ -981,6 +981,10 @@ and both batches preserve failure precedence and the original Invoke.
 That guarded second reader and its writers can also run in either arm
 of an optional batch. Generated tests check the empty arm, mandatory first
 work, typed refusal and release precedence before the original Invoke.
+After optional first work, a directly awaited helper can guard each
+item from a required fixed reader’s inline Result after that reader releases.
+Generated tests cover both optional arm positions, mandatory second work
+after a skip, typed refusals and failure precedence before Invoke.
 A directly awaited same-actor helper can also skip its first batch before
 propagating the required second reader's named result. The second writer
 uses its own reader's list. Generated tests cover both arm positions, the
