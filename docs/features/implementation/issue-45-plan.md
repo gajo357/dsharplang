@@ -3317,3 +3317,10 @@ Base `3969cbb4be03a787d22b3ec4ce9a87973acf68c6` on `main`. A directly awaited ac
 | Limit data and waits to the proven scope | Reject fabricated Results, Result or list aliases, effects inside guards, live Invoke, missing writers, leaked first-arm bindings and a changed helper request. Verify original request and exact dispatcher reply. |
 
 Use byte-verified external archives and pinned SDK `11.0.100`. Run the exact CLI matrix, generated execution, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, and whitespace checks. Repeat the new test three times and verify fixture cleanup. Attempt the local isolated verifiers and runtime failure and recovery pilot.
+
+### Verification results
+
+- Exact base `3969cbb4be03a787d22b3ec4ce9a87973acf68c6` passed three unguarded, named and selected controls. Both guarded optional fixed first-reader forms reported `DS2047`. Candidate `f23e78ea9354c10f4b04be46f1c81d5ed87042ac` (tree `7d26e25bf898a0fd58cbfc8f936e2e4962fd4891`) passed all five. The 24-row matrix retained seven negative probes on both revisions.
+- All 68 focused cases passed. Generated tests exercised both optional arm positions, mandatory second work when skipping, fixed-reader release precedence and typed per-item refusal. The fixture verified the original request, exact dispatcher reply and nine located ownership rejections.
+- Standalone compiler passed 18 baseline and 640 feature cases (389 and 251), retained all 639 prior feature identities and passed three additional replays with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
+- Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
