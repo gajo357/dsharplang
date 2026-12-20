@@ -8899,7 +8899,8 @@ public static class Binder
                     bool CheckedOptionalBatch(int next, bool allowFixedReader = false) => statements.Count > next &&
                         CompletedOptionalBatch(statements[next], allowed, arm => CheckedBatchArm(arm, allowFixedReader));
 
-                    bool CheckedSecondStage(int next, bool afterOptionalBatch = false, bool allowFixedReader = false)
+                    bool CheckedSecondStage(int next, bool afterOptionalBatch = false, bool allowFixedReader = false,
+                        bool afterPlainBatch = false)
                     {
                         next = ConsumeReturnGuard(statements, ConsumePureData(statements, next, allowed), allowed);
                         if (!afterOptionalBatch && statements.Count == next + 1 &&
@@ -8920,7 +8921,7 @@ public static class Binder
                             statements[next] is BoundExpressionStatement { Expression: BoundFor secondBatch } &&
                             MaterializedLoopSource(secondBatch) is { } source && materialized.Contains(source) &&
                             CompletedOwnedStatement(secondBatch, allowed,
-                                hasProvenReaderList: (first is not null || afterOptionalBatch) &&
+                                hasProvenReaderList: (first is not null || afterOptionalBatch || afterPlainBatch) &&
                                     second.Local.Expression is BoundUsing);
                     }
 
@@ -8955,7 +8956,8 @@ public static class Binder
                                 !CompletedOwnedStatement(requiredBatch, allowed, hasProvenReaderList: singleReaderBatch))
                                 Fail("DS2047", helper.Name, error);
                             next++;
-                            if (statements.Count > next && !CheckedSecondStage(next))
+                            if (statements.Count > next &&
+                                !CheckedSecondStage(next, afterPlainBatch: local.Local.Expression is BoundUsing))
                                 Fail("DS2047", helper.Name, error);
                         }
                         else if (hasDerivedInputs)
