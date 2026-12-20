@@ -974,6 +974,10 @@ failure ordering across both batches and the original request and reply.
 The selected first reader can also precede a fixed inline second reader.
 Generated tests check the released first reader metadata used by the fixed
 acquisition, separate writer lists and failure ordering before direct Invoke.
+A directly awaited helper can guard each item after its fixed inline
+second reader releases, following a checked inline first selection.
+Generated tests verify that typed refusals prevent later acquisition
+and both batches preserve failure precedence and the original Invoke.
 A directly awaited same-actor helper can also skip its first batch before
 propagating the required second reader's named result. The second writer
 uses its own reader's list. Generated tests cover both arm positions, the
