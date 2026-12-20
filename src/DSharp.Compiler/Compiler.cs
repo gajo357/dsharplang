@@ -8842,6 +8842,14 @@ public static class Binder
                         PureActorReturnGuard(guard.Expression, data)
                         ? next + 1 : next;
 
+                    bool CheckedInlineStage(IReadOnlyList<BoundStatement> stage, int start = 0)
+                    {
+                        var batch = StartsWithInlineReaderSelection(statements)
+                            ? ConsumeInlineBatch(stage, allowed, start)
+                            : ConsumeInlineSelectedBatch(stage, allowed, start);
+                        return batch?.End == stage.Count;
+                    }
+
                     bool CheckedBatchArm(BoundBlock arm)
                     {
                         if (arm is not { CanComplete: true, EvaluateResult: true,
@@ -8849,7 +8857,7 @@ public static class Binder
                             return false;
 
                         BoundStatement[] armStatements = [.. arm.Statements, new BoundExpressionStatement(loop)];
-                        if (ConsumeInlineSelectedBatch(armStatements, allowed)?.End == armStatements.Length) return true;
+                        if (CheckedInlineStage(armStatements)) return true;
                         if (!CheckedOwnedLocal(reader)) return false;
                         if (CompletedNamedBatch(armStatements, allowed)) return true;
 
@@ -8871,10 +8879,7 @@ public static class Binder
                         next = ConsumeReturnGuard(statements, ConsumePureData(statements, next, allowed), allowed);
                         if (allowOptional && statements.Count == next + 1 && CheckedOptionalBatch(next)) return true;
                         if (ConsumeNamedBatch(statements, allowed, next)?.End == statements.Count) return true;
-                        var inline = StartsWithInlineReaderSelection(statements)
-                            ? ConsumeInlineBatch(statements, allowed, next)
-                            : ConsumeInlineSelectedBatch(statements, allowed, next);
-                        if (inline?.End == statements.Count) return true;
+                        if (CheckedInlineStage(statements, next)) return true;
                         if (statements.Count == next || statements[next] is not BoundLetStatement second ||
                             !CheckedOwnedLocal(second)) return false;
 
