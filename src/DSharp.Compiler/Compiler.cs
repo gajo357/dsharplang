@@ -8835,6 +8835,10 @@ public static class Binder
                 if (readerStart != 0)
                 {
                     var prepared = first ?? ConsumeInlineBatch(statements, allowed, readerStart);
+                    if (prepared is null && readerStart < statements.Count &&
+                        statements[readerStart] is BoundLetStatement { Local: { Expression: BoundUsing scope } reader } &&
+                        DataType(reader.Type) && FinishedActorResourceOperation(scope, allowed))
+                        prepared = ConsumeBatchBody(statements, allowed, readerStart + 1, reader.Name);
                     if (prepared is not { } batch || batch.End != statements.Count)
                         Fail("DS2047", helper.Name, "Actor helper requires one checked reader batch after its immutable preparation.");
                     allowed.UnionWith(batch.Values);

@@ -981,6 +981,10 @@ A directly awaited helper can also bind pure acquisition settings before
 one fixed, named or selected reader batch. Generated tests verify that
 settings are evaluated before acquisition, the reader releases before
 its writers and the prepared helper forwards the original Invoke.
+A single reader that returns its immutable list directly can use those
+same leading acquisition settings. Generated execution checks reader
+release before the list feeds the guards and writers, and verifies the
+original Invoke request and reply.
 An optional helper batch can bind its own immutable acquisition settings
 inside either arm before its checked reader and writer loop. Generated
 tests verify lexical scope, mandatory work when skipping the optional

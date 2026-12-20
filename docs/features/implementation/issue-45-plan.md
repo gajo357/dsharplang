@@ -3560,3 +3560,26 @@ and recovery pilot. Preserve existing report limits and discovery.
 - All 75 focused cases passed. Generated tests exercised arm-local acquisition settings in both batch positions and in both arms, skipped acquisition, mandatory work, and reader cleanup before typed refusal and writer acquisition. The fixture verified the original request, exact dispatcher reply and located rejections.
 - Standalone compiler passed 18 baseline and 647 feature cases (396 and 251), retained all 646 prior feature identities and passed three additional replays with fixture cleanup. The first feature report was 511316 bytes against the unchanged 512000-byte limit. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
 - Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Prepare acquisition settings before a single plain reader batch
+
+Base `204d907716672845e6a454f0a616ada9b7b61699` on `main`. A directly awaited actor helper can use a plain reader with inline acquisition settings, and a Result reader with those settings bound to immutable locals. Extracting equivalent settings for a single required plain reader reports `DS2047` in the landed compiler. [#45](https://github.com/gajo357/dsharplang/issues/45) [#740](https://github.com/gajo357/dsharplang/pull/740) [#744](https://github.com/gajo357/dsharplang/pull/744)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, let the existing leading immutable setup proof recognize a single released plain reader. Reuse its owned-list writer-loop proof, including forwarding only allowed immutable data to Invoke.
+2. Add an executed feature case in `tests/features/PlainReaderPreparationTests.cs`. Keep existing assertions and both report size and test discovery rules. Record actual behavior in `docs/features/DSharp_Implementation_Status.md`.
+3. Prerequisites #17, #31, #39, #41, #43 and #44 are merged. No new syntax or public contract decision is needed.
+
+| #45 criterion | Planned verification |
+| --- | --- |
+| Check immutable settings before acquisition and release before writer work | Compare equivalent inline and bound acquisition forms. Execute changed settings, failed acquisition and release before guarded writer work. |
+| Retain checked list provenance, refusal and Invoke | Check empty data, a typed guard refusal before its writer, and exact original request and reply. Compile the existing distinct typed request shape using the released list. |
+| Preserve ownership and purity limits | Reject aliases, fabricated and unrelated lists, impure and arithmetic settings, live waits, absent loop or writers, a subsequent batch, and a changed Invoke request. |
+
+Use byte-verified external archives with SDK `11.0.100`. Run the exact CLI comparisons, generated execution, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and whitespace checks. Repeat the new test three times and verify cleanup. Attempt trusted local isolation and the runtime pilot. Verify both report sizes against the existing limit and compare all prior test identities.
+
+### Verification results
+
+- Exact base `204d907716672845e6a454f0a616ada9b7b61699` passed four inline, Result-reader or typed-request controls. All four leading plain-reader settings forms reported `DS2047`. Candidate `70ef758b3d44ac61652fa24faf70a2b494c453fd` (tree `6501d28f4d2e5014839d37dc90ef69eaa35170be`) passed all eight. The 40-row matrix retained twelve negative probes on both revisions.
+- All 76 focused cases passed. Generated tests exercised acquisition settings, empty data, reader and writer release precedence and typed guard refusal. The fixture verified the original request, exact dispatcher reply and nine located rejections.
+- Standalone compiler passed 18 baseline and 648 feature cases (396 and 252), retained all 647 prior feature identities and passed three additional replays with fixture cleanup. The feature reports were 511316 and 317451 bytes against the unchanged 512000-byte limit. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
+- Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
