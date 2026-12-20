@@ -3127,3 +3127,11 @@ Reuse the existing batch proof in `src/DSharp.Compiler/Compiler.cs` and pass its
 | Preserve the helper entry boundary | Verify the original request and exact reply after continuation. Reject substituted requests and computed helper arguments. |
 
 Run exact byte-verified archive CLI comparisons, focused generated compiler cases, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and whitespace checks. Compare prior test identities, repeat the new generated case three times and verify fixture cleanup. The scope needs no new dependency, syntax, registration or durability decision.
+
+### Verification results
+
+- Exact base `34ad2c8a4c36cfbfbdf0c7080a77c9bb20e3968d` passed four named first-reader controls. All four inline first-reader forms reported `DS2047`. Candidate `e1cd78b48312748c13d1b12278cc0d8ffec16b3f` (tree `52cf6d70953f9b827712532666c17dfcf892a039`) passed all eight. The 40-row matrix retained twelve negative probes on both revisions.
+- All 62 focused cases passed. Generated tests exercised both selection branches, typed first reader and writer refusal, first acquisition and cleanup precedence, immutable first-reader metadata used for second acquisition, and an optional second skip after mandatory first work. The fixture verified the original request and exact dispatcher reply and rejected nine invalid variants.
+- Standalone compiler passed 18 baseline and 634 feature cases (383 and 251), retained all 633 prior feature identities and passed three additional replays with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
+- The draft generated fixture was corrected to use the compiler's existing checked acquisition inputs before final execution. The compiler baseline passed before a Cloud reconnect. The unfinished feature verification resumed on the same exact archive with the original complementary filters.
+- Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
