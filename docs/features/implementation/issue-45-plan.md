@@ -3446,3 +3446,10 @@ Base `befebc7fcccc4f985e5cb0f3f2e6221ef521aadb` on `main`. A directly awaited sa
 | Preserve lexical scope and actor wait restrictions | Reject arithmetic and effectful settings, references to settings outside their arm, live Invoke and changed actor input. Keep two optional batches and global preparation followed by two batches rejected. |
 
 Use byte-verified external archives and SDK `11.0.100`. Run exact CLI probes, generated execution, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and whitespace checks. Repeat the new case three times and verify cleanup. Attempt local trusted isolation and its runtime failure and recovery pilot.
+
+### Verification results
+
+- Exact base `befebc7fcccc4f985e5cb0f3f2e6221ef521aadb` passed four inline or single-batch controls. All four arm-local settings forms reported `DS2047`. Candidate `5375d07aab731ca702811fa4cee36f6abab548a7` (tree `a8e5c942b841b4c059638fd44b6a6ef95eb27ac1`) passed all eight. The 40-row matrix retained twelve negative probes on both revisions.
+- All 72 focused cases passed. Generated tests exercised both optional batch positions and arm orders, mandatory work when skipping, acquisition and cleanup precedence, and typed reader refusal. The fixture verified the original request, exact dispatcher reply and eleven located rejections.
+- Standalone compiler passed 18 baseline and 644 feature cases (393 and 251), retained all 643 prior feature identities and passed three additional replays with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
+- Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
