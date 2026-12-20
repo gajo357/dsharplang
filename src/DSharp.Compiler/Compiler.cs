@@ -8463,6 +8463,9 @@ public static class Binder
             bool CompletedNamedBatch(IReadOnlyList<BoundStatement> statements, ISet<string> allowed) =>
                 ConsumeNamedBatch(statements, allowed)?.End == statements.Count;
 
+            static bool StartsWithInlineReaderSelection(IReadOnlyList<BoundStatement> statements) => statements is
+                [BoundLetStatement { Local: { Expression: BoundPropagation { Operand: BoundIf or BoundMatch } } }, ..];
+
             bool CompletedReaderBatches(IReadOnlyList<BoundStatement> statements, ISet<string> allowed,
                 bool isRelay = false, ISet<string>? requestData = null)
             {
@@ -8511,8 +8514,7 @@ public static class Binder
                     if (second is not { } last || last.End != statements.Count) return false;
                     requestData?.UnionWith(last.Values);
                 }
-                else if (named is null && !isRelay && statements[0] is not BoundLetStatement
-                    { Local: { Expression: BoundPropagation { Operand: BoundIf or BoundMatch } } }) return false;
+                else if (named is null && !isRelay && !StartsWithInlineReaderSelection(statements)) return false;
 
                 // Only a complete prefix contributes immutable values to the direct request.
                 requestData?.UnionWith(batch.Values);
@@ -8823,7 +8825,10 @@ public static class Binder
                 var allowed = helper.Parameters.Select(parameter => parameter.Name.Text).ToHashSet(StringComparer.Ordinal);
                 var statements = body.Block.Statements;
                 var namedFirst = ConsumeNamedBatch(statements, allowed);
-                if ((statements.Count != 0 || body.Block.Locals.Count != 0) && namedFirst?.End != statements.Count)
+                var inlineComplete = StartsWithInlineReaderSelection(statements) &&
+                    ConsumeInlineBatch(statements, allowed, 0)?.End == statements.Count;
+                if ((statements.Count != 0 || body.Block.Locals.Count != 0) &&
+                    namedFirst?.End != statements.Count && !inlineComplete)
                 {
                     bool CheckedOwnedLocal(BoundLetStatement binding) => binding.Local.Expression is { } initializer &&
                         DataType(binding.Local.Type) && CompletedOwnedBinding(initializer, allowed, allowBranchSequence: false);
