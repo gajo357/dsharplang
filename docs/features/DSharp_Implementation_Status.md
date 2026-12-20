@@ -892,6 +892,10 @@ For a direct Invoke or ordinary relay, an optional first batch may be skipped
 before a required second reader and its own writer loop. Generated tests cover
 both arm positions, a skipped acquisition that would fail, and release and
 refusal ordering. Bindings from the optional first reader stay in its arm.
+A directly awaited helper can also check pure per-item guards in either
+optional first arm when its fixed inline reader has released and supplied
+the writer loop's own list. Every continuing path still completes the
+independent second batch before Invoke uses the original request.
 A pure typed return guard can follow the completed or skipped first batch
 before either direct or relayed Invoke. Generated tests cover first-scope
 cleanup and refusal precedence. Continuing paths still prove the second
