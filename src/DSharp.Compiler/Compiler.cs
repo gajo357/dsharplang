@@ -8919,7 +8919,8 @@ public static class Binder
                         return statements.Count == next + 1 &&
                             statements[next] is BoundExpressionStatement { Expression: BoundFor secondBatch } &&
                             MaterializedLoopSource(secondBatch) is { } source && materialized.Contains(source) &&
-                            CompletedOwnedStatement(secondBatch, allowed);
+                            CompletedOwnedStatement(secondBatch, allowed,
+                                hasProvenReaderList: allowFixedReader && second.Local.Expression is BoundUsing);
                     }
 
                     const string error = "Actor helper requires checked owned work before Invoke.";

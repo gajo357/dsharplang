@@ -3583,3 +3583,45 @@ Use byte-verified external archives with SDK `11.0.100`. Run the exact CLI compa
 - All 76 focused cases passed. Generated tests exercised acquisition settings, empty data, reader and writer release precedence and typed guard refusal. The fixture verified the original request, exact dispatcher reply and nine located rejections.
 - Standalone compiler passed 18 baseline and 648 feature cases (396 and 252), retained all 647 prior feature identities and passed three additional replays with fixture cleanup. The feature reports were 511316 and 317451 bytes against the unchanged 512000-byte limit. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
 - Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Prepare items from a required second plain reader
+
+Base f6b8464ed596c0088acbeb732190c27255ead185 on main. A directly awaited
+same-actor helper can finish a first batch through its original named
+Result and then complete a second reader whose checked writer loop uses
+that second reader's own list. Exercise typed per-item refusal and
+immutable writer settings with a required second reader that returns
+data directly. [#45](https://github.com/gajo357/dsharplang/issues/45) [#739](https://github.com/gajo357/dsharplang/pull/739) [#745](https://github.com/gajo357/dsharplang/pull/745)
+
+1. Extend the existing second-stage ownership proof in
+   src/DSharp.Compiler/Compiler.cs so an already checked named first
+   batch can precede per-item preparation from a directly completed
+   second reader. Keep the first and second materialized lists distinct
+   and require checked writer work on continuing iterations.
+2. Add one generated regression in
+   tests/features/PlainReaderPreparationTests.cs and update
+   docs/features/DSharp_Implementation_Status.md from the evidence.
+   Keep existing assertions, the same-type Invoke request, and the
+   established immutable distinct-type request behavior.
+3. Prerequisites #17, #31, #39, #41, #43 and #44 are merged. The
+   change uses existing syntax, resource and public runtime contracts.
+
+| #45 criterion | Planned verification |
+| --- | --- |
+| Release before checking a reader's own items | Compare exact unprepared, Result and typed-request controls with prepared plain second-reader forms. Distinguish first batch faults and second reader cleanup from writer and Invoke effects. |
+| Preserve lifetime and checked continuations | Reject copied and substituted lists, impure settings, fabricated data, unbound locals, a live Invoke, missing writer work and an extra batch. |
+| Preserve typed refusal and unchanged Invoke | Execute successful and empty inputs, typed refusal before acquisition, failed acquisition with no cleanup, and cleanup precedence. Confirm the original request and exact dispatcher reply. |
+
+Run exact CLI probes, generated execution, bash .github/ai/bootstrap.sh,
+bash .github/ai/verify.sh, bash scripts/verify-compiler.sh,
+bash scripts/verify-runtime.sh and whitespace checks in byte-verified
+archives with SDK 11.0.100. Repeat the new test three times and verify
+fixture cleanup. Attempt trusted local isolation and runtime failure
+and recovery. Keep existing report and discovery limits.
+
+### Verification results
+
+- Exact base `f6b8464ed596c0088acbeb732190c27255ead185` passed four unprepared, single-reader, typed-request or Result-reader controls. All four prepared second plain-reader forms reported `DS2047`. Candidate `d38b6fef8bfb2012976a0b0ea3d9d9e28a1707c2` (tree `d96aac1bf0c62400ec97818d0ee1de628f157230`) passed all eight. The 40-row matrix retained twelve negative probes on both revisions.
+- All 77 focused cases passed. Generated execution verifies first-stage acquisition, writer and cleanup faults prevent later work, the second reader releases before guarded writer acquisition, and the original Invoke request and exact reply are preserved.
+- Standalone compiler passed 18 baseline and 649 feature cases (396 and 253), retained all 648 prior feature identities and passed three additional replays with fixture cleanup. The feature reports were 511316 and 318647 bytes against the unchanged 512000-byte limit. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
+- Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
