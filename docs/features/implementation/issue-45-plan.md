@@ -3453,3 +3453,38 @@ Use byte-verified external archives and SDK `11.0.100`. Run exact CLI probes, ge
 - All 72 focused cases passed. Generated tests exercised both optional batch positions and arm orders, mandatory work when skipping, acquisition and cleanup precedence, and typed reader refusal. The fixture verified the original request, exact dispatcher reply and eleven located rejections.
 - Standalone compiler passed 18 baseline and 644 feature cases (393 and 251), retained all 643 prior feature identities and passed three additional replays with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
 - Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Prepare items from a reader that returns an immutable list directly
+
+Base `036d8bb6a84fa5fa5a8464c7557cf6ab4d9914b5` on `main`. A directly awaited helper can materialize a
+single reader's plain immutable list and use it in an owned writer loop
+before Invoke. Pure item guards and writer settings work when that reader
+returns a Result. The equivalent guard, settings and combined forms
+report `DS2047` when the reader returns its immutable list directly.
+[#45](https://github.com/gajo357/dsharplang/issues/45) [#741](https://github.com/gajo357/dsharplang/pull/741)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, use the existing per-item proof
+   for a single fully checked reader that returns immutable data
+   directly. Require its own materialized writer-list source and a
+   checked writer on continuation.
+2. Add generated execution and rejection cases in
+   `tests/features/BatchWriterReleasedResultTests.cs` and update
+   `docs/features/DSharp_Implementation_Status.md` from the evidence.
+   Preserve the original same-type request, existing distinct typed
+   request support, and the stage and ownership checks.
+3. The merged prerequisites are #17, #31, #39, #41, #43 and #44. The
+   change uses existing syntax and runtime contracts.
+
+| #45 criterion | Planned verification |
+| --- | --- |
+| Release before using the reader's immutable data | Compare the plain and Result reader controls and execute guard, settings and combined forms. |
+| Preserve scope, early return and failure order | Check faults and cleanup before Invoke, typed guards before writer acquisition, per-item writer settings and the original request and reply. |
+| Preserve lifetime and list provenance | Reject copied or substituted lists, fabricated data, effectful preparation, a live wait, missing writer work and an unsupported subsequent batch. |
+
+Use byte-verified external archives and SDK `11.0.100`. Run exact CLI
+probes, generated execution, `bash .github/ai/bootstrap.sh`,
+`bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`,
+`bash scripts/verify-runtime.sh` and whitespace checks. Repeat the new
+case three times and verify cleanup. Attempt the trusted local isolated
+checks and runtime failure and recovery pilot. Keep the existing TRX
+size and discovery guards.
