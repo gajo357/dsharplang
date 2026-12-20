@@ -8920,7 +8920,7 @@ public static class Binder
                             statements[next] is BoundExpressionStatement { Expression: BoundFor secondBatch } &&
                             MaterializedLoopSource(secondBatch) is { } source && materialized.Contains(source) &&
                             CompletedOwnedStatement(secondBatch, allowed,
-                                hasProvenReaderList: (allowFixedReader || afterOptionalBatch) &&
+                                hasProvenReaderList: (first is not null || afterOptionalBatch) &&
                                     second.Local.Expression is BoundUsing);
                     }
 
