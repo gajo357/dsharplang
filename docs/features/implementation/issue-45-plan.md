@@ -3866,15 +3866,20 @@ helper can prepare writer items in its lone fixed-reader batch or in
 the second checked batch. Preparing the first batch's writer items
 when a second batch follows currently produces `DS2047`.
 
+The first trial also admitted two established early-return rejection
+fixtures. Scope this change to immutable first-writer settings. A
+loop-level early return from the first batch keeps its existing
+diagnostic when a second batch follows.
+
 ### Scope and steps
 
 - In `src/DSharp.Compiler/Compiler.cs`, use the completed fixed
-  reader's list proof for its first loop when the helper also checks
+  reader's list proof for immutable first-writer settings when the helper also checks
   a second batch. Continue to check the later reader and writer
   separately and require each loop's own materialized source.
 - In `tests/features/PlainReaderPreparationTests.cs`, execute first
   writer preparation after both plain and inline propagated fixed
-  reader forms, and verify the generated disposal, early refusal and
+  reader forms, and verify disposal, second-item refusal and
   exact Invoke behavior. Record results in this plan and status.
 
 ### Dependencies and acceptance
@@ -3883,12 +3888,12 @@ The merged #17 lifecycle, #41 async, and #43 and #44 interface decisions
 and the existing scoped ownership rules supply this behavior. #240
 owns fixture migration.
 
-- Pair exact base and candidate CLI checks for first-item guards and
+- Pair exact base and candidate CLI checks for immutable first-writer
   settings in plain and inline Result forms. Include the existing
   immutable typed Invoke request. Retain checks for aliases, reused
-  lists, live waits, effectful inputs, extra stages and changed requests.
-- Execute generated C# to verify a typed first-item refusal and first
-  acquisition, cleanup and writer failures prevent the second reader.
+  lists, live waits, effectful inputs, extra stages, early first-item returns and changed requests.
+- Execute generated C# to verify first acquisition, cleanup and writer faults
+  prevent the second reader, and a typed refusal stops a second writer.
   Check that first released metadata configures the next acquisition
   and the final Invoke awaits and forwards the exact reply.
 - Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
