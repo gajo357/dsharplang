@@ -8842,9 +8842,9 @@ public static class Binder
                         PureActorReturnGuard(guard.Expression, data)
                         ? next + 1 : next;
 
-                    bool CheckedInlineStage(IReadOnlyList<BoundStatement> stage, int start = 0)
+                    bool CheckedInlineStage(IReadOnlyList<BoundStatement> stage, int start = 0, bool afterOptionalBatch = false)
                     {
-                        var batch = StartsWithInlineReaderSelection(statements)
+                        var batch = afterOptionalBatch || StartsWithInlineReaderSelection(statements)
                             ? ConsumeInlineBatch(stage, allowed, start)
                             : ConsumeInlineSelectedBatch(stage, allowed, start);
                         return batch?.End == stage.Count;
@@ -8874,12 +8874,12 @@ public static class Binder
                     bool CheckedOptionalBatch(int next) => statements.Count > next &&
                         CompletedOptionalBatch(statements[next], allowed, CheckedBatchArm);
 
-                    bool CheckedSecondStage(int next, bool allowOptional = true)
+                    bool CheckedSecondStage(int next, bool afterOptionalBatch = false)
                     {
                         next = ConsumeReturnGuard(statements, ConsumePureData(statements, next, allowed), allowed);
-                        if (allowOptional && statements.Count == next + 1 && CheckedOptionalBatch(next)) return true;
+                        if (!afterOptionalBatch && statements.Count == next + 1 && CheckedOptionalBatch(next)) return true;
                         if (ConsumeNamedBatch(statements, allowed, next)?.End == statements.Count) return true;
-                        if (CheckedInlineStage(statements, next)) return true;
+                        if (CheckedInlineStage(statements, next, afterOptionalBatch)) return true;
                         if (statements.Count == next || statements[next] is not BoundLetStatement second ||
                             !CheckedOwnedLocal(second)) return false;
 
@@ -8904,7 +8904,7 @@ public static class Binder
                     }
                     else if (CheckedOptionalBatch(0))
                     {
-                        if (!CheckedSecondStage(1, allowOptional: false)) Fail("DS2047", helper.Name, error);
+                        if (!CheckedSecondStage(1, afterOptionalBatch: true)) Fail("DS2047", helper.Name, error);
                     }
                     else
                     {

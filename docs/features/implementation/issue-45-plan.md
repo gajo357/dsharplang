@@ -3259,3 +3259,45 @@ Run the exact byte-verified archive CLI matrix, generated compiler tests, `bash 
 - All 66 focused cases passed. Generated tests exercised both first-reader choices and optional arm positions, mandatory first work when skipping, fixed-reader release precedence and typed per-item refusal. The fixture verified the original request, exact dispatcher reply and nine located ownership rejections.
 - Standalone compiler passed 18 baseline and 638 feature cases (387 and 251), retained all 637 prior feature identities and passed three additional replays with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
 - Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Guard items in the required reader batch after an optional first batch
+
+Base `84dc602d84446a1607d1b1d3197f964237a0b4d5` on `main`. An awaited actor helper can already complete or
+skip an optional first reader batch before a required second reader.
+Direct Invoke accepts a pure per-item guard over the fixed second reader's
+inline Result. The equivalent helper reports `DS2047` in both optional
+arm positions and with either conditional or match in the first reader,
+even though its named and selected second-reader controls pass.
+[#45](https://github.com/gajo357/dsharplang/issues/45) [#735](https://github.com/gajo357/dsharplang/pull/735)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, allow the already checked
+   optional first batch to supply the preceding-stage proof for the
+   helper's required fixed inline second reader. Keep the second writer
+   loop on its own released data and require the second batch.
+2. Add an executed feature case in
+   `tests/features/BatchWriterReleasedResultTests.cs`. Record verified
+   behavior in `docs/features/DSharp_Implementation_Status.md`. Reuse
+   existing syntax and runtime contracts. No public decision is needed.
+3. Keep previous rejection assertions. The Result, lifetime, loop,
+   async and interface prerequisites #17, #31, #39, #41, #43 and #44
+   are merged.
+
+| #45 criterion | Planned verification |
+| --- | --- |
+| Scope reader ownership across optional and required work | Compile both first-arm positions and both selectors with exact control and rejection probes. Execute runs and skips and show that a skipped first scope does not skip the required second batch. |
+| Release before using immutable data or returning a typed refusal | Execute continuing Invoke, typed refusals, both stages' fault precedence and failures that must prevent later acquisition. Verify original Invoke request and reply. |
+| Reject unsupported lifetimes and aliases | Reject first-arm locals outside their arm, aliases, fabricated Results, live waits, impure guards, changed helper input and two optional batches. |
+
+Use byte-verified external archives and pinned SDK `11.0.100`. Run the
+exact CLI matrix, generated execution, `bash .github/ai/bootstrap.sh`,
+`bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`,
+`bash scripts/verify-runtime.sh` and whitespace checks. Repeat the new
+case three times and verify cleanup. Attempt the trusted local isolated
+checks and runtime failure and recovery pilot.
+
+### Verification results
+
+- Exact base `84dc602d84446a1607d1b1d3197f964237a0b4d5` accepted four direct, named or selected controls and rejected four guarded helper forms after an optional first batch with `DS2047`. Candidate `a987d69c81bf10aeeeb624e0cad1bce638a88df0` (tree `e283df086ee9bdefb791e0015b471c20c33a3059`) accepted all eight forms. The 40-row matrix retained all twelve rejection probes on both versions, including the out-of-scope iteration binding.
+- All 67 focused tests passed. The generated regression covers 20 continuing Invokes, 28 typed guard, reader or writer refusals, 52 fault paths and nine located rejection cases. Each reader releases before its result feeds its own writers. First-stage refusal or fault prevents second-stage acquisition. Successful Invokes receive the original request and return the exact dispatcher reply.
+- Standalone compiler passed 18 baseline and 639 feature cases (388 and 251), retained all 638 prior feature identities and passed the new case three more times with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities in a fresh byte-verified archive with the original allocation threshold.
+- Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
