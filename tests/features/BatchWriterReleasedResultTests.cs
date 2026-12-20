@@ -5371,8 +5371,7 @@ public sealed class BatchWriterReleasedResultTests
                 }
             }
             """;
-        const string divisor = "if message.second == 85 { 2147483647 + message.first } " +
-            "else { if marker == 2 && message.second == 83 { 0 } else { message.readOpen } }";
+        const string divisor = "if marker == 2 && message.second == 83 { 0 } else { message.readOpen }";
         const string cleanup = "if message.second == 84 { 1 } else { message.readCleanup }";
         const string settings = "let divisor = " + divisor + "\nlet cleanup = " + cleanup;
         const string primary = "using reader = openBatchReader(divisor, cleanup)" +
@@ -5423,6 +5422,7 @@ public sealed class BatchWriterReleasedResultTests
         string[] rejected =
         [
             Caller("Bad", preparation: "let divisor = identity(message.readOpen)\nlet cleanup = message.readCleanup"),
+            Caller("Bad", preparation: "let divisor = 2147483647 + message.first\nlet cleanup = message.readCleanup"),
             Caller("Bad", read: fixedRead + "\nlet alias = items", source: "alias"),
             Caller("Bad", read: namedRead.Replace("let items = outcome?",
                 "let alias = outcome\nlet items = alias?", StringComparison.Ordinal)),
@@ -5445,7 +5445,6 @@ public sealed class BatchWriterReleasedResultTests
             await Refuse(handle, Request(first: 2, second: 80, decline: 80));
             await Reject<DivideByZeroException>(handle, Request(second: 83, readCleanup: 1));
             await Reject<OverflowException>(handle, Request(second: 84, writerOpen: 0));
-            await Reject<OverflowException>(handle, Request(first: 1, second: 85, readOpen: 0));
             await Reject<OverflowException>(handle, Request(first: 2, second: 80, decline: 80, writerCleanup: 1));
             await Reject<OverflowException>(handle, Request(readOpen: -1, readCleanup: 1, writerOpen: 0));
 

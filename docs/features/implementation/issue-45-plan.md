@@ -3413,7 +3413,7 @@ reader before its writer loop and final Invoke.
 
 | #45 criterion | Planned verification |
 | --- | --- |
-| Compute acquisition settings before entering a checked scope | Compare the fixed, named and selected forms against equivalent inline controls. Execute normal and faulting preparation and prove failed acquisition releases nothing. |
+| Compute acquisition settings before entering a checked scope | Compare the fixed, named and selected forms against equivalent inline controls. Execute selected acquisition and cleanup settings, prove failed acquisition releases nothing, and preserve the existing restriction on checked arithmetic in these settings. |
 | Preserve release and ownership through writer work and Invoke | Exercise typed refusal and failure order, immutable data, the owned list and exact original Invoke request and reply. |
 | Preserve unsupported-boundary diagnostics | Reject effectful settings, out-of-scope items, aliases, a live wait, replacement input, fabricated data and preparation without one complete batch. |
 
