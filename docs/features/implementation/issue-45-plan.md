@@ -3495,3 +3495,26 @@ size and discovery guards.
 - All 73 focused tests passed. The generated regression executes pure guards, writer settings and both together after the plain reader releases. It checks that typed refusal prevents a writer acquisition, verifies failure precedence and the original Invoke request and reply, and compiles a previously valid distinct typed request.
 - Standalone compiler passed 18 baseline and 645 feature cases (394 and 251), retained all 644 prior feature identities and passed the new case three more times with fixture cleanup. The first feature report was 508867 bytes against the unchanged 512000-byte limit. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities in a fresh byte-verified archive with the original allocation threshold.
 - Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Prepare items from a plain reader in an optional helper arm
+
+Base `321a8ec4ca3727ca73bb31ec20c1dde18a658b55` on `main`. A directly awaited helper can prepare items after a plain reader releases in a single required batch. A plain reader can also run in an optional arm when its loop immediately writes. The landed compiler reports `DS2047` for pure guards and writer settings in that optional loop, although the equivalent Result-reader and unprepared controls compile. [#45](https://github.com/gajo357/dsharplang/issues/45) [#742](https://github.com/gajo357/dsharplang/pull/742)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, let a completed plain reader prove its own list to the existing per-item checks in the optional arm. Keep the existing proof that the reader owns its loop input and each continuing iteration has checked writer work.
+2. Add one generated case in `tests/features/BatchWriterReleasedResultTests.cs` and update `docs/features/DSharp_Implementation_Status.md` from observed results. Keep the required other batch, empty opposite arm, exact original Invoke request, and existing test assertions.
+3. Prerequisites #17, #31, #39, #41, #43 and #44 are merged. This work uses existing syntax and runtime contracts. No public contract decision is needed.
+
+| #45 criterion | Planned verification |
+| --- | --- |
+| Release before per-item guard or writer settings | Compare the fixed plain and Result-reader controls. Execute pure guards and immutable settings in either optional position before a checked writer. |
+| Preserve mandatory work, refusal, and cleanup order | Execute skipped arms with failing optional inputs, mandatory-stage faults, typed guard refusal and release precedence. Check the exact original Invoke request and reply. |
+| Keep data and waits within checked lifetimes | Reject aliases, fabricated and cross-source lists, impure preparation, live waits, missing writers, two optional batches and unsupported unselected sequences. Check lexical scope and unchanged helper input. |
+
+Use byte-verified external archives and SDK `11.0.100`. Run the exact CLI matrix, generated execution, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and whitespace checks. Repeat the new case three times and verify cleanup. Attempt trusted local isolation and its runtime failure and recovery pilot. Keep the existing report size and discovery safeguards.
+
+### Verification results
+
+- Exact base `321a8ec4ca3727ca73bb31ec20c1dde18a658b55` passed four unprepared, Result-reader or single-batch controls. All four prepared optional plain-reader forms reported `DS2047`. Candidate `f0bd221a5bc13abe45d8e672c568d8c58f3851c0` (tree `44dd99bdf852ab47267d04b519630ace1e8ef9c7`) passed all eight. The 40-row matrix retained twelve negative probes on both revisions.
+- All 74 focused cases passed. Generated tests exercised both optional batch positions and arm orders, mandatory work when skipping, acquisition and cleanup precedence, and typed guard and writer refusal. The fixture verified the original request, exact dispatcher reply and eleven located rejections.
+- Standalone compiler passed 18 baseline and 646 feature cases (395 and 251), retained all 645 prior feature identities and passed three additional replays with fixture cleanup. The first feature report was 510123 bytes against the unchanged 512000-byte limit. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
+- Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
