@@ -4855,6 +4855,147 @@ public sealed class BatchWriterReleasedResultTests
         await AssertGeneratedExecution(compiled, path, ["ConditionalElse", "ConditionalThen", "MatchElse", "MatchThen"], checks);
     }
 
+    [Fact]
+    public async Task HelperGuardsFixedSecondItemsAfterAnOptionalFirstBatch()
+    {
+        const string path = "helper-optional-first-required-item-guard.ds";
+        const string reader = """
+
+            resource BatchReader(seed: int, cleanup: int) {
+                async read(first: int, second: int, refusal: string): Result<List<int>, string> {
+                    if seed < 0 { Error(refusal) }
+                    else {
+                        let items: List<int> = if seed == 0 { [] } else { [await later(first), second] }
+                        Success(items)
+                    }
+                }
+                async release(): Unit {
+                    let checked = 2147483647 + await later(cleanup)
+                    ()
+                }
+            }
+            fn openBatchReader(divisor: int, cleanup: int): BatchReader { BatchReader(84 / divisor, cleanup) }
+            fn fabricatedList(): Result<List<int>, string> { Success([1]) }
+            fn readerDeclined(result: Result<int, string>, expected: string): bool {
+                match result {
+                    Success(_) => false
+                    Error(reason) => reason == expected
+                }
+            }
+            """;
+        const string primary = """
+            using reader = openBatchReader(
+                if message.second == 71 || message.second == 72 { message.first } else { 1 },
+                if message.second == 72 { 1 } else { 0 }) { await reader.read(2, 3, "first reader refused") }
+            """;
+        const string alternate = "using reader = openBatchReader(if message.first == 74 { 0 } else { 2 }, 0)" +
+            " { await reader.read(3, 2, \"first reader refused\") }";
+        const string second = "using reader = openBatchReader(message.readOpen, message.readCleanup)" +
+            " { await reader.read(message.first, message.second, \"second reader refused\") }";
+        const string firstWriter = "(using writer = openWriter(if message.second == 76 { 0 } else { 1 }, if message.second == 77 { 1 } else { 0 })" +
+            " { await writer.put(item, if message.second == 78 { item } else { 0 }) })?";
+        const string fixedInline = "let items = (" + second + ")?";
+        const string namedSecond = "let outcome = " + second + "\nlet items = outcome?";
+        const string guard = "if refuseItem { return Error(\"writer declined\") } else { () }";
+        var conditional = "let firstItems = (if message.second == 73 { " + alternate + " } else { " + primary + " })?";
+        var matched = $$"""
+            let firstItems = (match message.second {
+                choice when choice == 73 => {{alternate}}
+                _ => {{primary}}
+            })?
+            """;
+
+        static string Body(string first, bool runInThen, string read, string source, string itemGuard, string writer,
+            bool secondIsOptional)
+        {
+            var firstBatch = first + "\n" + Batch(firstWriter, "firstItems");
+            var optional = runInThen ? "if message.first != 4 {\n" + firstBatch + "\n} else { () }"
+                : "if message.first == 4 { () } else {\n" + firstBatch + "\n}";
+            var secondBatch = $$"""
+                {{read}}
+                for item in {{source}} {
+                    let refuseItem = message.second == 80 && item == message.decline
+                    {{itemGuard}}
+                    {{writer}}
+                }
+                """;
+            if (secondIsOptional) secondBatch = "if message.second != 84 {\n" + secondBatch + "\n} else { () }";
+            return optional + "\n" + secondBatch + "\n" + Invoke;
+        }
+
+        static string HelperBody(string name, string first, bool runInThen = false, string read = fixedInline,
+            string source = "items", string itemGuard = guard, string writer = Outside, bool secondIsOptional = false) => $$"""
+
+            actor {{name}} {
+                async finish(marker: int, message: Request): Result<int, string> {
+                    {{Body(first, runInThen, read, source, itemGuard, writer, secondIsOptional)}}
+                }
+                Handle(message: Request): Result<int, string> { await finish(2, message) }
+            }
+            """;
+
+        var module = Module + reader;
+        var direct = "\nactor DirectControl { Handle(message: Request): Result<int, string> {\n" +
+            Body(conditional, false, fixedInline, "items", guard, Outside, false) + "\n} }";
+        var controls = DSharpCompiler.Compile(module + direct + HelperBody("NamedControl", matched, runInThen: true,
+            read: namedSecond), path);
+        Assert.True(controls.CSharp is not null && controls.Diagnostics.Count == 0,
+            $"Expected the direct and named required reader controls: {string.Join("; ", controls.Diagnostics)}");
+        var compiled = DSharpCompiler.Compile(module + HelperBody("OptionalConditionalElse", conditional) +
+            HelperBody("OptionalConditionalThen", conditional, runInThen: true) + HelperBody("OptionalMatchElse", matched) +
+            HelperBody("OptionalMatchThen", matched, runInThen: true), path);
+        Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+            $"Expected a guarded required reader after either optional first batch arm: {string.Join("; ", compiled.Diagnostics)}");
+
+        string[] rejected =
+        [
+            HelperBody("Bad", conditional, read: fixedInline + "\nlet copied = items", source: "copied"),
+            HelperBody("Bad", matched, read: namedSecond.Replace("let items = outcome?",
+                "let copied = outcome\nlet items = copied?", StringComparison.Ordinal)),
+            HelperBody("Bad", conditional, runInThen: true, read: "let items = fabricatedList()?"),
+            HelperBody("Bad", matched, read: fixedInline.Replace("reader.read(message.first,",
+                "reader.read((" + Invoke + ")?,", StringComparison.Ordinal)),
+            HelperBody("Bad", conditional, runInThen: true, itemGuard: guard.Replace("if refuseItem",
+                "if identity(message.decline) == item", StringComparison.Ordinal)),
+            HelperBody("Bad", matched, writer: "()"),
+            HelperBody("Bad", conditional, secondIsOptional: true),
+            HelperBody("Bad", matched).Replace("await finish(2, message)",
+                "await finish(2, message with { first = 0 })", StringComparison.Ordinal)
+        ];
+        AssertOwnershipErrors(module, path, rejected);
+        var escaped = DSharpCompiler.Compile(module + HelperBody("Escaped", conditional, source: "firstItems"), path);
+        Assert.True(escaped.CSharp is null && escaped.Diagnostics.Any(diagnostic => diagnostic.Code == "DS2007" && diagnostic.Path == path),
+            $"Expected the optional first reader's list to stay in its arm: {string.Join("; ", escaped.Diagnostics)}");
+
+        const string checks = """
+            await Accept(handle, Request(first: 4, second: 76));
+            await Accept(handle, Request(second: 73));
+            await Accept(handle, Request(first: 2, second: 80, decline: 7));
+            await Refuse(handle, Request(first: 4, second: 80, decline: 4, writerOpen: 0, writerCleanup: 1));
+            await Refuse(handle, Request(first: 2, second: 80, decline: 80));
+            await Refuse(handle, Request(second: 78, readOpen: 0));
+            await Reject<DivideByZeroException>(handle, Request(first: 4, second: 77, readOpen: 0, readCleanup: 1));
+            await Reject<OverflowException>(handle, Request(first: 4, second: 80, decline: 4, readCleanup: 1, writerOpen: 0));
+            await Reject<OverflowException>(handle, Request(first: 2, second: 80, decline: 80, writerCleanup: 1));
+            await Reject<DivideByZeroException>(handle, Request(second: 76, readCleanup: 1));
+            await Reject<OverflowException>(handle, Request(second: 77, readOpen: 0));
+            await Reject<DivideByZeroException>(handle, Request(first: 74, second: 73, readCleanup: 1));
+            await Reject<OverflowException>(handle, Request(first: -1, second: 72, readOpen: 0));
+            foreach (var (request, reason) in new[] {
+                (Request(first: -1, second: 71, readOpen: 0), "first reader refused"),
+                (Request(first: 4, second: 77, readOpen: -1, writerOpen: 0), "second reader refused") })
+            {
+                var dispatcher = new Dispatcher(request);
+                var pending = Start(handle, request, dispatcher);
+                await pending.WaitAsync(Timeout);
+                Require(dispatcher.Calls == 0 && (bool)Call("readerDeclined", Result(pending), reason),
+                    "a reader refusal must complete release and prevent later work");
+            }
+            """;
+        await AssertGeneratedExecution(compiled, path,
+            ["OptionalConditionalElse", "OptionalConditionalThen", "OptionalMatchElse", "OptionalMatchThen"], checks);
+    }
+
     private static void AssertOwnershipErrors(string module, string path, string[] rejected)
     {
         foreach (var source in rejected)
