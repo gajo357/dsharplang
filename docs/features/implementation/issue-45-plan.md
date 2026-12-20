@@ -3113,3 +3113,17 @@ verifiers and runtime failure and recovery pilot.
 - All 61 focused tests passed. The generated regression covers 18 continuing Invokes, 16 typed reader or writer refusals, 44 fault paths and ten located ownership rejections. The selected reader releases before its result is propagated and can fault before a writer opens. An optional skip avoids would-fail reader and writer acquisition. Successful Invokes receive the original request and return the exact dispatcher reply.
 - Standalone compiler passed 18 baseline and 633 feature cases (382 and 251), retained all 632 prior feature identities and passed the new case three more times with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities in a fresh byte-verified archive with the original allocation threshold.
 - Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Continue an awaited helper after its first inline selected reader batch
+
+Base `34ad2c8a4c36cfbfbdf0c7080a77c9bb20e3968d` on `main`. A directly awaited same-actor helper can finish an inline conditional or exhaustive match-selected reader as its only batch, or run it as the second batch. The same helper can start with a named selected reader before a required or optional second batch. Propagating that first selected reader inline currently reports `DS2047` for all four equivalent forms. [#45](https://github.com/gajo357/dsharplang/issues/45) [#730](https://github.com/gajo357/dsharplang/pull/730)
+
+Reuse the existing batch proof in `src/DSharp.Compiler/Compiler.cs` and pass its end and verified immutable values through the existing second-stage proof. A second writer still uses its own released reader list. The original helper request, lexical bindings and live-wait rules continue to apply. Add generated execution and diagnostic coverage in `tests/features/BatchWriterReleasedResultTests.cs` and record the tested behavior in the implementation status. Prerequisites #17, #31, #39, #41, #43 and #44 are complete. The change uses existing syntax and the existing resource contract.
+
+| #45 criterion | Planned verification |
+| --- | --- |
+| Release the selected first reader and finish its writers before the next stage | Compare four named controls with four corresponding inline helper forms. Execute both selection paths, first acquisition and writer failures, first typed refusal and release precedence. |
+| Preserve independent second ownership | Exercise successful required and selected second batches and a skip after mandatory first work. Reject copied or reused lists, fabricated first reader work, unsafe guards and live invocation in the reader. |
+| Preserve the helper entry boundary | Verify the original request and exact reply after continuation. Reject substituted requests and computed helper arguments. |
+
+Run exact byte-verified archive CLI comparisons, focused generated compiler cases, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and whitespace checks. Compare prior test identities, repeat the new generated case three times and verify fixture cleanup. The scope needs no new dependency, syntax, registration or durability decision.
