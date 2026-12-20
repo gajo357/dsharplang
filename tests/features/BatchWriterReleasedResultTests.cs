@@ -5458,6 +5458,127 @@ public sealed class BatchWriterReleasedResultTests
         await AssertGeneratedExecution(compiled, path, ["PreparedFixed", "PreparedNamed", "PreparedSelected"], checks);
     }
 
+    [Fact]
+    public async Task HelperKeepsAcquisitionSettingsInTheOptionalBatchArm()
+    {
+        const string path = "helper-optional-arm-reader-settings.ds";
+        const string reader = """
+
+            resource OptionalBatchReader(seed: int, cleanup: int) {
+                async read(first: int, second: int): Result<List<int>, string> {
+                    if seed < 0 { Error("reader refused") }
+                    else {
+                        let items: List<int> = if seed == 0 { [] } else { [await later(first), second] }
+                        Success(items)
+                    }
+                }
+                async release(): Unit {
+                    let checked = 2147483647 + await later(cleanup)
+                    ()
+                }
+            }
+            fn openBatchReader(divisor: int, cleanup: int): OptionalBatchReader { OptionalBatchReader(84 / divisor, cleanup) }
+            fn fabricatedList(): Result<List<int>, string> { Success([1]) }
+            fn readerRefused(result: Result<int, string>): bool {
+                match result {
+                    Success(_) => false
+                    Error(reason) => reason == "reader refused"
+                }
+            }
+            """;
+        const string required = """
+            let requiredOutcome = using reader = openBatchReader(1, 0) { await reader.read(2, 3) }
+            let requiredItems = requiredOutcome?
+            for item in requiredItems {
+                (using writer = openWriter(if message.second == 84 { 0 } else { 1 }, 0) { await writer.put(item, 0) })?
+            }
+            """;
+        const string settings = """
+            let opening = if marker == 2 && message.second == 83 { 0 } else { message.readOpen }
+            let cleanup = if message.second == 82 { 1 } else { message.readCleanup }
+            """;
+        const string scope = "using reader = openBatchReader(opening, cleanup) { await reader.read(message.first, message.second) }";
+        const string inlineScope = "using reader = openBatchReader(if marker == 2 && message.second == 83 { 0 } else { message.readOpen }, " +
+            "if message.second == 82 { 1 } else { message.readCleanup }) { await reader.read(message.first, message.second) }";
+        const string fixedRead = "let items = (" + scope + ")?";
+        const string namedRead = "let outcome = " + scope + "\nlet items = outcome?";
+
+        static string Caller(string name, bool optionalFirst = false, bool inThen = true,
+            string prepare = settings, string read = fixedRead, string source = "items",
+            string writer = Outside, bool bothOptional = false)
+        {
+            var batch = prepare + "\n" + read + "\n" + Batch(writer, source);
+            var optional = inThen ? "if message.first != 4 {\n" + batch + "\n} else { () }"
+                : "if message.first == 4 { () } else {\n" + batch + "\n}";
+            var other = bothOptional ? "if message.second != 8 {\n" + required + "\n} else { () }" : required;
+            var stages = optionalFirst ? optional + "\n" + other : other + "\n" + optional;
+            return $$"""
+
+                actor {{name}} {
+                    async finish(marker: int, message: Request): Result<int, string> {
+                        {{stages}}
+                        {{Invoke}}
+                    }
+                    Handle(message: Request): Result<int, string> { await finish(2, message) }
+                }
+                """;
+        }
+
+        var selected = "let items = (if message.second == 73 { " + scope.Replace("message.first, message.second",
+            "message.second, message.first", StringComparison.Ordinal) + " } else { " + scope + " })?";
+        var module = Module + reader;
+        var controls = DSharpCompiler.Compile(module + Caller("InlineFirst", optionalFirst: true, prepare: "",
+            read: "let items = (" + inlineScope + ")?") + Caller("InlineSecond", prepare: "",
+            read: "let outcome = " + inlineScope + "\nlet items = outcome?"), path);
+        Assert.True(controls.CSharp is not null && controls.Diagnostics.Count == 0,
+            $"Expected equivalent inline settings in either batch position: {string.Join("; ", controls.Diagnostics)}");
+        var compiled = DSharpCompiler.Compile(module + Caller("FixedFirst", optionalFirst: true) +
+            Caller("NamedFirst", optionalFirst: true, inThen: false, read: namedRead) + Caller("FixedSecond") +
+            Caller("SelectedSecond", inThen: false, read: selected), path);
+        Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+            $"Expected immutable settings within each optional arm: {string.Join("; ", compiled.Diagnostics)}");
+
+        string[] rejected =
+        [
+            Caller("Bad", prepare: "let opening = 2147483647 + message.first\nlet cleanup = message.readCleanup"),
+            Caller("Bad", optionalFirst: true, prepare: settings.Replace("message.readCleanup", "identity(message.readCleanup)",
+                StringComparison.Ordinal)),
+            Caller("Bad", read: fixedRead + "\nlet copied = items", source: "copied"),
+            Caller("Bad", source: "requiredItems"),
+            Caller("Bad", read: namedRead.Replace("let items = outcome?", "let copied = outcome\nlet items = copied?",
+                StringComparison.Ordinal)),
+            Caller("Bad", read: "let items = fabricatedList()?"),
+            Caller("Bad", read: fixedRead.Replace("reader.read(message.first,", "reader.read((" + Invoke + ")?,", StringComparison.Ordinal)),
+            Caller("Bad", writer: "()"),
+            Caller("Bad", optionalFirst: true, bothOptional: true),
+            Caller("Bad").Replace(Invoke, "await Invoke<Worker>(message with { first = 0 })", StringComparison.Ordinal)
+        ];
+        AssertOwnershipErrors(module, path, rejected);
+        var escaped = DSharpCompiler.Compile(module + Caller("Escaped").Replace(Invoke,
+            "let escaped = opening\n" + Invoke, StringComparison.Ordinal), path);
+        Assert.True(escaped.CSharp is null && escaped.Diagnostics.Any(diagnostic => diagnostic.Code == "DS2007" && diagnostic.Path == path),
+            $"Expected optional acquisition settings to remain in their own arm: {string.Join("; ", escaped.Diagnostics)}");
+
+        const string checks = """
+            await Accept(handle, Request(second: 73));
+            await Accept(handle, Request(first: 4, second: 83, readOpen: 0, readCleanup: 1, writerOpen: 0));
+            await Reject<DivideByZeroException>(handle, Request(first: 4, second: 84, readOpen: 0));
+            await Reject<DivideByZeroException>(handle, Request(second: 83, readCleanup: 1));
+            await Reject<OverflowException>(handle, Request(second: 82, writerOpen: 0));
+            if (name == names[0] || name == names[1])
+                await Reject<OverflowException>(handle, Request(second: 84, readCleanup: 1));
+            else
+                await Reject<DivideByZeroException>(handle, Request(second: 84, readCleanup: 1));
+            var refusal = Request(readOpen: -1, writerOpen: 0);
+            var dispatcher = new Dispatcher(refusal);
+            var pending = Start(handle, refusal, dispatcher);
+            await pending.WaitAsync(Timeout);
+            Require(dispatcher.Calls == 0 && (bool)Call("readerRefused", Result(pending)),
+                "reader refusal must complete release before preventing its writers and Invoke");
+            """;
+        await AssertGeneratedExecution(compiled, path, ["FixedFirst", "NamedFirst", "FixedSecond", "SelectedSecond"], checks);
+    }
+
     private static void AssertOwnershipErrors(string module, string path, string[] rejected)
     {
         foreach (var source in rejected)

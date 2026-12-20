@@ -8851,11 +8851,12 @@ public static class Binder
                         PureActorReturnGuard(guard.Expression, data)
                         ? next + 1 : next;
 
-                    bool CheckedInlineStage(IReadOnlyList<BoundStatement> stage, int start = 0, bool allowFixedReader = false)
+                    bool CheckedInlineStage(IReadOnlyList<BoundStatement> stage, ISet<string> inputs, int start = 0,
+                        bool allowFixedReader = false)
                     {
                         var batch = allowFixedReader || StartsWithInlineReaderSelection(statements)
-                            ? ConsumeInlineBatch(stage, allowed, start)
-                            : ConsumeInlineSelectedBatch(stage, allowed, start);
+                            ? ConsumeInlineBatch(stage, inputs, start)
+                            : ConsumeInlineSelectedBatch(stage, inputs, start);
                         return batch?.End == stage.Count;
                     }
 
@@ -8866,11 +8867,16 @@ public static class Binder
                             return false;
 
                         BoundStatement[] armStatements = [.. arm.Statements, new BoundExpressionStatement(loop)];
-                        if (CheckedInlineStage(armStatements, allowFixedReader: allowFixedReader)) return true;
+                        // Leading settings are available only to this arm's checked batch.
+                        var armData = new HashSet<string>(allowed, StringComparer.Ordinal);
+                        var armReaderStart = ConsumePureData(armStatements, 0, armData);
+                        if (CheckedInlineStage(armStatements, armData, armReaderStart, allowFixedReader)) return true;
+                        if (armReaderStart != 0)
+                            return ConsumeNamedBatch(armStatements, armData, armReaderStart)?.End == armStatements.Length;
                         if (!CheckedOwnedLocal(reader)) return false;
                         if (CompletedNamedBatch(armStatements, allowed)) return true;
 
-                        var armData = new HashSet<string>(allowed, StringComparer.Ordinal) { reader.Local.Name };
+                        armData.Add(reader.Local.Name);
                         var armSources = new HashSet<string>(StringComparer.Ordinal) { reader.Local.Name };
                         var afterProjections = ConsumeMaterializedProjections(arm.Statements, 1, armData, armSources);
                         var afterData = ConsumePureData(arm.Statements, afterProjections, armData);
@@ -8889,7 +8895,7 @@ public static class Binder
                         if (!afterOptionalBatch && statements.Count == next + 1 &&
                             CheckedOptionalBatch(next, allowFixedReader)) return true;
                         if (ConsumeNamedBatch(statements, allowed, next)?.End == statements.Count) return true;
-                        if (CheckedInlineStage(statements, next, allowFixedReader || afterOptionalBatch)) return true;
+                        if (CheckedInlineStage(statements, allowed, next, allowFixedReader || afterOptionalBatch)) return true;
                         if (statements.Count == next || statements[next] is not BoundLetStatement second ||
                             !CheckedOwnedLocal(second)) return false;
 
