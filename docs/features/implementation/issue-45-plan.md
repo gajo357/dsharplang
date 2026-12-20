@@ -3802,3 +3802,37 @@ the decisions for this proof. #240 owns the separate fixture migration.
   517 feature cases with all prior identities.
 - Bootstrap, whitespace, documentation (260 files and 683 local links),
   and all 130 trusted automation checks passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Prepare a second plain reader after a fixed reader Result
+
+Base 16c0e80260faa436433c3ee42f5bdf9be0688828 on main. A directly awaited
+same-actor helper can propagate a fixed first reader's Result inline,
+complete the first writers, and run a second plain reader and its
+unprepared writers. It reports DS2047 when the second loop adds pure
+per-item guards or immutable writer settings, even though both readers
+release before either loop consumes its own list. [#45](https://github.com/gajo357/dsharplang/issues/45) [#746](https://github.com/gajo357/dsharplang/pull/746) [#749](https://github.com/gajo357/dsharplang/pull/749)
+
+1. In src/DSharp.Compiler/Compiler.cs, extend the existing checked
+   fixed first-batch proof to the inline Result form when its first
+   loop has completed. Reuse the existing second plain-reader proof,
+   tying each loop to its own released data.
+2. Add one generated regression in tests/features/PlainReaderPreparationTests.cs
+   and record exact verified behavior in docs/features/DSharp_Implementation_Status.md.
+   Preserve existing assertions, original same-type Invoke input, and
+   the established immutable distinct-type request behavior.
+3. The Result, lifetime, loop, async and interface prerequisites
+   #17, #31, #39, #41, #43 and #44 are merged. This uses existing
+   syntax, resource and runtime contracts.
+
+| #45 criterion | Planned verification |
+| --- | --- |
+| Release before using immutable reader data | Compare exact plain and Result controls with prepared second-reader forms after the fixed inline Result. Execute first and second faults and verify cleanup precedes writers or refusal. |
+| Preserve first Result refusal and required work | A typed refusal from the released first scope prevents first writers, second acquisition and Invoke. First writer faults prevent the second acquisition. |
+| Keep each batch's checked ownership | Reject copied or substituted lists, effectful settings, unbound locals, fabricated data, live Invoke, missing writer work and a third batch. |
+
+Run exact CLI probes, generated execution, bash .github/ai/bootstrap.sh,
+bash .github/ai/verify.sh, bash scripts/verify-compiler.sh,
+bash scripts/verify-runtime.sh and whitespace checks in byte-verified
+archives with SDK 11.0.100. Repeat the added case three times and check
+fixture cleanup. Attempt local trusted isolation and runtime failure
+and recovery. Keep existing report and discovery limits.
