@@ -3488,3 +3488,10 @@ probes, generated execution, `bash .github/ai/bootstrap.sh`,
 case three times and verify cleanup. Attempt the trusted local isolated
 checks and runtime failure and recovery pilot. Keep the existing TRX
 size and discovery guards.
+
+### Verification results
+
+- Exact base `036d8bb6a84fa5fa5a8464c7557cf6ab4d9914b5` accepted five unprepared, typed-request or Result-reader controls and rejected three prepared plain-reader forms with `DS2047`. Candidate `8154c8ee02dae3da28a1d46c2823200b393091ff` (tree `1358accacd9abc169ac711de8f77f842997011ad`) accepted all eight forms. The 40-row matrix retained all twelve rejection probes on both versions, including the out-of-scope iteration binding.
+- All 73 focused tests passed. The generated regression executes pure guards, writer settings and both together after the plain reader releases. It checks that typed refusal prevents a writer acquisition, verifies failure precedence and the original Invoke request and reply, and compiles a previously valid distinct typed request.
+- Standalone compiler passed 18 baseline and 645 feature cases (394 and 251), retained all 644 prior feature identities and passed the new case three more times with fixture cleanup. The first feature report was 508867 bytes against the unchanged 512000-byte limit. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities in a fresh byte-verified archive with the original allocation threshold.
+- Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
