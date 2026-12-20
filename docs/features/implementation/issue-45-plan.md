@@ -3430,3 +3430,19 @@ checks and the runtime failure and recovery pilot.
 - All 71 focused tests passed. The generated regression executes fixed, named and selected readers with leading settings. It checks evaluation before acquisition, cleanup before writers, typed refusal and the original Invoke request and reply.
 - Standalone compiler passed 18 baseline and 643 feature cases (392 and 251), retained all 642 prior feature identities and passed the new case three more times with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities in a fresh byte-verified archive with the original allocation threshold.
 - Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Prepare acquisition settings inside an optional helper batch
+
+Base `befebc7fcccc4f985e5cb0f3f2e6221ef521aadb` on `main`. A directly awaited same-actor helper can pass acquisition settings inline in an optional reader batch. It can also name immutable settings before a single required batch. The exact landed compiler reports `DS2047` for four equivalent forms that bind those settings inside the optional arm before its reader and writers. [#45](https://github.com/gajo357/dsharplang/issues/45) [#740](https://github.com/gajo357/dsharplang/pull/740)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, check leading pure immutable bindings in the optional arm's own data set. Reuse the checked inline and named reader proofs for the complete remainder of the arm. The reader's own released list must still supply its writers.
+2. Add one generated case in `tests/features/BatchWriterReleasedResultTests.cs` and record demonstrated behavior in `docs/features/DSharp_Implementation_Status.md`. Retain the other required batch, empty opposite arm, exact Invoke request, existing assertions and lexical limits.
+3. Prerequisites #17, #31, #39, #41, #43 and #44 are merged. This work uses existing syntax and runtime contracts. No public contract decision is needed.
+
+| #45 criterion | Planned verification |
+| --- | --- |
+| Bind immutable settings before acquisition within the arm | Compare fixed, named and selected forms against existing inline settings controls. Execute both arm positions, skips with faulty settings, and acquisition and cleanup fault precedence. |
+| Complete the required work and use each released reader's own list | Exercise both stage orders, typed refusal and the exact original request and reply. Reject cross-source lists, aliases, fabricated data and missing writers. |
+| Preserve lexical scope and actor wait restrictions | Reject arithmetic and effectful settings, references to settings outside their arm, live Invoke and changed actor input. Keep two optional batches and global preparation followed by two batches rejected. |
+
+Use byte-verified external archives and SDK `11.0.100`. Run exact CLI probes, generated execution, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and whitespace checks. Repeat the new case three times and verify cleanup. Attempt local trusted isolation and its runtime failure and recovery pilot.
