@@ -8841,8 +8841,9 @@ public static class Binder
                 }
                 else if ((statements.Count != 0 || body.Block.Locals.Count != 0) && first?.End != statements.Count)
                 {
-                    bool CheckedOwnedLocal(BoundLetStatement binding) => binding.Local.Expression is { } initializer &&
-                        DataType(binding.Local.Type) && CompletedOwnedBinding(initializer, allowed, allowBranchSequence: false);
+                    bool CheckedOwnedLocal(BoundLetStatement binding, ISet<string>? inputs = null) =>
+                        binding.Local.Expression is { } initializer && DataType(binding.Local.Type) &&
+                        CompletedOwnedBinding(initializer, inputs ?? allowed, allowBranchSequence: false);
 
                     var materialized = new HashSet<string>(StringComparer.Ordinal);
 
@@ -8863,7 +8864,7 @@ public static class Binder
                     bool CheckedBatchArm(BoundBlock arm, bool allowFixedReader)
                     {
                         if (arm is not { CanComplete: true, EvaluateResult: true,
-                            Statements: [BoundLetStatement reader, ..], Result: BoundFor loop })
+                            Statements: [BoundLetStatement, ..], Result: BoundFor loop })
                             return false;
 
                         BoundStatement[] armStatements = [.. arm.Statements, new BoundExpressionStatement(loop)];
@@ -8871,14 +8872,18 @@ public static class Binder
                         var armData = new HashSet<string>(allowed, StringComparer.Ordinal);
                         var armReaderStart = ConsumePureData(armStatements, 0, armData);
                         if (CheckedInlineStage(armStatements, armData, armReaderStart, allowFixedReader)) return true;
-                        if (armReaderStart != 0)
-                            return ConsumeNamedBatch(armStatements, armData, armReaderStart)?.End == armStatements.Length;
-                        if (!CheckedOwnedLocal(reader)) return false;
-                        if (CompletedNamedBatch(armStatements, allowed)) return true;
+                        if (armReaderStart != 0 &&
+                            ConsumeNamedBatch(armStatements, armData, armReaderStart)?.End == armStatements.Length)
+                            return true;
+                        if (armStatements[armReaderStart] is not BoundLetStatement reader ||
+                            (armReaderStart != 0 && reader.Local.Expression is not BoundUsing) ||
+                            !CheckedOwnedLocal(reader, armData))
+                            return false;
+                        if (armReaderStart == 0 && CompletedNamedBatch(armStatements, allowed)) return true;
 
                         armData.Add(reader.Local.Name);
                         var armSources = new HashSet<string>(StringComparer.Ordinal) { reader.Local.Name };
-                        var afterProjections = ConsumeMaterializedProjections(arm.Statements, 1, armData, armSources);
+                        var afterProjections = ConsumeMaterializedProjections(arm.Statements, armReaderStart + 1, armData, armSources);
                         var afterData = ConsumePureData(arm.Statements, afterProjections, armData);
                         return arm.Locals.Count == afterData &&
                             ConsumeReturnGuard(arm.Statements, afterData, armData) == arm.Statements.Count &&
