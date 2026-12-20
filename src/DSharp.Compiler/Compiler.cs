@@ -8514,8 +8514,7 @@ public static class Binder
                     }
 
                     var second = ConsumeNamedBatch(statements, secondData, next);
-                    if (second is null && (named is not null || isRelay ||
-                        (StartsWithInlineReaderSelection(statements) && StartsWithInlineReaderSelection(statements, next))))
+                    if (second is null && (named is not null || isRelay || StartsWithInlineReaderSelection(statements)))
                         second = ConsumeInlineBatch(statements, secondData, next);
                     if (second is not { } last || last.End != statements.Count) return false;
                     requestData?.UnionWith(last.Values);

@@ -971,6 +971,9 @@ Direct Invoke can also follow two inline selected reader batches.
 Each conditional or match selects a scoped reader that releases before
 its own materialized list feeds the writer loop. Generated tests cover
 failure ordering across both batches and the original request and reply.
+The selected first reader can also precede a fixed inline second reader.
+Generated tests check the released first reader metadata used by the fixed
+acquisition, separate writer lists and failure ordering before direct Invoke.
 A directly awaited same-actor helper can also skip its first batch before
 propagating the required second reader's named result. The second writer
 uses its own reader's list. Generated tests cover both arm positions, the
