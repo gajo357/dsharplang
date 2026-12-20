@@ -3651,8 +3651,8 @@ The equivalent required-first and named second-reader forms pass.
 
 The lifecycle contract #17, async #41 and interface behavior #43 and #44
 are merged. The compiler's checked optional-first and fixed second-reader
-paths are present at the base above. This slice has no new public contract
-or provider prerequisite. The separate #240 migration remains outside it.
+paths are present at the base above. The existing compiler contract covers
+this proof. #240 owns the fixture migration.
 
 - Pair base and candidate CLI checks for either optional-arm position
   and unprepared, named and typed-request forms. Keep alias, wrong list,
@@ -3667,3 +3667,23 @@ or provider prerequisite. The separate #240 migration remains outside it.
   `bash scripts/verify-compiler.sh` and `bash scripts/verify-runtime.sh`
   using verified isolated source archives. Retain all previous test
   identities and report limits and repeat the focused generated case.
+
+### Verification results
+
+- Exact base 51044d98057c1c6337448e177114b90426f27da6 passed four unprepared, required-first or Result-reader
+  controls. All four prepared required plain-reader forms after optional
+  first work reported DS2047. Candidate ed35a49daa9c058018af97a043a1e372d2df71e8 (tree e3dcad536a0887f7b0934572ff4a6478e5cd1b03)
+  passed all eight. All twelve negative source probes retained their
+  diagnostics on both revisions.
+- All 78 focused cases passed. Generated code confirmed selected
+  and skipped first work, required second acquisition, disposal before
+  a typed item refusal, resource fault precedence and one awaited Invoke
+  with the original request and exact reply.
+- Standalone compiler passed 18 baseline and 650 feature cases (396 and
+  254), retaining all 649 prior feature identities. The new case passed
+  three additional replays with fixture cleanup. The feature reports
+  measured 511316 and 319903 bytes against
+  the existing 512000-byte limit. Standalone runtime passed 2 baseline
+  and 517 feature cases with all prior identities.
+- Bootstrap, whitespace, documentation (260 files and 683 local links)
+  and all 130 trusted automation cases passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
