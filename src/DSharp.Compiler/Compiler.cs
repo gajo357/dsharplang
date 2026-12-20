@@ -8949,11 +8949,10 @@ public static class Binder
                         next = ConsumeReturnGuard(statements, next, allowed);
                         if (statements.Count > next && statements[next] is BoundExpressionStatement { Expression: BoundFor requiredBatch })
                         {
-                            // One completed reader can prove per-item preparation on its own list.
+                            // A fixed reader proves its own list before any independently checked second batch.
                             var fixedReader = local.Local.Expression is BoundUsing or BoundPropagation { Operand: BoundUsing };
-                            var singleReaderBatch = next == statements.Count - 1 && fixedReader;
                             if (MaterializedLoopSource(requiredBatch) is not { } source || !materialized.Contains(source) ||
-                                !CompletedOwnedStatement(requiredBatch, allowed, hasProvenReaderList: singleReaderBatch))
+                                !CompletedOwnedStatement(requiredBatch, allowed, hasProvenReaderList: fixedReader))
                                 Fail("DS2047", helper.Name, error);
                             next++;
                             if (statements.Count > next &&
