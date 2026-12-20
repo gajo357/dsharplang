@@ -8936,11 +8936,11 @@ public static class Binder
                         next = ConsumeReturnGuard(statements, next, allowed);
                         if (statements.Count > next && statements[next] is BoundExpressionStatement { Expression: BoundFor requiredBatch })
                         {
-                            // A single inline reader can prove per-item preparation on its own list.
-                            var singleInlineBatch = next == statements.Count - 1 &&
-                                local.Local.Expression is BoundPropagation { Operand: BoundUsing };
+                            // One completed reader can prove per-item preparation on its own list.
+                            var singleReaderBatch = next == statements.Count - 1 &&
+                                local.Local.Expression is BoundUsing or BoundPropagation { Operand: BoundUsing };
                             if (MaterializedLoopSource(requiredBatch) is not { } source || !materialized.Contains(source) ||
-                                !CompletedOwnedStatement(requiredBatch, allowed, hasProvenReaderList: singleInlineBatch))
+                                !CompletedOwnedStatement(requiredBatch, allowed, hasProvenReaderList: singleReaderBatch))
                                 Fail("DS2047", helper.Name, error);
                             next++;
                             if (statements.Count > next && !CheckedSecondStage(next))
