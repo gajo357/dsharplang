@@ -3836,3 +3836,24 @@ bash scripts/verify-runtime.sh and whitespace checks in byte-verified
 archives with SDK 11.0.100. Repeat the added case three times and check
 fixture cleanup. Attempt local trusted isolation and runtime failure
 and recovery. Keep existing report and discovery limits.
+
+### Verification results
+
+- Exact base 16c0e80260faa436433c3ee42f5bdf9be0688828 passed all four unprepared, Result-reader, typed-request
+  or already supported two-plain-reader controls. All four prepared
+  second plain-reader forms after a fixed first Result
+  reported DS2047 on base and passed on candidate d1880ab00427634a35b481bd2f52acb2e1028599 (tree
+  ff157f56d8c0a2d7d69b84a0adfcebd40ec601c5). All twelve negative probes retained their diagnostics
+  in the paired 40-row matrix.
+- All 81 focused cases passed. Generated code verifies first
+  acquisition, cleanup, typed refusal and writer faults stop later work.
+  Released first-reader metadata can configure the second acquisition,
+  and the helper keeps the original request and exact reply.
+- Standalone compiler passed 18 baseline and 653 feature cases (396
+  and 257), retaining all 652 prior feature identities. The new case
+  passed three additional replays with fixture cleanup. Feature reports
+  were 511316 and 323554 bytes against the
+  existing 512000-byte limit. Standalone runtime passed 2 baseline and
+  517 feature cases with all prior identities.
+- Bootstrap, whitespace, documentation (260 files and 683 local links),
+  and all 130 trusted automation checks passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.

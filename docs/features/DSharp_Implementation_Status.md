@@ -971,6 +971,10 @@ of two required plain readers. Each checked writer loop consumes the
 immutable list from its own released reader. Generated execution checks
 that first-stage faults stop the second reader, metadata can configure
 the second acquisition, and the final Invoke forwards the exact reply.
+A directly awaited helper can also prepare a second plain reader’s
+writer items after propagating a fixed first reader’s Result inline.
+Generated execution verifies first-reader refusal and cleanup, each
+loop’s released list, and preservation of the final request and reply.
 After the directly awaited helper selects or skips its optional first
 batch, the required plain reader can release its list for guarded
 per-item preparation and checked writer acquisition. Generated tests
