@@ -5252,7 +5252,7 @@ public sealed class BatchWriterReleasedResultTests
             }
             """;
         const string first = """
-            let firstOutcome = using reader = openStageReader(if message.second == 79 { message.first } else { 1 }, if message.second == 79 && message.first == -2 { 1 } else { 0 }) { await reader.read(2, 3, "first reader refused") }
+            let firstOutcome = using reader = openStageReader(if message.second == 79 || message.second == 78 { message.first } else { 1 }, if message.second == 78 { 1 } else { 0 }) { await reader.read(2, 3, "first reader refused") }
             let firstItems = firstOutcome?
             for item in firstItems {
                 (using writer = openWriter(if message.second == 76 { 0 } else { 1 }, 0) { await writer.put(item, 0) })?
@@ -5324,7 +5324,7 @@ public sealed class BatchWriterReleasedResultTests
             await Reject<DivideByZeroException>(handle, Request(first: -1));
             await Reject<OverflowException>(handle, Request(second: 80, decline: 3, readCleanup: 1, writerOpen: 0));
             await Reject<DivideByZeroException>(handle, Request(first: 4, second: 76, readOpen: 0));
-            await Reject<OverflowException>(handle, Request(first: -2, second: 79, readOpen: 0));
+            await Reject<OverflowException>(handle, Request(first: -1, second: 78, readOpen: 0));
             if (name == names[0])
                 await Reject<DivideByZeroException>(handle, Request(first: 4, readOpen: 0, writerOpen: 0));
             else
