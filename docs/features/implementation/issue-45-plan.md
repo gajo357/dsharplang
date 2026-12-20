@@ -3252,3 +3252,10 @@ Reuse the existing verified second reader proof for the optional arm in `src/DSh
 | Preserve the exact invocation and lexical boundary | Check the original request and dispatcher reply. Reject changed helper input and reading the optional list outside its arm. |
 
 Run the exact byte-verified archive CLI matrix, generated compiler tests, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and whitespace checks. Compare existing test identities, repeat the new generated case three times and verify fixture cleanup.
+
+### Verification results
+
+- Exact base `6b263eb28e1ad444ec6bd7bf1754fee2a98df18f` passed six required, optional named and optional selected controls. All four guarded optional fixed-reader forms reported `DS2047`. Candidate `385e06cce5e9ff0812284162924dd4a96f8df408` (tree `9e49446e2ac94f142846cd4bc2092b9239f124e6`) passed all ten. The 44-row matrix retained twelve negative probes on both revisions.
+- All 66 focused cases passed. Generated tests exercised both first-reader choices and optional arm positions, mandatory first work when skipping, fixed-reader release precedence and typed per-item refusal. The fixture verified the original request, exact dispatcher reply and nine located ownership rejections.
+- Standalone compiler passed 18 baseline and 638 feature cases (387 and 251), retained all 637 prior feature identities and passed three additional replays with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
+- Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
