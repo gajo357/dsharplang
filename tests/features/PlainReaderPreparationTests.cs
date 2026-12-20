@@ -878,7 +878,8 @@ public sealed class PlainReaderPreparationTests
             OptionalFirst(true, Read + "\nlet copied = items", common, source: "copied"),
             OptionalFirst(true, "let items = [1, 2]", common),
             OptionalFirst(false, inlineRead.Replace("reader.read(message.first,", "reader.read((" + Invoke + ")?,", StringComparison.Ordinal), common),
-            OptionalFirst(true, Read, common, other: Read + "\nfor item in items { " + Write + " }"),
+            OptionalFirst(true, Read, common,
+                other: Read + "\nfor item in items {\n" + Prepare + "\n" + Write + "\n}"),
             OptionalFirst(true, Read, common, result: "await Invoke<Worker>(message with { first = 0 })")
         ];
         foreach (var source in rejected)
@@ -886,7 +887,7 @@ public sealed class PlainReaderPreparationTests
             var result = DSharpCompiler.Compile(source, path);
             Assert.Null(result.CSharp);
             Assert.True(result.Diagnostics.Any(diagnostic => diagnostic.Code == "DS2047" && diagnostic.Path == path),
-                $"Expected a located ownership failure: {string.Join("; ", result.Diagnostics)}");
+                $"Expected a located ownership failure: {source}{Environment.NewLine}{string.Join("; ", result.Diagnostics)}");
         }
 
         DirectoryInfo? root = new(AppContext.BaseDirectory);
