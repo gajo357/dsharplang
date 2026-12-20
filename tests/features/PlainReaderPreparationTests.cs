@@ -388,8 +388,7 @@ public sealed class PlainReaderPreparationTests
             }
             """;
         const string firstWriter = """
-            let firstItems = firstPage.items
-            for item in firstItems {
+            for item in firstPage.items {
                 (using writer = openWriter(if message.second == 86 { 0 } else { 1 }, 0) { await writer.put(item) })?
             }
             """;
@@ -416,7 +415,7 @@ public sealed class PlainReaderPreparationTests
         [
             AfterSelection(conditional.Replace("message.second == 73", "identity(message.second) == 73", StringComparison.Ordinal)),
             AfterSelection(matched.Replace("when value ==", "when identity(value) ==", StringComparison.Ordinal)),
-            AfterSelection(source: "firstItems"),
+            AfterSelection(source: "firstPage.items"),
             AfterSelection(read: Read + "\nlet copied = items", source: "copied"),
             AfterSelection(read: Read.Replace("reader.read(message.first,", "reader.read((" + Invoke + ")?,", StringComparison.Ordinal)),
             AfterSelection(writer: "()"),
