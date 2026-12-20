@@ -8842,22 +8842,22 @@ public static class Binder
                         PureActorReturnGuard(guard.Expression, data)
                         ? next + 1 : next;
 
-                    bool CheckedInlineStage(IReadOnlyList<BoundStatement> stage, int start = 0, bool afterOptionalBatch = false)
+                    bool CheckedInlineStage(IReadOnlyList<BoundStatement> stage, int start = 0, bool allowFixedReader = false)
                     {
-                        var batch = afterOptionalBatch || StartsWithInlineReaderSelection(statements)
+                        var batch = allowFixedReader || StartsWithInlineReaderSelection(statements)
                             ? ConsumeInlineBatch(stage, allowed, start)
                             : ConsumeInlineSelectedBatch(stage, allowed, start);
                         return batch?.End == stage.Count;
                     }
 
-                    bool CheckedBatchArm(BoundBlock arm)
+                    bool CheckedBatchArm(BoundBlock arm, bool allowFixedReader)
                     {
                         if (arm is not { CanComplete: true, EvaluateResult: true,
                             Statements: [BoundLetStatement reader, ..], Result: BoundFor loop })
                             return false;
 
                         BoundStatement[] armStatements = [.. arm.Statements, new BoundExpressionStatement(loop)];
-                        if (CheckedInlineStage(armStatements)) return true;
+                        if (CheckedInlineStage(armStatements, allowFixedReader: allowFixedReader)) return true;
                         if (!CheckedOwnedLocal(reader)) return false;
                         if (CompletedNamedBatch(armStatements, allowed)) return true;
 
@@ -8871,8 +8871,8 @@ public static class Binder
                             CompletedOwnedStatement(loop, armData);
                     }
 
-                    bool CheckedOptionalBatch(int next) => statements.Count > next &&
-                        CompletedOptionalBatch(statements[next], allowed, CheckedBatchArm);
+                    bool CheckedOptionalBatch(int next, bool allowFixedReader = false) => statements.Count > next &&
+                        CompletedOptionalBatch(statements[next], allowed, arm => CheckedBatchArm(arm, allowFixedReader));
 
                     bool CheckedSecondStage(int next, bool afterOptionalBatch = false)
                     {
@@ -8902,7 +8902,7 @@ public static class Binder
                         allowed.UnionWith(firstBatch.Values);
                         if (!CheckedSecondStage(firstBatch.End)) Fail("DS2047", helper.Name, error);
                     }
-                    else if (CheckedOptionalBatch(0))
+                    else if (CheckedOptionalBatch(0, allowFixedReader: true))
                     {
                         if (!CheckedSecondStage(1, afterOptionalBatch: true)) Fail("DS2047", helper.Name, error);
                     }
