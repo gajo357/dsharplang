@@ -962,6 +962,10 @@ A directly awaited same-actor helper can also complete one inline
 conditional or match-selected reader batch. Generated tests cover
 both reader branches, empty data, acquisition and release precedence,
 and the original request through the writer loop and Invoke.
+A directly awaited helper can also prepare items after a single fixed
+inline reader releases. Generated tests cover pure typed guards,
+immutable writer settings and their combined use on the reader’s own
+list, with failure precedence and the original Invoke request and reply.
 A directly awaited same-actor helper can also use inline propagation
 from an independently selected second reader after the first batch finishes.
 Required and optional cases cover both reader choices, release before the
