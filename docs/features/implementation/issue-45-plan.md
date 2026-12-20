@@ -3742,3 +3742,43 @@ and recovery. Preserve report and discovery limits.
   initially exhausted disk space. Verification resumed on the same exact
   tree after reclaiming reproducible scratch and retaining the sealed CLI
   and focused reports.
+
+## Prepare writer items from the second of two plain readers
+
+Base `ef2475a027156c864a323c8c496fd23972bc2cae` contains the checked
+second reader after an inline selected first batch from #748. A directly
+awaited helper already accepts two required plain reader scopes with
+unprepared writer loops. Guarding or preparing items in the second loop
+currently reports `DS2047` when the first reader returns a plain list
+or record. Equivalent checked Result-reader forms pass.
+
+### Scope and steps
+
+- In `src/DSharp.Compiler/Compiler.cs`, carry the completed plain
+  first batch into the existing second-stage proof. Permit per-item
+  preparation only when the second scope and its materialized loop
+  source already satisfy that proof.
+- In `tests/features/PlainReaderPreparationTests.cs`, execute a helper
+  whose first reader and writers finish before the separate second
+  acquisition. Check data from the first reader, allow each loop only
+  its own released list, and retain immutable Invoke inputs.
+- Record measured scope and checks here and in the implementation status.
+
+### Dependencies and acceptance
+
+The lifecycle decision #17, async #41 and interface behavior #43 and #44
+are merged. The existing DSharp ownership and cleanup contract supplies
+the decisions for this proof. #240 owns the separate fixture migration.
+
+- Pair exact base and candidate CLI checks for list and record first
+  readers, guarded and derived second writer inputs, and distinct typed
+  Invoke data. Retain rejection of aliases, reused lists, live waits,
+  effectful inputs, additional stages, and changed same-type requests.
+- Execute generated C# to verify that first acquisition, release and
+  writer failures stop the second acquisition, immutable metadata can
+  configure it, the second release precedes item refusal, and the
+  original request and exact dispatcher reply cross the actor boundary.
+- Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+  `bash scripts/verify-compiler.sh` and `bash scripts/verify-runtime.sh`
+  on byte-verified source archives. Compare prior test identities and
+  report sizes, and repeat the new generated case with fixture cleanup.
