@@ -971,6 +971,11 @@ batch, the required plain reader can release its list for guarded
 per-item preparation and checked writer acquisition. Generated tests
 verify the continuing paths, typed refusals, resource fault precedence,
 and exact request and reply at the actor boundary.
+An inline conditional or exhaustive match can select the first reader
+before a directly awaited helper prepares writer items from a required
+second plain reader. Each loop uses its own released reader’s list.
+Generated execution verifies either conditional choice and the second
+acquisition’s use of immutable data from the first reader.
 After a first batch propagates its original named Result, a helper can
 also prepare writer items from a separately released required plain
 reader. Generated execution verifies first-batch failures stop the
