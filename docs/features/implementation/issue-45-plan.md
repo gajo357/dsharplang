@@ -3388,3 +3388,38 @@ Use byte-verified external archives and pinned SDK `11.0.100`. Run the exact CLI
 - All 70 focused cases passed. Generated tests exercised required and optional second stages, mandatory first work when skipping, fixed-reader release precedence and typed per-item refusal. The fixture verified the original request, exact dispatcher reply and nine located ownership rejections.
 - Standalone compiler passed 18 baseline and 642 feature cases (391 and 251), retained all 641 prior feature identities and passed three additional replays with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
 - Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Compute immutable acquisition settings before a checked helper reader batch
+
+Base `a124be168617372a379ffb422ff57a264e7c5df5` on `main`. A directly awaited actor helper already passes
+pure acquisition expressions inline to a fixed, named or selected reader.
+Extracting those same expressions into immutable helper locals before the
+reader reports `DS2047`, even though the helper still releases the owned
+reader before its writer loop and final Invoke.
+[#45](https://github.com/gajo357/dsharplang/issues/45) [#739](https://github.com/gajo357/dsharplang/pull/739)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, let the same-actor helper bind
+   leading pure data before one complete reader batch. Reuse the existing
+   reader, writer-list and pure-expression checks, including original
+   input and live-wait restrictions.
+2. Add one generated feature case in
+   `tests/features/BatchWriterReleasedResultTests.cs` and update
+   `docs/features/DSharp_Implementation_Status.md` from actual evidence.
+   Preserve existing tests, sequential and optional behavior, and lexical
+   and ownership safeguards.
+3. The existing Result, lifetime, loop, async and interface prerequisites
+   #17, #31, #39, #41, #43 and #44 are merged. This uses existing syntax
+   and runtime contracts.
+
+| #45 criterion | Planned verification |
+| --- | --- |
+| Compute acquisition settings before entering a checked scope | Compare the fixed, named and selected forms against equivalent inline controls. Execute normal and faulting preparation and prove failed acquisition releases nothing. |
+| Preserve release and ownership through writer work and Invoke | Exercise typed refusal and failure order, immutable data, the owned list and exact original Invoke request and reply. |
+| Preserve unsupported-boundary diagnostics | Reject effectful settings, out-of-scope items, aliases, a live wait, replacement input, fabricated data and preparation without one complete batch. |
+
+Use byte-verified external archives and SDK `11.0.100`. Run the exact CLI
+matrix, generated execution, `bash .github/ai/bootstrap.sh`,
+`bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`,
+`bash scripts/verify-runtime.sh` and whitespace checks. Repeat the new
+case three times and verify cleanup. Attempt local trusted isolated
+checks and the runtime failure and recovery pilot.
