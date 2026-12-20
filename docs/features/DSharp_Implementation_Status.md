@@ -963,6 +963,10 @@ from an independently selected second reader after the first batch finishes.
 Required and optional cases cover both reader choices, release before the
 second writer batch and failure ordering. The original request and reply
 still cross the Invoke boundary.
+The helper can also start with an inline selected reader before a
+required or optional second batch. Generated tests verify that the first
+reader and its writers finish before the second reader acquires, and that
+the second writer uses its own list while Invoke retains the original request.
 A directly awaited same-actor helper can also skip its first batch before
 propagating the required second reader's named result. The second writer
 uses its own reader's list. Generated tests cover both arm positions, the
