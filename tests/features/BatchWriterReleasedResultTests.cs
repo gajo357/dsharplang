@@ -4133,9 +4133,7 @@ public sealed class BatchWriterReleasedResultTests
             fn fabricatedReader(): Result<List<int>, string> { Success([1]) }
             """;
         const string first = """
-            let firstOutcome = using reader = openBatchReader(if marker == 2 { 1 } else { 0 }, 0) {
-                await reader.read(2, 3, "first reader refused")
-            }
+            let firstOutcome = using reader = openBatchReader(if marker == 2 { 1 } else { 0 }, 0) { await reader.read(2, 3, "first reader refused") }
             let firstItems = firstOutcome?
             for item in firstItems {
                 (using writer = openWriter(if message.second == 73 { 0 } else { 1 }, 0) { await writer.put(item, 0) })?
