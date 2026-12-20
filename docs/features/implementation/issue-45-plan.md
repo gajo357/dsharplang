@@ -3195,3 +3195,46 @@ Run the exact archive CLI matrix, focused generated execution, `bash .github/ai/
 - All 64 focused cases passed. Generated tests exercised both first-reader choices, an empty second reader result, refusal and fault precedence, and immutable first-reader metadata in the fixed acquisition. The fixture verified the original request, exact dispatcher reply and ten located ownership rejections.
 - Standalone compiler passed 18 baseline and 636 feature cases (385 and 251), retained all 635 prior feature identities and passed three additional replays with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities. The unchanged JSON allocation test measured 18,043,440 bytes against its 17,800,000-byte limit on the first run. The complete runtime suite passed in a fresh byte-verified expansion at the original threshold.
 - Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Check the fixed second reader's per-item guard in a directly awaited helper
+
+Base `2cb47c4307106e7a07123b8ad5ea16d20509a309` on `main`. The selected first reader releases before its own
+writer loop. The fixed second reader already supports a typed per-item guard
+before direct Invoke. The same helper with a named or selected second reader
+also works. A directly awaited helper rejects the combination of a selected
+first reader, a fixed inline second Result and a pure guard over that second
+reader's list. Both conditional and match first-reader forms report `DS2047`.
+[#45](https://github.com/gajo357/dsharplang/issues/45) [#733](https://github.com/gajo357/dsharplang/pull/733)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, route the helper's second batch
+   through the existing complete inline-reader proof after an independently
+   checked inline first selection. The second loop remains tied to its own
+   original reader data, and its continuing path must do checked owned work.
+2. Add one case in `tests/features/BatchWriterReleasedResultTests.cs` for
+   both first selections, and record verified behavior in
+   `docs/features/DSharp_Implementation_Status.md`. Preserve prior tests,
+   aliases, lexical scope, the original helper input and the live-wait rule.
+
+The existing Result, sequential loop, lifetime, async and interface
+prerequisites #17, #31, #39, #41, #43 and #44 are merged. The change uses
+existing syntax and runtime contracts.
+
+| #45 criterion | Planned verification |
+| --- | --- |
+| Release each reader before using its immutable results | Compile both guarded fixed inline forms and the direct, named and selected controls on exact main and candidate. Execute both branch forms and exercise reader and writer faults. |
+| Preserve ownership through typed refusals | Show that the first refusal or fault prevents the second acquisition, the item's guard runs after the second read releases, and a typed refusal skips that writer, later items and Invoke. |
+| Reject unsupported flows | Preserve the diagnostic for copied and cross-batch lists, fabricated or aliased Result values, effectful guards, live waits and changed helper inputs. |
+
+Use byte-verified external archives and SDK `11.0.100`. Run the exact CLI
+matrix, generated execution, `bash .github/ai/bootstrap.sh`,
+`bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`,
+`bash scripts/verify-runtime.sh` and whitespace checks. Repeat the new
+case three times and verify cleanup. Attempt local trusted isolated
+verifiers and the runtime failure and recovery pilot.
+
+### Verification results
+
+- Exact base `2cb47c4307106e7a07123b8ad5ea16d20509a309` accepted the six direct, named or selected controls and rejected the two corresponding helper forms with a fixed inline second reader with `DS2047`. Candidate `6d427af9c45f1fa94e2519ff51a177ff59a919ef` (tree `bb51e0b5988f56c4b98850eebdf97be08a46dabc`) accepted all eight forms. The 40-row matrix retained all twelve rejection probes on both versions, including the out-of-scope iteration binding.
+- All 65 focused tests passed. The generated regression covers 8 continuing Invokes, 14 typed guard, reader or writer refusals, 26 fault paths and nine located ownership rejections. Each reader releases before its result feeds its own writers. First-stage refusal or fault prevents second-stage acquisition. Successful Invokes receive the original request and return the exact dispatcher reply.
+- Standalone compiler passed 18 baseline and 637 feature cases (386 and 251), retained all 636 prior feature identities and passed the new case three more times with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities in a fresh byte-verified archive with the original allocation threshold.
+- Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.

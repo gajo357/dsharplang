@@ -8871,7 +8871,10 @@ public static class Binder
                         next = ConsumeReturnGuard(statements, ConsumePureData(statements, next, allowed), allowed);
                         if (allowOptional && statements.Count == next + 1 && CheckedOptionalBatch(next)) return true;
                         if (ConsumeNamedBatch(statements, allowed, next)?.End == statements.Count) return true;
-                        if (ConsumeInlineSelectedBatch(statements, allowed, next)?.End == statements.Count) return true;
+                        var inline = StartsWithInlineReaderSelection(statements)
+                            ? ConsumeInlineBatch(statements, allowed, next)
+                            : ConsumeInlineSelectedBatch(statements, allowed, next);
+                        if (inline?.End == statements.Count) return true;
                         if (statements.Count == next || statements[next] is not BoundLetStatement second ||
                             !CheckedOwnedLocal(second)) return false;
 
