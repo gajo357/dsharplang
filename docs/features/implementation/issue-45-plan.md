@@ -3687,3 +3687,36 @@ this proof. #240 owns the fixture migration.
   and 517 feature cases with all prior identities.
 - Bootstrap, whitespace, documentation (260 files and 683 local links)
   and all 130 trusted automation cases passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Prepare a required plain reader after a selected first batch
+
+Base e0ad9f68a94d8c1b19169995c777315710fb6224 on main. A directly awaited
+same-actor helper can select its first reader with a conditional or
+exhaustive match and then finish a required second plain-reader batch.
+Named or optional first batches already support checked preparation in
+that second writer loop. Check the corresponding path when the selected
+first reader propagates its Result inline. [#45](https://github.com/gajo357/dsharplang/issues/45) [#731](https://github.com/gajo357/dsharplang/pull/731) [#747](https://github.com/gajo357/dsharplang/pull/747)
+
+1. In src/DSharp.Compiler/Compiler.cs, reuse the successful first-batch
+   proof when checking the required second plain reader and its writer
+   loop. Preserve the separate released list and first reader's
+   immutable data after either selection.
+2. Add one generated regression in tests/features/PlainReaderPreparationTests.cs
+   and record the checked behavior in docs/features/DSharp_Implementation_Status.md.
+   Preserve existing tests, exact same-type Invoke and established
+   immutable distinct-type request support.
+3. Prerequisites #17, #31, #39, #41, #43 and #44 are merged. The change
+   uses the existing syntax, ownership and runtime contracts.
+
+| #45 criterion | Planned verification |
+| --- | --- |
+| Release each reader before using its own data | Compare exact conditional and match controls with prepared second-reader forms. Execute each conditional selection and assert first-reader data can drive a checked second acquisition. |
+| Preserve cleanup and typed refusal | Execute first-stage failures, second acquisition and cleanup faults, typed refusal before opening a writer, and unchanged Invoke request and reply. |
+| Preserve checked provenance and continuations | Reject reused or copied lists, effectful selectors or settings, unbound locals, fabricated data, a live wait, absent writers and an extra batch. |
+
+Run exact CLI probes, generated execution, bash .github/ai/bootstrap.sh,
+bash .github/ai/verify.sh, bash scripts/verify-compiler.sh, bash
+scripts/verify-runtime.sh and whitespace checks in byte-verified
+archives with SDK 11.0.100. Repeat the new case three times and check
+fixture cleanup. Attempt local trusted isolation and runtime failure
+and recovery. Preserve report and discovery limits.
