@@ -4340,6 +4340,136 @@ public sealed class BatchWriterReleasedResultTests
         await AssertGeneratedExecution(compiled, path, ["RequiredConditional", "RequiredMatch", "OptionalConditional", "OptionalMatch"], checks);
     }
 
+    [Fact]
+    public async Task DirectInvokeFollowsTwoInlineSelectedReaderBatches()
+    {
+        const string path = "direct-two-inline-selected-readers.ds";
+        const string reader = """
+
+            resource BatchReader(seed: int, cleanup: int) {
+                async read(first: int, second: int, refusal: string): Result<List<int>, string> {
+                    if seed < 0 { Error(refusal) }
+                    else { if seed > 0 { Success([await later(first), second]) } else { Success([]) } }
+                }
+                async release(): Unit {
+                    let checked = 2147483647 + await later(cleanup)
+                    ()
+                }
+            }
+            fn openBatchReader(divisor: int, cleanup: int): BatchReader { BatchReader(84 / divisor, cleanup) }
+            fn fabricatedReader(): Result<List<int>, string> { Success([1]) }
+            fn readerDeclined(result: Result<int, string>, expected: string): bool {
+                match result {
+                    Success(_) => false
+                    Error(reason) => reason == expected
+                }
+            }
+            """;
+        const string firstPrimary = "using reader = openBatchReader(if message.second == 71 || message.second == 72 { message.first } else { 1 }, if message.second == 72 { 1 } else { 0 })" +
+            " { await reader.read(2, 3, \"first reader refused\") }";
+        const string firstAlternate = "using reader = openBatchReader(if message.first == 74 { 0 } else { 2 }, 0)" +
+            " { await reader.read(3, 2, \"first reader refused\") }";
+        const string secondPrimary = "using reader = openBatchReader(message.readOpen, message.readCleanup)" +
+            " { await reader.read(message.first, message.second, \"primary reader refused\") }";
+        const string secondAlternate = "using reader = openBatchReader(message.first, message.readCleanup)" +
+            " { await reader.read(message.second, message.first, \"alternate reader refused\") }";
+        const string firstWriter = "(using writer = openWriter(if message.second == 76 { 0 } else { 1 }, if message.second == 77 { 1 } else { 0 })" +
+            " { await writer.put(item, if message.second == 78 { item } else { 0 }) })?";
+
+        var firstConditional = "if message.second == 73 { " + firstAlternate + " } else { " + firstPrimary + " }";
+        var firstMatch = $$"""
+            match message.second {
+                value when value == 73 => {{firstAlternate}}
+                _ => {{firstPrimary}}
+            }
+            """;
+        var secondConditional = "if message.decline == 99 { " + secondAlternate + " } else { " + secondPrimary + " }";
+        var secondMatch = $$"""
+            match message.decline {
+                choice when choice == 99 => {{secondAlternate}}
+                _ => {{secondPrimary}}
+            }
+            """;
+
+        static string InlineRead(string binding, string selection) => "let " + binding + " = (" + selection + ")?";
+        static string NamedSecondRead(string selection) => "let outcome = " + selection + "\nlet items = outcome?";
+        static string Caller(string name, string first, string second, string firstSource = "firstItems",
+            string secondSource = "items", string secondWriter = Outside, string result = Invoke) => $$"""
+
+            actor {{name}} {
+                Handle(message: Request): Result<int, string> {
+                    {{first}}
+                    {{Batch(firstWriter, firstSource)}}
+                    {{second}}
+                    {{Batch(secondWriter, secondSource)}}
+                    {{result}}
+                }
+            }
+            """;
+
+        var module = Module + Relay + reader;
+        var chooseFirst = InlineRead("firstItems", firstConditional);
+        var matchFirst = InlineRead("firstItems", firstMatch);
+        var chooseSecond = InlineRead("items", secondConditional);
+        var matchSecond = InlineRead("items", secondMatch);
+        var controls = DSharpCompiler.Compile(module + Caller("NamedSecond", chooseFirst, NamedSecondRead(secondMatch)) +
+            Caller("OrdinaryRelay", matchFirst, chooseSecond, result: RelayInvoke), path);
+        Assert.True(controls.CSharp is not null && controls.Diagnostics.Count == 0 && controls.RequiresRuntime,
+            $"Expected the named second reader and ordinary relay controls: {string.Join("; ", controls.Diagnostics)}");
+
+        var compiled = DSharpCompiler.Compile(module + Caller("TwoConditionals", chooseFirst, chooseSecond) +
+            Caller("ConditionalThenMatch", chooseFirst, matchSecond) + Caller("MatchThenConditional", matchFirst, chooseSecond) +
+            Caller("TwoMatches", matchFirst, matchSecond), path);
+        Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+            $"Expected both inline selected reader batches before direct Invoke: {string.Join("; ", compiled.Diagnostics)}");
+
+        string[] rejected =
+        [
+            Caller("Bad", chooseFirst + "\nlet copied = firstItems", chooseSecond, firstSource: "copied"),
+            Caller("Bad", matchFirst, matchSecond + "\nlet copied = items", secondSource: "copied"),
+            Caller("Bad", chooseFirst, NamedSecondRead(secondMatch).Replace("let items = outcome?",
+                "let copied = outcome\nlet items = copied?", StringComparison.Ordinal)),
+            Caller("Bad", chooseFirst, chooseSecond, secondSource: "firstItems"),
+            Caller("Bad", matchFirst, matchSecond.Replace(secondAlternate, "fabricatedReader()", StringComparison.Ordinal)),
+            Caller("Bad", chooseFirst, chooseSecond.Replace("reader.read(message.second,",
+                "reader.read((" + Invoke + ")?,", StringComparison.Ordinal)),
+            Caller("Bad", chooseFirst.Replace("if message.second == 73", "if identity(message.second) == 73",
+                StringComparison.Ordinal), chooseSecond),
+            Caller("Bad", matchFirst, matchSecond.Replace("when choice == 99", "when identity(choice) == 99", StringComparison.Ordinal)),
+            Caller("Bad", chooseFirst, chooseSecond, secondWriter: "()"),
+            Caller("Bad", matchFirst, matchSecond, result: "await relay(2, message with { first = 0 })"),
+            Caller("Bad", InlineRead("firstItems", firstPrimary), chooseSecond)
+        ];
+        AssertOwnershipErrors(module, path, rejected);
+
+        const string checks = """
+            await Accept(handle, Request(second: 73));
+            await Accept(handle, Request(readOpen: 0, decline: 99));
+            await Accept(handle, Request(first: 0, readOpen: 99, writerOpen: 0));
+            await Reject<DivideByZeroException>(handle, Request(first: 74, second: 73, readCleanup: 1));
+            await Reject<OverflowException>(handle, Request(first: -1, second: 72, readOpen: 0));
+            await Reject<DivideByZeroException>(handle, Request(second: 76, readCleanup: 1));
+            await Reject<OverflowException>(handle, Request(second: 77, readOpen: 0));
+            await Reject<OverflowException>(handle, Request(first: -1, readOpen: 0, decline: 99, readCleanup: 1, writerOpen: 0));
+            await Reject<DivideByZeroException>(handle, Request(first: 0, decline: 99, readCleanup: 1));
+            await Refuse(handle, Request(second: 78, readOpen: 0));
+
+            foreach (var (request, expected) in new[] {
+                (Request(first: -1, second: 71, readOpen: 0), "first reader refused"),
+                (Request(readOpen: -1, writerOpen: 0), "primary reader refused"),
+                (Request(first: -1, readOpen: 0, decline: 99, writerOpen: 0), "alternate reader refused") })
+            {
+                var dispatcher = new Dispatcher(request);
+                var pending = Start(handle, request, dispatcher);
+                await pending.WaitAsync(Timeout);
+                Require(dispatcher.Calls == 0 && (bool)Call("readerDeclined", Result(pending), expected),
+                    "a reader refusal must propagate after release and prevent later acquisition and Invoke");
+            }
+            """;
+        await AssertGeneratedExecution(compiled, path,
+            ["TwoConditionals", "ConditionalThenMatch", "MatchThenConditional", "TwoMatches"], checks);
+    }
+
     private static void AssertOwnershipErrors(string module, string path, string[] rejected)
     {
         foreach (var source in rejected)
