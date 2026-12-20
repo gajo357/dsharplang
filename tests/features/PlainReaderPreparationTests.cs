@@ -733,8 +733,6 @@ public sealed class PlainReaderPreparationTests
         const string plainReader = "let firstPage = " + firstScope + " { await reader.page() }";
         const string firstLoop = """
             for item in firstPage.items {
-                let refuse = message.second == 88 && item == 2
-                if refuse { return Error("item refused") } else { () }
                 let divisor = if message.second == 86 && item == 2 { 0 } else { 1 }
                 (using writer = openWriter(divisor, 0) { await writer.put(item) })?
             }
@@ -757,6 +755,8 @@ public sealed class PlainReaderPreparationTests
         [
             TwoBatches(firstWriter: "let copy = firstPage.items\n" + firstLoop.Replace("firstPage.items", "copy", StringComparison.Ordinal)),
             TwoBatches(firstWriter: firstLoop.Replace("item == 2", "identity(item) == 2", StringComparison.Ordinal)),
+            TwoBatches(firstWriter: firstLoop.Replace("let divisor",
+                "if item == 2 { return Error(\"item refused\") } else { () }\nlet divisor", StringComparison.Ordinal)),
             TwoBatches(source: "firstPage.items"),
             TwoBatches(read: Read + "\nlet copied = items", source: "copied"),
             TwoBatches(read: Read.Replace("reader.read(message.first,", "reader.read((" + Invoke + ")?,", StringComparison.Ordinal)),
@@ -782,12 +782,6 @@ public sealed class PlainReaderPreparationTests
             await Reject<OverflowException>(Request(second: 85, readOpen: 0));
             await Reject<DivideByZeroException>(Request(second: 86, readCleanup: 1));
             await Reject<DivideByZeroException>(Request(second: 87, readCleanup: 1));
-            var firstRefusal = Request(second: 88, readOpen: 0);
-            var firstDispatcher = new Dispatcher(firstRefusal);
-            var firstTask = Start(firstRefusal, firstDispatcher);
-            await firstTask.WaitAsync(Timeout);
-            Require(firstDispatcher.Calls == 0 && (bool)Call("declined", Result(firstTask)),
-                "The first item guard must stop before the second acquisition and Invoke.");
             """;
         foreach (var first in new[] { fixedReader, plainReader })
         {
