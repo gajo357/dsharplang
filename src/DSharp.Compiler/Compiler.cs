@@ -8829,9 +8829,17 @@ public static class Binder
                 var inputParameter = helper.Parameters[inputPositions[0]];
                 var allowed = helper.Parameters.Select(parameter => parameter.Name.Text).ToHashSet(StringComparer.Ordinal);
                 var statements = body.Block.Statements;
-                var namedFirst = ConsumeNamedBatch(statements, allowed);
-                var first = namedFirst ?? ConsumeInlineSelectedBatch(statements, allowed);
-                if ((statements.Count != 0 || body.Block.Locals.Count != 0) && first?.End != statements.Count)
+                var readerStart = ConsumePureData(statements, 0, allowed);
+                var namedFirst = ConsumeNamedBatch(statements, allowed, readerStart);
+                var first = namedFirst ?? ConsumeInlineSelectedBatch(statements, allowed, readerStart);
+                if (readerStart != 0)
+                {
+                    var prepared = first ?? ConsumeInlineBatch(statements, allowed, readerStart);
+                    if (prepared is not { } batch || batch.End != statements.Count)
+                        Fail("DS2047", helper.Name, "Actor helper requires one checked reader batch after its immutable preparation.");
+                    allowed.UnionWith(batch.Values);
+                }
+                else if ((statements.Count != 0 || body.Block.Locals.Count != 0) && first?.End != statements.Count)
                 {
                     bool CheckedOwnedLocal(BoundLetStatement binding) => binding.Local.Expression is { } initializer &&
                         DataType(binding.Local.Type) && CompletedOwnedBinding(initializer, allowed, allowBranchSequence: false);
