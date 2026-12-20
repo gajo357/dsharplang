@@ -3324,3 +3324,37 @@ Use byte-verified external archives and pinned SDK `11.0.100`. Run the exact CLI
 - All 68 focused cases passed. Generated tests exercised both optional arm positions, mandatory second work when skipping, fixed-reader release precedence and typed per-item refusal. The fixture verified the original request, exact dispatcher reply and nine located ownership rejections.
 - Standalone compiler passed 18 baseline and 640 feature cases (389 and 251), retained all 639 prior feature identities and passed three additional replays with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities.
 - Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Prepare writer items from a single fixed inline reader in an awaited helper
+
+Base `b847c75de7dd2444c39beae8cef0e32714dfcff5` on `main`. A directly awaited actor helper can propagate a
+single fixed reader's Result inline before a writer loop with no item
+preparation. Its named and selected reader forms also allow immutable
+writer settings and pure typed guards. Both preparation forms report
+`DS2047` after the otherwise equivalent fixed inline reader.
+[#45](https://github.com/gajo357/dsharplang/issues/45) [#737](https://github.com/gajo357/dsharplang/pull/737)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, apply the existing complete
+   inline batch proof to one fixed reader before a directly awaited
+   helper's final Invoke. The proof must cover the whole preparation
+   and the writer loop must consume that reader's immutable data.
+2. Add an executed feature case in
+   `tests/features/BatchWriterReleasedResultTests.cs` and update
+   `docs/features/DSharp_Implementation_Status.md` from observed results.
+   Preserve prior behavior for optional and sequential batches, actor
+   parameters, Result values, aliases and live waits.
+3. The merged prerequisites are #17, #31, #39, #41, #43 and #44. The
+   change uses existing syntax and runtime contracts.
+
+| #45 criterion | Planned verification |
+| --- | --- |
+| Release before using the reader's immutable data | Compare fixed guard and settings forms with unprepared, named and selected controls on exact main and candidate. Execute guarded, prepared and combined paths. |
+| Keep work scoped across early returns and faults | Check typed refusals before writers, acquisition and cleanup fault precedence, and exact original Invoke request and reply. |
+| Preserve owned-list provenance and wait restrictions | Reject aliases, fabricated data, impure preparation, a live wait, missing writer work and an unsupported subsequent batch. |
+
+Use byte-verified external archives and SDK `11.0.100`. Run exact CLI
+probes, generated execution, `bash .github/ai/bootstrap.sh`,
+`bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`,
+`bash scripts/verify-runtime.sh` and whitespace checks. Repeat the new
+test three times and verify cleanup. Attempt local trusted isolated
+checks and the runtime failure and recovery pilot.
