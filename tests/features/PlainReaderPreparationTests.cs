@@ -179,8 +179,7 @@ public sealed class PlainReaderPreparationTests
             fn openFirstReader(divisor: int, cleanup: int): FirstReader { FirstReader(2 / divisor, cleanup) }
             """;
         const string firstBatch = """
-            let firstOutcome = using reader = openFirstReader(if message.second == 84 { 0 } else { 1 },
-                if message.second == 85 { 1 } else { 0 }) { await reader.read() }
+            let firstOutcome = using reader = openFirstReader(if message.second == 84 { 0 } else { 1 }, if message.second == 85 { 1 } else { 0 }) { await reader.read() }
             let firstItems = firstOutcome?
             for item in firstItems {
                 (using writer = openWriter(if message.second == 86 { 0 } else { 1 }, 0) { await writer.put(item) })?
