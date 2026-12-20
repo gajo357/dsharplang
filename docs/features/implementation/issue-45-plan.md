@@ -3857,3 +3857,66 @@ and recovery. Keep existing report and discovery limits.
   517 feature cases with all prior identities.
 - Bootstrap, whitespace, documentation (260 files and 683 local links),
   and all 130 trusted automation checks passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Prepare first writer items before the next reader batch
+
+Base `8a63ea3bc4993ff802d95280089724bade0a6a7e` includes the second
+plain reader after a fixed Result reader from #750. A directly awaited
+helper can prepare writer items in its lone fixed-reader batch or in
+the second checked batch. Preparing the first batch's writer items
+when a second batch follows currently produces `DS2047`.
+
+The first trial also admitted two established early-return rejection
+fixtures. Scope this change to immutable first-writer settings. A
+loop-level early return from the first batch keeps its existing
+diagnostic when a second batch follows.
+
+### Scope and steps
+
+- In `src/DSharp.Compiler/Compiler.cs`, use the completed fixed
+  reader's list proof for immutable first-writer settings when the helper also checks
+  a second batch. Continue to check the later reader and writer
+  separately and require each loop's own materialized source.
+- In `tests/features/PlainReaderPreparationTests.cs`, execute first
+  writer preparation after both plain and inline propagated fixed
+  reader forms, and verify disposal, second-item refusal and
+  exact Invoke behavior. Record results in this plan and status.
+
+### Dependencies and acceptance
+
+The merged #17 lifecycle, #41 async, and #43 and #44 interface decisions
+and the existing scoped ownership rules supply this behavior. #240
+owns fixture migration.
+
+- Pair exact base and candidate CLI checks for immutable first-writer
+  settings in plain and inline Result forms. Include the existing
+  immutable typed Invoke request. Retain checks for aliases, reused
+  lists, live waits, effectful inputs, extra stages, early first-item returns and changed requests.
+- Execute generated C# to verify first acquisition, cleanup and writer faults
+  prevent the second reader, and a typed refusal stops a second writer.
+  Check that first released metadata configures the next acquisition
+  and the final Invoke awaits and forwards the exact reply.
+- Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+  `bash scripts/verify-compiler.sh` and `bash scripts/verify-runtime.sh`
+  from byte-verified archives. Retain prior test identities and report
+  limits, and repeat the new generated case with fixture cleanup.
+
+### Verification results
+
+- Exact base 8a63ea3bc4993ff802d95280089724bade0a6a7e passed four controls and reported DS2047 for all
+  four first-writer settings forms. Candidate 93974fe89520942f3d150d1c973bd9b1f48a56e8 (tree
+  6027f6b8f70fe69189e2da598bd3738b61c2ed8e) passed the eight positive probes and retained all
+  twelve negative diagnostics in the paired 40-row matrix.
+- All 82 focused cases passed. Generated execution exercised
+  plain and inline Result first readers, verified first-fault ordering
+  and released reader metadata, and checked second-item typed refusal,
+  cleanup and the exact Invoke request and reply. The earlier two
+  first-item return rejection cases passed with their original assertions.
+- Standalone compiler passed 18 baseline and 654 feature cases (396
+  and 258) and retained all 653 prior feature identities. The new case
+  passed three additional runs with fixture cleanup. Feature reports
+  were 511316 and 324753 bytes against the
+  existing 512000-byte limit. Standalone runtime passed 2 baseline and
+  517 feature cases with all prior identities.
+- Bootstrap, whitespace, documentation (260 files and 683 local links),
+  and all 130 trusted automation checks passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.

@@ -8678,7 +8678,7 @@ public static class Binder
                 };
             }
             bool CompletedOwnedStatement(BoundExpression value, ISet<string> allowed, bool allowEarlyReturn = false,
-                bool hasProvenReaderList = false)
+                bool hasProvenReaderList = false, bool allowLeadingItemInputs = false)
             {
                 if (value is BoundFor loop)
                 {
@@ -8707,7 +8707,8 @@ public static class Binder
                         if (statement is not BoundLetStatement binding ||
                             binding.Local.Expression is not { } initializer || !DataType(binding.Local.Type)) return false;
 
-                        var pureInput = (hasCompletedBinding || hasProvenReaderList) && PureActorData(initializer, iterationData);
+                        var pureInput = (hasCompletedBinding || hasProvenReaderList || allowLeadingItemInputs) &&
+                            PureActorData(initializer, iterationData);
                         if (!PropagatesCompletedResult(initializer) && !pureInput)
                         {
                             if (!PropagatesInlineOwnedResult(initializer, requireUnit: false) &&
@@ -8949,15 +8950,16 @@ public static class Binder
                         next = ConsumeReturnGuard(statements, next, allowed);
                         if (statements.Count > next && statements[next] is BoundExpressionStatement { Expression: BoundFor requiredBatch })
                         {
-                            // One completed reader can prove per-item preparation on its own list.
+                            // A fixed reader permits immutable writer settings before the next batch.
                             var fixedReader = local.Local.Expression is BoundUsing or BoundPropagation { Operand: BoundUsing };
-                            var singleReaderBatch = next == statements.Count - 1 && fixedReader;
+                            var hasSecondBatch = next + 1 < statements.Count;
                             if (MaterializedLoopSource(requiredBatch) is not { } source || !materialized.Contains(source) ||
-                                !CompletedOwnedStatement(requiredBatch, allowed, hasProvenReaderList: singleReaderBatch))
+                                !CompletedOwnedStatement(requiredBatch, allowed,
+                                    hasProvenReaderList: fixedReader && !hasSecondBatch,
+                                    allowLeadingItemInputs: fixedReader && hasSecondBatch))
                                 Fail("DS2047", helper.Name, error);
                             next++;
-                            if (statements.Count > next &&
-                                !CheckedSecondStage(next, afterFixedBatch: fixedReader))
+                            if (hasSecondBatch && !CheckedSecondStage(next, afterFixedBatch: fixedReader))
                                 Fail("DS2047", helper.Name, error);
                         }
                         else if (hasDerivedInputs)
