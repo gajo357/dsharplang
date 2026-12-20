@@ -8463,8 +8463,12 @@ public static class Binder
             bool CompletedNamedBatch(IReadOnlyList<BoundStatement> statements, ISet<string> allowed) =>
                 ConsumeNamedBatch(statements, allowed)?.End == statements.Count;
 
-            static bool StartsWithInlineReaderSelection(IReadOnlyList<BoundStatement> statements) => statements is
-                [BoundLetStatement { Local: { Expression: BoundPropagation { Operand: BoundIf or BoundMatch } } }, ..];
+            static bool StartsWithInlineReaderSelection(IReadOnlyList<BoundStatement> statements, int start = 0) =>
+                start < statements.Count && statements[start] is
+                    BoundLetStatement { Local: { Expression: BoundPropagation { Operand: BoundIf or BoundMatch } } };
+
+            bool CompletedInlineSelectedBatch(IReadOnlyList<BoundStatement> statements, ISet<string> allowed, int start = 0) =>
+                StartsWithInlineReaderSelection(statements, start) && ConsumeInlineBatch(statements, allowed, start)?.End == statements.Count;
 
             bool CompletedReaderBatches(IReadOnlyList<BoundStatement> statements, ISet<string> allowed,
                 bool isRelay = false, ISet<string>? requestData = null)
@@ -8825,8 +8829,7 @@ public static class Binder
                 var allowed = helper.Parameters.Select(parameter => parameter.Name.Text).ToHashSet(StringComparer.Ordinal);
                 var statements = body.Block.Statements;
                 var namedFirst = ConsumeNamedBatch(statements, allowed);
-                var inlineComplete = StartsWithInlineReaderSelection(statements) &&
-                    ConsumeInlineBatch(statements, allowed, 0)?.End == statements.Count;
+                var inlineComplete = CompletedInlineSelectedBatch(statements, allowed);
                 if ((statements.Count != 0 || body.Block.Locals.Count != 0) &&
                     namedFirst?.End != statements.Count && !inlineComplete)
                 {
@@ -8843,11 +8846,13 @@ public static class Binder
                     bool CheckedBatchArm(BoundBlock arm)
                     {
                         if (arm is not { CanComplete: true, EvaluateResult: true,
-                            Statements: [BoundLetStatement reader, ..], Result: BoundFor loop } ||
-                            !CheckedOwnedLocal(reader))
+                            Statements: [BoundLetStatement reader, ..], Result: BoundFor loop })
                             return false;
 
-                        if (CompletedNamedBatch([.. arm.Statements, new BoundExpressionStatement(loop)], allowed)) return true;
+                        BoundStatement[] armStatements = [.. arm.Statements, new BoundExpressionStatement(loop)];
+                        if (CompletedInlineSelectedBatch(armStatements, allowed)) return true;
+                        if (!CheckedOwnedLocal(reader)) return false;
+                        if (CompletedNamedBatch(armStatements, allowed)) return true;
 
                         var armData = new HashSet<string>(allowed, StringComparer.Ordinal) { reader.Local.Name };
                         var armSources = new HashSet<string>(StringComparer.Ordinal) { reader.Local.Name };
@@ -8867,6 +8872,7 @@ public static class Binder
                         next = ConsumeReturnGuard(statements, ConsumePureData(statements, next, allowed), allowed);
                         if (allowOptional && statements.Count == next + 1 && CheckedOptionalBatch(next)) return true;
                         if (ConsumeNamedBatch(statements, allowed, next)?.End == statements.Count) return true;
+                        if (CompletedInlineSelectedBatch(statements, allowed, next)) return true;
                         if (statements.Count == next || statements[next] is not BoundLetStatement second ||
                             !CheckedOwnedLocal(second)) return false;
 
