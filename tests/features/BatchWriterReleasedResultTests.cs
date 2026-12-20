@@ -4257,7 +4257,7 @@ public sealed class BatchWriterReleasedResultTests
                 }
             }
             """;
-        const string primary = "using reader = openFirstReader(if message.second == 71 || message.second == 72 { -1 } else { if message.second == 79 { 4 } else { marker / 2 } }, if message.second == 72 { 1 } else { 0 })" +
+        const string primary = "using reader = openFirstReader(if message.second == 71 || message.second == 72 { message.first } else { if message.second == 79 { 4 } else { if marker == 2 { 1 } else { 0 } } }, if message.second == 72 { 1 } else { 0 })" +
             " { await reader.read(2, 3) }";
         const string alternate = "using reader = openFirstReader(if message.first == 74 { 0 } else { 2 }, 0)" +
             " { await reader.read(3, 2) }";
@@ -4321,13 +4321,13 @@ public sealed class BatchWriterReleasedResultTests
         const string checks = """
             await Accept(handle, Request(second: 73));
             await Reject<DivideByZeroException>(handle, Request(first: 74, second: 73, readCleanup: 1));
-            await Reject<OverflowException>(handle, Request(second: 72, readOpen: 0));
+            await Reject<OverflowException>(handle, Request(first: -1, second: 72, readOpen: 0));
             await Reject<DivideByZeroException>(handle, Request(second: 76, readCleanup: 1));
             await Reject<OverflowException>(handle, Request(second: 77, readOpen: 0));
             await Reject<DivideByZeroException>(handle, Request(second: 79, readCleanup: 1));
             await Refuse(handle, Request(second: 78, readOpen: 0));
 
-            var firstRefusal = Request(second: 71, readOpen: 0);
+            var firstRefusal = Request(first: -1, second: 71, readOpen: 0);
             var dispatcher = new Dispatcher(firstRefusal);
             var pending = Start(handle, firstRefusal, dispatcher);
             await pending.WaitAsync(Timeout);
