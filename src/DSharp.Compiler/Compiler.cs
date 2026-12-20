@@ -8829,7 +8829,8 @@ public static class Binder
                 var inputParameter = helper.Parameters[inputPositions[0]];
                 var allowed = helper.Parameters.Select(parameter => parameter.Name.Text).ToHashSet(StringComparer.Ordinal);
                 var statements = body.Block.Statements;
-                var first = ConsumeNamedBatch(statements, allowed) ?? ConsumeInlineSelectedBatch(statements, allowed);
+                var namedFirst = ConsumeNamedBatch(statements, allowed);
+                var first = namedFirst ?? ConsumeInlineSelectedBatch(statements, allowed);
                 if ((statements.Count != 0 || body.Block.Locals.Count != 0) && first?.End != statements.Count)
                 {
                     bool CheckedOwnedLocal(BoundLetStatement binding) => binding.Local.Expression is { } initializer &&
@@ -8874,12 +8875,13 @@ public static class Binder
                     bool CheckedOptionalBatch(int next, bool allowFixedReader = false) => statements.Count > next &&
                         CompletedOptionalBatch(statements[next], allowed, arm => CheckedBatchArm(arm, allowFixedReader));
 
-                    bool CheckedSecondStage(int next, bool afterOptionalBatch = false)
+                    bool CheckedSecondStage(int next, bool afterOptionalBatch = false, bool allowFixedReader = false)
                     {
                         next = ConsumeReturnGuard(statements, ConsumePureData(statements, next, allowed), allowed);
-                        if (!afterOptionalBatch && statements.Count == next + 1 && CheckedOptionalBatch(next)) return true;
+                        if (!afterOptionalBatch && statements.Count == next + 1 &&
+                            CheckedOptionalBatch(next, allowFixedReader)) return true;
                         if (ConsumeNamedBatch(statements, allowed, next)?.End == statements.Count) return true;
-                        if (CheckedInlineStage(statements, next, afterOptionalBatch)) return true;
+                        if (CheckedInlineStage(statements, next, allowFixedReader || afterOptionalBatch)) return true;
                         if (statements.Count == next || statements[next] is not BoundLetStatement second ||
                             !CheckedOwnedLocal(second)) return false;
 
@@ -8900,7 +8902,8 @@ public static class Binder
                     if (first is { } firstBatch)
                     {
                         allowed.UnionWith(firstBatch.Values);
-                        if (!CheckedSecondStage(firstBatch.End)) Fail("DS2047", helper.Name, error);
+                        if (!CheckedSecondStage(firstBatch.End, allowFixedReader: namedFirst is not null))
+                            Fail("DS2047", helper.Name, error);
                     }
                     else if (CheckedOptionalBatch(0, allowFixedReader: true))
                     {
