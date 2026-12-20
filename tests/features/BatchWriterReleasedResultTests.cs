@@ -5020,11 +5020,9 @@ public sealed class BatchWriterReleasedResultTests
                 }
             }
             """;
-        const string scope = """
-            using reader = openOptionalReader(
-                if message.second == 79 { if message.first == 4 || message.first == 74 { 0 } else { message.first } } else { 1 },
-                if message.second == 81 && message.first == 72 { 1 } else { 0 }) { await reader.read() }
-            """;
+        const string scope = "using reader = openOptionalReader(" +
+            "if message.second == 79 { if message.first == 4 || message.first == 74 { 0 } else { message.first } } else { 1 }, " +
+            "if message.second == 81 && message.first == 72 { 1 } else { 0 }) { await reader.read() }";
         const string fixedRead = "let firstItems = (" + scope + ")?";
         const string namedRead = "let outcome = " + scope + "\nlet firstItems = outcome?";
         const string guard = """
