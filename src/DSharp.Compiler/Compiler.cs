@@ -8830,7 +8830,10 @@ public static class Binder
                 var allowed = helper.Parameters.Select(parameter => parameter.Name.Text).ToHashSet(StringComparer.Ordinal);
                 var statements = body.Block.Statements;
                 var first = ConsumeNamedBatch(statements, allowed) ?? ConsumeInlineSelectedBatch(statements, allowed);
-                if ((statements.Count != 0 || body.Block.Locals.Count != 0) && first?.End != statements.Count)
+                // A fixed inline reader can use the same proof for one complete batch.
+                var completesBatch = first?.End == statements.Count ||
+                    (first is null && ConsumeInlineBatch(statements, allowed, 0)?.End == statements.Count);
+                if ((statements.Count != 0 || body.Block.Locals.Count != 0) && !completesBatch)
                 {
                     bool CheckedOwnedLocal(BoundLetStatement binding) => binding.Local.Expression is { } initializer &&
                         DataType(binding.Local.Type) && CompletedOwnedBinding(initializer, allowed, allowBranchSequence: false);
