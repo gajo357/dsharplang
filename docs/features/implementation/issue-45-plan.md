@@ -3742,3 +3742,63 @@ and recovery. Preserve report and discovery limits.
   initially exhausted disk space. Verification resumed on the same exact
   tree after reclaiming reproducible scratch and retaining the sealed CLI
   and focused reports.
+
+## Prepare writer items from the second of two plain readers
+
+Base `ef2475a027156c864a323c8c496fd23972bc2cae` contains the checked
+second reader after an inline selected first batch from #748. A directly
+awaited helper already accepts two required plain reader scopes with
+unprepared writer loops. Guarding or preparing items in the second loop
+currently reports `DS2047` when the first reader returns a plain list
+or record. Equivalent checked Result-reader forms pass.
+
+### Scope and steps
+
+- In `src/DSharp.Compiler/Compiler.cs`, carry the completed plain
+  first batch into the existing second-stage proof. Permit per-item
+  preparation only when the second scope and its materialized loop
+  source already satisfy that proof.
+- In `tests/features/PlainReaderPreparationTests.cs`, execute a helper
+  whose first reader and writers finish before the separate second
+  acquisition. Check data from the first reader, allow each loop only
+  its own released list, and retain immutable Invoke inputs.
+- Record measured scope and checks here and in the implementation status.
+
+### Dependencies and acceptance
+
+The lifecycle decision #17, async #41 and interface behavior #43 and #44
+are merged. The existing DSharp ownership and cleanup contract supplies
+the decisions for this proof. #240 owns the separate fixture migration.
+
+- Pair exact base and candidate CLI checks for list and record first
+  readers, guarded and derived second writer inputs, and distinct typed
+  Invoke data. Retain rejection of aliases, reused lists, live waits,
+  effectful inputs, additional stages, and changed same-type requests.
+- Execute generated C# to verify that first acquisition, release and
+  writer failures stop the second acquisition, immutable metadata can
+  configure it, the second release precedes item refusal, and the
+  original request and exact dispatcher reply cross the actor boundary.
+- Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+  `bash scripts/verify-compiler.sh` and `bash scripts/verify-runtime.sh`
+  on byte-verified source archives. Compare prior test identities and
+  report sizes, and repeat the new generated case with fixture cleanup.
+
+### Verification results
+
+- Exact base ef2475a027156c864a323c8c496fd23972bc2cae passed all four unprepared or existing Result and
+  selection controls. All four second plain-reader preparation forms
+  reported DS2047 on base and passed on candidate 5d76eb9feffed6bbb27e3a7365fce8d90fe0e0b3 (tree
+  a3fe1b0b00567ffad6f7ff6b9e473b16c1e884af). All twelve negative probes retained their diagnostics
+  in the paired 40-row matrix.
+- All 80 focused cases passed. Generated code verifies first
+  acquisition, release and writer faults stop the second acquisition,
+  released metadata configures the second reader, cleanup precedes
+  item refusal, and the helper sends the original request and forwards the exact reply.
+- Standalone compiler passed 18 baseline and 652 feature cases (396
+  and 256), retaining all 651 prior feature identities. The new case
+  passed three additional replays with fixture cleanup. Feature reports
+  were 511316 and 322343 bytes against the
+  existing 512000-byte limit. Standalone runtime passed 2 baseline and
+  517 feature cases with all prior identities.
+- Bootstrap, whitespace, documentation (260 files and 683 local links),
+  and all 130 trusted automation checks passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
