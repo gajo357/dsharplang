@@ -3365,3 +3365,19 @@ checks and the runtime failure and recovery pilot.
 - All 69 focused tests passed. The generated regression executes the guard, per-item settings and combined forms. It shows that reader release precedes item preparation, typed refusal skips writers, per-item settings affect acquisition, and the successful Invoke preserves the original request and reply. A compile control preserves the existing distinct typed Invoke request built from released reader data.
 - Standalone compiler passed 18 baseline and 641 feature cases (390 and 251), retained all 640 prior feature identities and passed the new case three more times with fixture cleanup. Standalone runtime passed 2 baseline and 517 feature cases with all prior identities in a fresh byte-verified archive with the original allocation threshold.
 - Bootstrap, whitespace, documentation (260 files and 683 local links) and all 130 unchanged trusted automation tests passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Prepare items from a fixed second reader after a named first batch
+
+Base `03f7d0be2d86b820b51e089ac4f4ed79e291a348` on `main`. A directly awaited actor helper can complete a reader batch through its original named Result and then run a required or optional checked second reader. The landed compiler accepts the unprepared, named and selected second-reader controls. It reports `DS2047` for guards and immutable writer settings after a fixed inline second reader in a required stage or either optional arm. [#45](https://github.com/gajo357/dsharplang/issues/45) [#738](https://github.com/gajo357/dsharplang/pull/738)
+
+1. In `src/DSharp.Compiler/Compiler.cs`, retain the named first batch proof and let it qualify the second reader for the existing checked inline batch proof. Apply the proof to the whole second writer loop and keep the optional arm empty on the skipped path.
+2. Add one executed case in `tests/features/BatchWriterReleasedResultTests.cs`. Keep separately released readers, each loop's own list, original Invoke request and existing assertions. Update `docs/features/DSharp_Implementation_Status.md` with the verified behavior.
+3. Prerequisites #17, #31, #39, #41, #43 and #44 are merged. This work uses existing syntax and runtime contracts. No public contract decision is needed.
+
+| #45 criterion | Planned verification |
+| --- | --- |
+| Release before per-item preparation | Compare fixed required and optional second readers with named, selected and unprepared controls. Execute prepared writes or refusal after release in each new path. |
+| Keep the first batch required on every continuing path | Check first reader and writer failures, second-reader failure and release precedence, and a skipped second arm with its inputs configured to fault. Verify original Invoke request and reply. |
+| Keep data within checked lifetimes | Reject aliases, cross-source loops, fabricated Results, effectful preparation, live Invoke and missing writers. Retain the earlier rejection for two fixed inline batches with unproven first-stage preparation. |
+
+Use byte-verified external archives and pinned SDK `11.0.100`. Run the exact CLI comparisons, generated execution, `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, and whitespace checks. Repeat the generated case three times and verify cleanup. Attempt the local trusted isolation and runtime recovery pilot.
