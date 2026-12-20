@@ -5759,6 +5759,97 @@ public sealed class BatchWriterReleasedResultTests
         await AssertGeneratedExecution(compiled, path, ["GuardedFirst", "PreparedFirst", "CombinedSecondThen", "CombinedSecondElse"], checks);
     }
 
+    [Fact]
+    public async Task HelperUsesPlainArmSettings()
+    {
+        const string path = "helper-plain-arm-settings.ds";
+        const string resource = """
+
+            resource RequiredReader(seed: int) {
+                async read(): Result<List<int>, string> { Success([await later(seed), 3]) }
+                async release(): Unit {
+                    let released = await later(0)
+                    ()
+                }
+            }
+            fn openRequiredReader(divisor: int): RequiredReader { RequiredReader(2 / divisor) }
+            """;
+        const string required = """
+            let outcome = using reader = openRequiredReader(if message.second == 83 { 0 } else { 1 }) { await reader.read() }
+            let needed = outcome?
+            for item in needed {
+                (using writer = openWriter(if message.second == 84 { 0 } else { 1 }, 0) { await writer.put(item, 0) })?
+            }
+            """;
+        const string settings = """
+            let opening = if marker == 2 && message.second == 81 { 0 } else { message.readOpen }
+            let cleanup = if message.second == 82 { 1 } else { message.readCleanup }
+            """;
+        const string configured = "let items = using reader = openReader(opening, cleanup) { await reader.read(message.first, message.second) }";
+        const string inline = "let items = using reader = openReader(if marker == 2 && message.second == 81 { 0 } else { message.readOpen }, " +
+            "if message.second == 82 { 1 } else { message.readCleanup }) { await reader.read(message.first, message.second) }";
+        const string prepared = """
+            let refuse = message.second == 80 && item == message.decline
+            if refuse { return Error("writer declined") } else { () }
+            let divisor = if item < 0 { 0 } else { message.writerOpen }
+            """ + "\n(using writer = openWriter(divisor, message.writerCleanup) { " + Write + " })?";
+
+        static string Caller(string name, bool first = false, bool then = true,
+            string setup = settings, string read = configured, string source = "items", string writer = prepared)
+        {
+            var batch = setup + "\n" + read + "\n" + Batch(writer, source);
+            var optional = then ? "if message.first != 4 {\n" + batch + "\n} else { () }"
+                : "if message.first == 4 { () } else {\n" + batch + "\n}";
+            var stages = first ? optional + "\n" + required : required + "\n" + optional;
+            return $$"""
+
+                actor {{name}} {
+                    async finish(marker: int, message: Request): Result<int, string> {
+                        {{stages}}
+                        {{Invoke}}
+                    }
+                    Handle(message: Request): Result<int, string> { await finish(2, message) }
+                }
+                """;
+        }
+
+        var module = Module + resource;
+        var controls = DSharpCompiler.Compile(module + Caller("InlineFirst", first: true, setup: "", read: inline) +
+            Caller("InlineSecond", then: false, setup: "", read: inline), path);
+        Assert.True(controls.CSharp is not null && controls.Diagnostics.Count == 0,
+            $"Expected inline acquisition controls: {string.Join("; ", controls.Diagnostics)}");
+        var compiled = DSharpCompiler.Compile(module + Caller("FirstThen", first: true) +
+            Caller("FirstElse", first: true, then: false) + Caller("SecondThen") + Caller("SecondElse", then: false), path);
+        Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+            $"Expected checked settings before each plain reader: {string.Join("; ", compiled.Diagnostics)}");
+
+        string[] rejected =
+        [
+            Caller("Bad", setup: settings.Replace("message.readOpen", "identity(message.readOpen)", StringComparison.Ordinal)),
+            Caller("Bad", read: configured + "\nlet copied = items", source: "copied"),
+            Caller("Bad", source: "needed"),
+            Caller("Bad", read: configured.Replace("reader.read(message.first,", "reader.read((" + Invoke + ")?,", StringComparison.Ordinal)),
+            Caller("Bad", writer: "()"),
+            Caller("Bad").Replace(Invoke, "await Invoke<Worker>(message with { first = 0 })", StringComparison.Ordinal)
+        ];
+        AssertOwnershipErrors(module, path, rejected);
+        var escaped = DSharpCompiler.Compile(module + Caller("Escaped").Replace(Invoke,
+            "let escaped = opening\n" + Invoke, StringComparison.Ordinal), path);
+        Assert.True(escaped.CSharp is null && escaped.Diagnostics.Any(diagnostic => diagnostic.Code == "DS2007" && diagnostic.Path == path),
+            $"Expected the acquisition settings to stay inside their arm: {string.Join("; ", escaped.Diagnostics)}");
+
+        const string checks = """
+            await Accept(handle, Request(first: 4, second: 81, readCleanup: 1, writerOpen: 0));
+            await Reject<DivideByZeroException>(handle, Request(first: 4, second: 83, readOpen: 0));
+            await Reject<DivideByZeroException>(handle, Request(first: 4, second: 84, readOpen: 0));
+            await Reject<DivideByZeroException>(handle, Request(second: 81, readCleanup: 1));
+            await Reject<OverflowException>(handle, Request(second: 82, writerOpen: 0));
+            await Refuse(handle, Request(second: 80, decline: 3, writerOpen: 0, writerCleanup: 1));
+            await Reject<OverflowException>(handle, Request(second: 80, decline: 3, readCleanup: 1, writerOpen: 0));
+            """;
+        await AssertGeneratedExecution(compiled, path, ["FirstThen", "FirstElse", "SecondThen", "SecondElse"], checks);
+    }
+
     private static void AssertOwnershipErrors(string module, string path, string[] rejected)
     {
         foreach (var source in rejected)
