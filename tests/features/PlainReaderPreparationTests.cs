@@ -2479,6 +2479,127 @@ public sealed class PlainReaderPreparationTests
         }
     }
 
+    [Fact]
+    public async Task DirectAndRelayedInvokeSelectPlainReaderInOptionalBatch()
+    {
+        const string path = "handle-selected-plain-reader.ds";
+        const string primary = "using reader = openReader(opening, cleanup) { await reader.read(message.first, message.second) }";
+        const string alternate = "using reader = openReader(alternateOpening, cleanup) { await reader.read(message.first, message.second) }";
+        const string settings = """
+            let opening = if message.second == 83 { 0 } else { message.readOpen }
+            let alternateOpening = if message.second == 86 { 0 } else { opening }
+            let cleanup = if message.second == 82 { 1 } else { message.readCleanup }
+            """;
+        const string required = """
+            let requiredItems = using reader = openReader(2, 0) { await reader.read(2, 3) }
+            for item in requiredItems { (using writer = openWriter(1, 0) { await writer.put(item) })? }
+            """;
+        const string relay = "async fn relay(marker: int, message: Request): Result<int, string> { await Invoke<Worker>(message) }";
+
+        static string Select(bool useRelay, string left = primary, string right = alternate,
+            string condition = "message.first < 4") => useRelay
+            ? $"match ({condition}) {{\ntrue => {left}\nfalse => {right}\n}}"
+            : $"if {condition} {{ {left} }} else {{ {right} }}";
+
+        string WithBatches(bool useRelay, string selected, string loopSource = "items", string? tail = null,
+            string extra = "")
+        {
+            var arm = $$"""
+                {{settings}}
+                let items = {{selected}}
+                {{extra}}
+                for item in {{loopSource}} {
+                    {{Prepare}}
+                    {{Write}}
+                }
+                """;
+            var optional = useRelay
+                ? "if message.second != 89 {\n" + arm + "\n} else { () }"
+                : "if message.second == 89 { () } else {\n" + arm + "\n}";
+            var batches = useRelay ? optional + "\n" + required : required + "\n" + optional;
+            return Module + "\n" + relay + $$"""
+
+                actor Caller { Handle(message: Request): Result<int, string> {
+                    {{batches}}
+                    {{tail ?? (useRelay ? "await relay(2, message)" : Invoke)}}
+                } }
+                """;
+        }
+
+        foreach (var useRelay in new[] { false, true })
+        {
+            var control = DSharpCompiler.Compile(WithBatches(useRelay, primary), path);
+            Assert.True(control.CSharp is not null && control.Diagnostics.Count == 0, string.Join("; ", control.Diagnostics));
+        }
+        string[] rejected =
+        [
+            WithBatches(false, Select(false, right: "[message.first, message.second]")),
+            WithBatches(true, Select(true, left: "[message.first, message.second]")),
+            WithBatches(false, Select(false), loopSource: "requiredItems"),
+            WithBatches(true, Select(true), loopSource: "copied", extra: "let copied = items"),
+            WithBatches(false, Select(false, condition: "identity(message.first) < 4")),
+            WithBatches(true, Select(true, right: alternate.Replace("reader.read(message.first,", "reader.read((" + Invoke + ")?,", StringComparison.Ordinal))),
+            WithBatches(true, Select(true), tail: "await relay(2, message with { first = 0 })")
+        ];
+        foreach (var source in rejected)
+        {
+            var result = DSharpCompiler.Compile(source, path);
+            Assert.Null(result.CSharp);
+            Assert.True(result.Diagnostics.Any(diagnostic => diagnostic.Code == "DS2047" && diagnostic.Path == path),
+                $"Expected a located ownership diagnostic: {string.Join("; ", result.Diagnostics)}");
+        }
+
+        DirectoryInfo? root = new(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "DSharp.slnx"))) root = root.Parent;
+        Assert.NotNull(root);
+        var runtime = Path.Combine(root.FullName, "src/DSharp.Runtime/bin/Release/net11.0/DSharp.Runtime.dll");
+        Assert.True(File.Exists(runtime), $"Built runtime assembly missing: {runtime}");
+        const string completion = """Console.WriteLine("Prepared plain reader passed");""";
+        const string checks = """
+            await Accept(Request(first: 4));
+            await Accept(Request(second: 86));
+            await Reject<DivideByZeroException>(Request(first: 4, second: 86));
+            await Reject<OverflowException>(Request(first: 4, second: 82, writerOpen: 0));
+            await Accept(Request(first: 4, second: 89, readOpen: 0, readCleanup: 1, writerOpen: 0));
+            """;
+        foreach (var useRelay in new[] { false, true })
+        {
+            var compiled = DSharpCompiler.Compile(WithBatches(useRelay, Select(useRelay)), path);
+            Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+                $"Expected the selected plain reader in the optional batch: {string.Join("; ", compiled.Diagnostics)}");
+            var caller = Assert.Single(compiled.Actors, actor => actor.Name == "Caller");
+            Assert.True(caller.RequiresDispatcher);
+            var directory = Directory.CreateTempSubdirectory("dsharp-handle-selected-plain-reader-");
+            try
+            {
+                await File.WriteAllTextAsync(Path.Combine(directory.FullName, "Generated.cs"), compiled.CSharp!);
+                await File.WriteAllTextAsync(Path.Combine(directory.FullName, "Program.cs"),
+                    Host.Replace("CALLER_METHOD", caller.ImplementationName, StringComparison.Ordinal)
+                        .Replace(completion, checks + "\n" + completion, StringComparison.Ordinal));
+                await File.WriteAllTextAsync(Path.Combine(directory.FullName, "Generated.csproj"), $"""
+                    <Project Sdk="Microsoft.NET.Sdk">
+                      <PropertyGroup>
+                        <OutputType>Exe</OutputType>
+                        <TargetFramework>net11.0</TargetFramework>
+                        <ImplicitUsings>enable</ImplicitUsings>
+                        <Nullable>enable</Nullable>
+                        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+                      </PropertyGroup>
+                      <ItemGroup><Reference Include="DSharp.Runtime"><HintPath>{SecurityElement.Escape(runtime)}</HintPath></Reference></ItemGroup>
+                    </Project>
+                    """);
+                await File.WriteAllTextAsync(Path.Combine(directory.FullName, "global.json"),
+                    """{"sdk":{"version":"11.0.100","rollForward":"disable"}}""");
+                await File.WriteAllTextAsync(Path.Combine(directory.FullName, "NuGet.Config"),
+                    "<configuration><packageSources><clear/></packageSources></configuration>");
+                await Run(directory.FullName, "build", "Generated.csproj", "--configuration", "Release", "--nologo");
+                var output = await Run(directory.FullName, Path.Combine(directory.FullName, "bin/Release/net11.0/Generated.dll"));
+                Assert.Contains("Prepared plain reader passed", output);
+            }
+            finally { directory.Delete(recursive: true); }
+        }
+    }
+
     private static async Task<string> Run(string directory, params string[] arguments)
     {
         var start = new ProcessStartInfo("dotnet") { WorkingDirectory = directory, RedirectStandardOutput = true, RedirectStandardError = true };

@@ -1006,6 +1006,10 @@ reader list used by each writer loop.
 An optional Handle batch can write the immutable list returned by its
 plain reader after release. Generated tests exercise each optional
 stage, skip and fault precedence before direct or relayed Invoke.
+A pure conditional or exhaustive match can select that plain reader
+inside either optional batch. The selected reader releases before its
+own writer loop. Generated tests cover both selection outcomes, skipping
+optional work and failure before direct or relayed Invoke.
 After optional first work, a Handle can also use the required reader's
 plain immutable result for its own writer loop. Generated tests exercise
 both optional arm positions, the required batch on the skip path, and
