@@ -8478,7 +8478,8 @@ public static class Binder
                 var start = ConsumePureData(statements, 0, firstData);
                 // Each batch proves its own released reader and materialized list.
                 var named = ConsumeNamedBatch(statements, firstData, start);
-                var first = named ?? ConsumeInlineBatch(statements, firstData, start);
+                var resultBatch = named ?? ConsumeInlineBatch(statements, firstData, start);
+                var first = resultBatch ?? ConsumePlainBatch(statements, firstData, start);
                 if (first is not { } batch)
                 {
                     if (statements.Count - start < 3 ||
@@ -8517,13 +8518,16 @@ public static class Binder
                         return true;
                     }
 
+                    // This plain first-reader proof requires checked optional second work.
+                    if (resultBatch is null) return false;
                     var second = ConsumeNamedBatch(statements, secondData, next);
                     if (second is null && (named is not null || isRelay || StartsWithInlineReaderSelection(statements, start)))
                         second = ConsumeInlineBatch(statements, secondData, next);
                     if (second is not { } last || last.End != statements.Count) return false;
                     requestData?.UnionWith(last.Values);
                 }
-                else if (named is null && !isRelay && !StartsWithInlineReaderSelection(statements, start)) return false;
+                else if (resultBatch is null ||
+                    (named is null && !isRelay && !StartsWithInlineReaderSelection(statements, start))) return false;
 
                 // Only a complete prefix contributes immutable values to the direct request.
                 requestData?.UnionWith(batch.Values);

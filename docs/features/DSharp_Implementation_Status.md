@@ -1010,6 +1010,10 @@ After optional first work, a Handle can also use the required reader's
 plain immutable result for its own writer loop. Generated tests exercise
 both optional arm positions, the required batch on the skip path, and
 cleanup and refusal before direct or relayed Invoke.
+A Handle can use a required plain reader before an optional second batch.
+Generated tests verify the first reader releases before optional work,
+each writer uses its own list, and the skip path still completes the
+required batch before direct or relayed Invoke.
 A Handle can bind pure acquisition settings inside a selected optional
 reader arm before direct or relayed Invoke. Generated tests verify
 the skipped arm, acquisition and release precedence, the arm’s own
