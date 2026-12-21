@@ -4570,3 +4570,26 @@ Run bash .github/ai/bootstrap.sh, bash .github/ai/verify.sh,
 bash scripts/verify-compiler.sh and bash scripts/verify-runtime.sh in
 byte-verified archives. Compare existing case identities and report
 limits, repeat the added generated case and verify fixture cleanup.
+
+### Verification results
+
+- Exact base ca5430e546de7e9f38ef62730b31a852f789a3ee passed four controls and reported DS2047 for four
+  forms with a plain reader inside an optional Handle batch. Candidate 0e9ef2901a9f96a08bda67dded5daf8477b9fec0
+  (tree ae654af9136d289920fe8e235220244d65d1d723) passed all eight positive probes and retained
+  twelve negative diagnostics in the paired 40-row CLI matrix.
+- All 93 focused cases passed. Generated execution verified
+  selected-arm acquisition and release faults, optional skip and separate
+  writer work before direct or relayed Invoke with the original request
+  and reply.
+- Standalone compiler passed 18 baseline and 665 feature cases (396
+  and 269) and retained all 664 prior feature identities. The new case
+  passed three additional runs with fixture cleanup. Feature reports
+  were 511316 and 338407 bytes against the
+  existing 512000-byte limit.
+  The local identity comparison initially used an older inventory count.
+  It passed against the verified 664-case predecessor using the original
+  reports. The generated case also passed three times in a fresh exact
+  archive with fixture cleanup.
+- Standalone runtime passed 2 baseline and 517 feature cases at the original allocation threshold with all prior identities.
+- Bootstrap, whitespace, documentation (260 files and 683 local links),
+  and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
