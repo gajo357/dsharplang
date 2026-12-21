@@ -981,6 +981,11 @@ first reader and continue through a separately checked second batch.
 Each writer loop uses the list from its own released reader. Generated
 execution verifies the selected Result, resource fault ordering
 and the exact awaited Invoke request and reply.
+A directly awaited helper can prepare immutable acquisition settings after
+the common return guard between two checked batches. Generated tests verify
+that a guard returns before the second acquisition, earlier faults retain
+precedence, and continuation uses the second reader’s own released list
+before the exact awaited Invoke request and reply.
 A directly awaited helper can prepare immutable writer settings from its
 fixed first reader before acquiring a second reader. The plain and
 inline Result forms use the first reader’s released list, and a separate

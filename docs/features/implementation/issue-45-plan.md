@@ -4133,3 +4133,23 @@ Run bash .github/ai/bootstrap.sh, bash .github/ai/verify.sh,
 bash scripts/verify-compiler.sh and bash scripts/verify-runtime.sh
 from byte-verified archives. Retain prior case identities, enforce
 existing report limits, repeat the new fixture and verify cleanup.
+
+### Verification results
+
+- Exact base 7a1f6ac14298ccf1e76cd47c9ccecc173d8ab5bf passed four controls and reported DS2047 for four
+  post-guard forms. Candidate 309020b6a0137a791bedea44171949d3b5f42d5d (tree 7f3d3e92d6315399f2573d76083b5e88b3cf5669) passed
+  all eight positive probes and retained twelve negative diagnostics
+  in the paired 40-row CLI matrix. The separately typed request uses
+  the first reader's proved immutable list.
+- All 86 focused cases passed. Generated execution covered the
+  optional first batch running or skipping, early typed refusal before
+  second acquisition, resource fault precedence and the exact single
+  awaited Invoke on successful continuation.
+- Standalone compiler passed 18 baseline and 658 feature cases (396
+  and 262) and retained all 657 prior feature identities. The new case
+  passed three additional runs with fixture cleanup. Feature reports
+  were 511316 and 329690 bytes against the
+  existing 512000-byte limit.
+- The standalone runtime verifier stopped at WideTreeDecodeAvoidsDuplicateArraySnapshot in the JSON partition. Exact main allocated 23,294,512 bytes. The candidate allocated 23,294,512 initially and 23,294,512, 18,043,440, and 20,141,152 on fresh retries. The existing limit is 17,800,000 bytes. Runtime sources, tests and verifier are identical to main. Keep the draft pending runtime verification.
+- Bootstrap, whitespace, documentation (260 files and 683 local links),
+  and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
