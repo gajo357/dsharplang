@@ -4454,3 +4454,81 @@ migration pins both checkout identities, canonical verifier bytes and
 the old and new driver hashes. Future runs use the landed driver
 normally. The pinned SDK, isolation, test partitions, report guards and
 failure and recovery pilots retain their existing checks.
+
+## Prepare an optional reader inside the selected Handle arm
+
+Base 8648113369482e5519a46a3309fc4daf1a6383bb includes #760. A Handle
+body can share immutable reader inputs before selecting an optional
+checked batch. Inputs needed only by the selected arm should also be
+available when bound within that arm before the same owned reader.
+
+### Scope and steps
+
+- Reuse immutable-data checking in the existing optional Result-batch
+  proof. Make these leading inputs available only to the selected
+  checked arm and leave its own released list, named Result identity,
+  writer proof, and the final Invoke request rules in place.
+- Add generated direct and ordinary-relay feature coverage and record
+  acceptance in the implementation status. No syntax, runtime or open
+  contract decision is needed.
+
+### Dependencies and acceptance
+
+Merged #17, #31, #39, #41, #43 and #44 supply lifetime, Result,
+iteration, await and interface contracts. Preserve the #45 scope and
+existing fixture assertions.
+
+| Acceptance | Executable evidence |
+| --- | --- |
+| Prepare immutable acquisition settings only in the selected arm | Pair exact controls and cases for both arm positions, optional first and second batches, and named or inline propagation. Include direct, relayed and separately typed Invoke. |
+| Preserve cleanup and selected execution | Execute direct and relayed callers with selected and skipped optional work. Faults in the selected reader prevent writers and Invoke. The checked continuation uses the original request and awaits the exact reply. |
+| Keep ownership and lexical boundaries | Retain diagnostics for effects and unavailable or escaping bindings, aliases, earlier lists, live waits, missing writers or required work and modified relay input. |
+
+Run bash .github/ai/bootstrap.sh, bash .github/ai/verify.sh,
+bash scripts/verify-compiler.sh and bash scripts/verify-runtime.sh in
+byte-verified archives. Compare prior case identities and unchanged
+report limits. Repeat the generated case and confirm fixture cleanup.
+
+### Verification results
+
+- Exact base 8648113369482e5519a46a3309fc4daf1a6383bb passed four controls and reported DS2047 for four
+  forms with acquisition settings inside the optional reader arm. Candidate 173c5604d9a8fb9df501f929caee966048bb12a6
+  (tree b4d28de26bdd416c9f83a18f13617679289f6762) passed all eight positive probes and retained
+  twelve negative diagnostics in the paired 40-row CLI matrix.
+- All 92 focused cases passed. Generated execution verified
+  selected-arm acquisition and release faults, optional skip and separate
+  writer work before direct or relayed Invoke with the original request
+  and reply.
+- Standalone compiler passed 18 baseline and 664 feature cases (396
+  and 268) and retained all 663 prior feature identities. The new case
+  passed three additional runs with fixture cleanup. Feature reports
+  were 511316 and 337148 bytes against the
+  existing 512000-byte limit.
+- Standalone runtime passed 2 baseline and 517 feature cases at the original allocation threshold with all prior identities.
+- Bootstrap, whitespace, documentation (260 files and 683 local links),
+  and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+### Restore isolated CI after repeated runner timeouts
+
+On the unchanged #761 revision, CI 50777707338 attempts 1 and 2
+passed 18 acceptance cases and 396 first-partition cases, then Docker
+reached the full compiler check's 600-second deadline. The first
+partition took 4m34s and 4m50s. The exact standalone compiler ran the
+396-case and 268-case partitions in 3m58s and 4m11s with all cases
+passing. Landed-base CI 50772967747 also reached the full compiler
+deadline on both attempts. The run times leave too little headroom
+for the second partition on slower isolated runners.
+
+Change the full isolated compiler budget in .github/ai/verify.sh to
+720 seconds. The same CI job retains its 30-minute cap. The canonical
+compiler verifier and small pilots retain their original 480-second
+bound and all existing container limits, permissions, report guards,
+commands and test cases. Keep both exact base and proposed full
+verification runs.
+
+Extend the existing .github/workflows/ci.yml migration only for base
+8648113369482e5519a46a3309fc4daf1a6383bb. Require the live checkout
+revisions, canonical verifier and driver hashes before changing the
+temporary trusted checkout. Retain the prior exact migration and
+exercise successful staging and fail-closed drift and symlink cases.
+Verify the entire repaired head in GitHub Actions before readiness.
