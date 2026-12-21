@@ -8548,7 +8548,7 @@ public static class Binder
                 var readerStart = ConsumePureData(statements, 0, armData);
                 var batch = ConsumeNamedBatch(statements, armData, readerStart) ??
                     ConsumeInlineBatch(statements, armData, readerStart) ??
-                    ConsumePlainBatch(statements, armData, readerStart);
+                    ConsumePlainBatch(statements, armData, readerStart, allowSelection: true);
                 return batch?.End == statements.Length;
             }
 
@@ -8595,14 +8595,16 @@ public static class Binder
             }
 
             (int End, HashSet<string> Values)? ConsumePlainBatch(
-                IReadOnlyList<BoundStatement> statements, ISet<string> allowed, int start)
+                IReadOnlyList<BoundStatement> statements, ISet<string> allowed, int start, bool allowSelection = false)
             {
                 if (start >= statements.Count || statements[start] is not BoundLetStatement
-                        { Local: { Expression: BoundUsing reader } materialized } ||
-                    !DataType(materialized.Type) || !FinishedActorResourceOperation(reader, allowed))
+                        { Local: { Expression: { } reader } materialized } || !DataType(materialized.Type))
                     return null;
 
-                return ConsumeBatchBody(statements, allowed, start + 1, materialized.Name);
+                var completed = allowSelection
+                    ? CompletedOwnedSelection(reader, allowed, FinishedActorResourceOperation, allowBranchSequence: false)
+                    : FinishedActorResourceOperation(reader, allowed);
+                return completed ? ConsumeBatchBody(statements, allowed, start + 1, materialized.Name) : null;
             }
 
             (int End, HashSet<string> Values)? ConsumeBatchBody(
