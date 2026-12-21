@@ -3981,3 +3981,61 @@ Repeat the generated case three times and verify fixture cleanup.
   feature cases with all prior identities.
 - Bootstrap, whitespace, documentation (260 files and 683 local links)
   and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Share immutable settings before a named first reader batch
+
+Base `519e8acfbe2b7d6fd3c02896c3ee6f18d92ad8ae` includes shared settings
+before optional first work from #752. A directly awaited helper can
+already use leading settings for one named reader batch and use inline
+settings for two batches. With two batches, moving immutable settings
+before the named first reader currently reports `DS2047`.
+
+### Scope and implementation
+
+- In `src/DSharp.Compiler/Compiler.cs`, continue from the proven
+  named first batch to the existing checked second stage when the
+  helper binds shared immutable settings before the first reader.
+  Require propagation from the original named Result and each loop's
+  separately released list.
+- In `tests/features/PlainReaderPreparationTests.cs`, run generated
+  code with shared first and second acquisition settings, typed first
+  reader refusal, and first and second acquisition and cleanup faults.
+  Record measured behavior in this plan and the implementation status.
+
+### Dependencies and acceptance
+
+The #17 lifecycle contract, #41 async, and #43 and #44 interface work
+are merged. The existing named Result and resource ownership contracts
+cover these steps. #240 owns fixture migration.
+
+- Pair exact base and candidate CLI checks for fixed and selected
+  named readers with plain or Result second readers and an immutable
+  typed Invoke request. Retain copied Result, copied or reused list,
+  effectful preparation, an active wait, the fixed first-loop return
+  restriction and same-type changed request diagnostics.
+- Execute generated C# for the original named Result, independently
+  scoped writers, fault and typed-refusal ordering, and the original
+  Invoke request and exact awaited reply.
+- Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+  `bash scripts/verify-compiler.sh` and `bash scripts/verify-runtime.sh`
+  on byte-verified archives. Retain prior test identities, report
+  limits and generated fixture cleanup across repeats.
+
+### Verification results
+
+- Exact base 519e8acfbe2b7d6fd3c02896c3ee6f18d92ad8ae passed four controls and reported DS2047 for four
+  shared-settings forms. Candidate 84c346b797d2d47ff5382c60a354a0902fa4aa8d (tree 65c10d05859bd479829439f3cc03c25004bcb737) passed
+  all eight positive probes and retained twelve negative diagnostics
+  in the paired 40-row CLI matrix.
+- All 84 focused cases passed. Generated execution verified that
+  the original named Result is propagated after release, first faults
+  and refusal prevent second acquisition, and immutable settings control
+  the later reader before a single awaited Invoke.
+- Standalone compiler passed 18 baseline and 656 feature cases (396
+  and 260) and retained all 655 prior feature identities. The new case
+  passed three additional runs with fixture cleanup. Feature reports
+  were 511316 and 327220 bytes against the
+  existing 512000-byte limit. Standalone runtime passed 2 baseline and
+  517 feature cases with all prior identities. The first runtime run measured 18,043,440 bytes in the allocation case. The complete fresh-archive retry passed at the original 17,800,000-byte threshold.
+- Bootstrap, whitespace, documentation (260 files and 683 local links),
+  and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
