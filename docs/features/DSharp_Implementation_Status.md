@@ -986,6 +986,11 @@ the common return guard between two checked batches. Generated tests verify
 that a guard returns before the second acquisition, earlier faults retain
 precedence, and continuation uses the second reader’s own released list
 before the exact awaited Invoke request and reply.
+After the required plain second reader releases and its typed guard
+continues, a directly awaited helper can prepare immutable writer settings.
+Each writer loop still uses the list from its own released reader. Generated
+execution verifies typed refusal, reader cleanup precedence
+and the exact awaited Invoke request and reply.
 A directly awaited helper can prepare immutable writer settings from its
 fixed first reader before acquiring a second reader. The plain and
 inline Result forms use the first reader’s released list, and a separate
