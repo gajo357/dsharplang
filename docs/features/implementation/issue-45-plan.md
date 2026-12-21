@@ -4717,3 +4717,46 @@ report limits, repeat the added generated case and check fixture cleanup.
 - Standalone runtime passed 2 baseline and 517 feature cases at the original allocation threshold with all prior identities.
 - Bootstrap, whitespace, documentation for 260 files and 683 local links,
   and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Select a plain owned reader inside an optional Handle batch
+
+Base: `2a9c16df496474672679e7196faf08010f99780c` (#764).
+An optional Handle batch can use the plain immutable return of a fixed
+reader after release. On this base four fixed-reader controls pass and four
+equivalent forms with a conditional or exhaustive match report DS2047.
+The probes cover optional work in either stage and direct or relayed Invoke.
+
+### Scope and dependencies
+
+- Permit a pure conditional or exhaustive match to choose the plain reader
+  inside a checked optional Handle batch. Require each selected path to
+  complete an owned operation before its immutable value becomes available.
+- Use the selected reader's released list for that stage's writer loop.
+  Keep the other required batch and its own list independent. Preserve
+  lexical scope, invalid aliases, original relay arguments and the existing
+  live actor wait rejection.
+- Merged prerequisites include #17, #41, #43/#44 and #762–#764. The existing
+  ownership rule covers this compiler change. Provider binding and
+  production actor startup remain separate issue scopes.
+
+### Steps and affected files
+
+1. Reuse the completed-owned-selection proof in the optional batch arm in
+   `src/DSharp.Compiler/Compiler.cs`. Keep the required-stage reader check
+   and the writer list provenance check as they are.
+2. Add generated-code and diagnostic coverage in
+   `tests/features/PlainReaderPreparationTests.cs`.
+3. Record exact verification evidence here and update
+   `docs/features/DSharp_Implementation_Status.md`.
+
+| Acceptance | Evidence |
+| --- | --- |
+| Select one owned reader and await its release | Paired CLI with fixed controls and conditional/match cases. Generated handlers cover both selection outcomes and faults in a selected source. |
+| Distinguish skipped optional work and required work | Generated direct and relayed handlers exercise either optional stage and one awaited Invoke with the original request. |
+| Maintain lexical ownership and cleanup precedence | Negative diagnostics for fabricated branches, aliases or wrong list origin, live waits and changed relay. Generated faults and typed refusals stop before Invoke. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+`bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`,
+the isolated runtime pilot, the paired CLI probes, and `git diff --check`.
+Use byte-verified source archives and the pinned SDK. Confirm no previous
+test identity is lost and retain the existing report size guard.
