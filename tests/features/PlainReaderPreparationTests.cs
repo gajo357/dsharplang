@@ -1089,8 +1089,9 @@ public sealed class PlainReaderPreparationTests
         const string cleanup = "if message.second == 85 || message.second == 89 { 1 } else { 0 }";
         const string shared = "let firstOpening = " + divisor + "\nlet firstCleanup = " + cleanup +
             "\nlet secondOpening = if marker == 2 { message.readOpen } else { 0 }";
-        const string primary = "using reader = openSelectedReader(firstOpening, firstCleanup, message.second == 88 || message.second == 89) { await reader.read(2, 3) }";
-        var alternate = primary.Replace("reader.read(2, 3)", "reader.read(3, 2)", StringComparison.Ordinal);
+        const string selectedScope = "using reader = openSelectedReader(firstOpening, firstCleanup, message.second == 88 || message.second == 89)";
+        const string primary = selectedScope + " { await reader.read(if message.second == 90 { 0 } else { 2 }, 3) }";
+        const string alternate = selectedScope + " { await reader.read(3, 2) }";
         var conditional = "if message.second == 87 { " + alternate + " } else { " + primary + " }";
         var selection = $$"""
             match message.second {
@@ -1150,6 +1151,7 @@ public sealed class PlainReaderPreparationTests
             await Reject<DivideByZeroException>(Request(second: 86, readCleanup: 1));
             await Reject<DivideByZeroException>(Request(second: 87, readCleanup: 1));
             await Reject<OverflowException>(Request(second: 89, readOpen: 0));
+            await Reject<DivideByZeroException>(Request(second: 90, readCleanup: 1));
             var firstRefusal = Request(second: 88, readOpen: 0);
             var early = new Dispatcher(firstRefusal);
             var firstTask = Start(firstRefusal, early);
