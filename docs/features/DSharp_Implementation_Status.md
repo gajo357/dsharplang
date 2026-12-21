@@ -976,6 +976,11 @@ first reader and continue through a separately checked second batch.
 Each writer loop uses the list from its own released reader. Generated
 execution verifies the original first Result, resource fault ordering
 and the exact awaited Invoke request and reply.
+A directly awaited helper can share immutable settings before an inline selected
+first reader and continue through a separately checked second batch.
+Each writer loop uses the list from its own released reader. Generated
+execution verifies the selected Result, resource fault ordering
+and the exact awaited Invoke request and reply.
 A directly awaited helper can prepare immutable writer settings from its
 fixed first reader before acquiring a second reader. The plain and
 inline Result forms use the first reader’s released list, and a separate
