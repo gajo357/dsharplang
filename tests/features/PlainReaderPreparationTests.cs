@@ -1547,6 +1547,127 @@ public sealed class PlainReaderPreparationTests
         finally { directory.Delete(recursive: true); }
     }
 
+    [Fact]
+    public async Task HelperPreparesFirstWritersAfterReaderGuard()
+    {
+        const string path = "helper-first-post-guard-writers.ds";
+        const string firstReader = """
+            type FirstPage { items: List<int>
+                special: bool }
+            resource FirstReader(seed: int, cleanup: int) {
+                async page(): FirstPage {
+                    FirstPage { items = [await later(2), 3]
+                        special = seed == 42 }
+                }
+                async read(): Result<FirstPage, string> {
+                    Success(FirstPage { items = [await later(2), 3]
+                        special = seed == 42 })
+                }
+                async release(): Unit {
+                    let checked = 2147483647 + await later(cleanup)
+                    ()
+                }
+            }
+            fn openFirstReader(divisor: int, cleanup: int): FirstReader { FirstReader(84 / divisor, cleanup) }
+            """;
+        const string firstScope = "using reader = openFirstReader(if message.second == 84 { 0 } else { 2 }, if message.second == 85 || message.second == 89 { 1 } else { 0 })";
+        const string plain = "let firstPage = " + firstScope + " { await reader.page() }";
+        const string inline = "let firstPage = (" + firstScope + " { await reader.read() })?";
+        const string guard = """if firstPage.special && (message.second == 88 || message.second == 89) { return Error("item refused") } else { () }""";
+        const string settings = "let firstOpening = if firstPage.special && (message.second == 86 || message.second == 88) { 0 } else { 1 }";
+        const string loop = "for item in firstPage.items { (using writer = openWriter(firstOpening, 0) { await writer.put(item) })? }";
+        const string continuation = guard + "\n" + settings;
+        var secondSettings = Settings.Replace("message.second == 83",
+            "(message.second == 83 || firstPage.special && message.second == 87)", StringComparison.Ordinal);
+
+        string WithFirstGuard(string first = plain, string preparation = continuation, string firstLoop = loop,
+            string source = "items", string result = Invoke) =>
+            Source(first + "\n" + preparation + "\n" + firstLoop + "\n" + secondSettings,
+                source: source, result: result)
+                .Replace("actor Caller {", firstReader + "\nactor Caller {", StringComparison.Ordinal);
+
+        var control = DSharpCompiler.Compile(WithFirstGuard(preparation: settings + "\n" + guard), path);
+        Assert.True(control.CSharp is not null && control.Diagnostics.Count == 0, string.Join("; ", control.Diagnostics));
+        var typed = DSharpCompiler.Compile(WithFirstGuard(first: inline,
+            result: "await Invoke<OutputWorker>(OutputRequest { items = items })"), path);
+        Assert.True(typed.CSharp is not null && typed.Diagnostics.Count == 0, string.Join("; ", typed.Diagnostics));
+
+        string[] rejected =
+        [
+            WithFirstGuard(preparation: continuation.Replace("message.second == 86", "identity(message.second) == 86", StringComparison.Ordinal)),
+            WithFirstGuard(preparation: continuation + "\n" + guard),
+            WithFirstGuard(preparation: continuation + "\nlet copied = firstPage.items",
+                firstLoop: loop.Replace("in firstPage.items", "in copied", StringComparison.Ordinal)),
+            WithFirstGuard(firstLoop: ""),
+            WithFirstGuard(first: inline, source: "firstPage.items"),
+            WithFirstGuard(result: "await Invoke<Worker>(message with { first = 0 })")
+        ];
+        foreach (var source in rejected)
+        {
+            var result = DSharpCompiler.Compile(source, path);
+            Assert.Null(result.CSharp);
+            Assert.True(result.Diagnostics.Any(diagnostic => diagnostic.Code == "DS2047" && diagnostic.Path == path),
+                $"Expected a located ownership diagnostic: {source}{Environment.NewLine}{string.Join("; ", result.Diagnostics)}");
+        }
+
+        DirectoryInfo? root = new(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "DSharp.slnx"))) root = root.Parent;
+        Assert.NotNull(root);
+        var runtime = Path.Combine(root.FullName, "src/DSharp.Runtime/bin/Release/net11.0/DSharp.Runtime.dll");
+        Assert.True(File.Exists(runtime), $"Built runtime assembly missing: {runtime}");
+
+        const string completion = """Console.WriteLine("Prepared plain reader passed");""";
+        const string guardChecks = """
+            await Reject<DivideByZeroException>(Request(second: 84, readCleanup: 1));
+            await Reject<OverflowException>(Request(second: 85, readOpen: 0));
+            await Reject<DivideByZeroException>(Request(second: 86, readCleanup: 1));
+            await Reject<DivideByZeroException>(Request(second: 87, readCleanup: 1));
+            await Reject<OverflowException>(Request(second: 89, readOpen: 0));
+            var firstRefusal = Request(second: 88, readOpen: 0);
+            var guardedDispatcher = new Dispatcher(firstRefusal);
+            var early = Start(firstRefusal, guardedDispatcher);
+            await early.WaitAsync(Timeout);
+            Require(guardedDispatcher.Calls == 0 && (bool)Call("declined", Result(early)),
+                "Refusal must prevent the first writers, second acquisition and Invoke.");
+            """;
+        foreach (var first in new[] { plain, inline })
+        {
+            var compiled = DSharpCompiler.Compile(WithFirstGuard(first), path);
+            Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+                $"Expected writer settings after the first reader guard: {string.Join("; ", compiled.Diagnostics)}");
+            var caller = Assert.Single(compiled.Actors, actor => actor.Name == "Caller");
+            Assert.True(caller.RequiresDispatcher);
+            var directory = Directory.CreateTempSubdirectory("dsharp-helper-first-post-guard-writers-");
+            try
+            {
+                await File.WriteAllTextAsync(Path.Combine(directory.FullName, "Generated.cs"), compiled.CSharp!);
+                await File.WriteAllTextAsync(Path.Combine(directory.FullName, "Program.cs"),
+                    Host.Replace("CALLER_METHOD", caller.ImplementationName, StringComparison.Ordinal)
+                        .Replace(completion, guardChecks + "\n" + completion, StringComparison.Ordinal));
+                await File.WriteAllTextAsync(Path.Combine(directory.FullName, "Generated.csproj"), $"""
+                    <Project Sdk="Microsoft.NET.Sdk">
+                      <PropertyGroup>
+                        <OutputType>Exe</OutputType>
+                        <TargetFramework>net11.0</TargetFramework>
+                        <ImplicitUsings>enable</ImplicitUsings>
+                        <Nullable>enable</Nullable>
+                        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+                      </PropertyGroup>
+                      <ItemGroup><Reference Include="DSharp.Runtime"><HintPath>{SecurityElement.Escape(runtime)}</HintPath></Reference></ItemGroup>
+                    </Project>
+                    """);
+                await File.WriteAllTextAsync(Path.Combine(directory.FullName, "global.json"),
+                    """{"sdk":{"version":"11.0.100","rollForward":"disable"}}""");
+                await File.WriteAllTextAsync(Path.Combine(directory.FullName, "NuGet.Config"),
+                    "<configuration><packageSources><clear/></packageSources></configuration>");
+                await Run(directory.FullName, "build", "Generated.csproj", "--configuration", "Release", "--nologo");
+                var output = await Run(directory.FullName, Path.Combine(directory.FullName, "bin/Release/net11.0/Generated.dll"));
+                Assert.Contains("Prepared plain reader passed", output);
+            }
+            finally { directory.Delete(recursive: true); }
+        }
+    }
+
     private static async Task<string> Run(string directory, params string[] arguments)
     {
         var start = new ProcessStartInfo("dotnet") { WorkingDirectory = directory, RedirectStandardOutput = true, RedirectStandardError = true };

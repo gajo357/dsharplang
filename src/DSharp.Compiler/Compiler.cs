@@ -8952,9 +8952,10 @@ public static class Binder
                         materialized.Add(local.Local.Name);
                         var afterProjections = ConsumeMaterializedProjections(statements, 1, allowed, materialized);
                         var hasProjections = afterProjections > 1;
-                        var next = ConsumePureData(statements, afterProjections, allowed);
-                        var hasDerivedInputs = next > afterProjections;
-                        next = ConsumeReturnGuard(statements, next, allowed);
+                        var afterData = ConsumePureData(statements, afterProjections, allowed);
+                        var afterGuard = ConsumeReturnGuard(statements, afterData, allowed);
+                        var next = ConsumePureData(statements, afterGuard, allowed);
+                        var hasDerivedInputs = afterData > afterProjections || next > afterGuard;
                         if (statements.Count > next && statements[next] is BoundExpressionStatement { Expression: BoundFor requiredBatch })
                         {
                             // A fixed reader permits immutable writer settings before the next batch.
