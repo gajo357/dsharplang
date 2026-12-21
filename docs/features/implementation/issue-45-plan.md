@@ -4098,3 +4098,38 @@ limits, repeat the new fixture three times and verify its cleanup.
   517 feature cases with all prior identities.
 - Bootstrap, whitespace, documentation (260 files and 683 local links),
   and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Prepare a second reader after the common return guard
+
+Base 7a1f6ac14298ccf1e76cd47c9ccecc173d8ab5bf includes #754. A directly
+awaited actor helper can complete its first batch, check one typed return
+guard and then run an independently owned second batch. Immutable
+acquisition settings can already precede that guard. The continuation
+should also admit the same pure bindings immediately after the guard
+before opening the second reader.
+
+### Scope and steps
+
+- Reuse the existing pure-data proof after the single common guard.
+  Keep the required second batch after an optional first, each loop's
+  own released list and the existing Invoke argument checks.
+- Add generated execution coverage in PlainReaderPreparationTests
+  for an optional first batch, a common guard and a prepared second
+  reader. Record the acceptance evidence in the implementation status.
+
+### Dependencies and acceptance
+
+Merged #17, #31, #39, #41, #43 and #44 supply the lifetime, Result,
+iteration, await and interface contracts. Apply the existing #45
+compiler scope and preserve the separate fixture migration's assertions.
+
+| Acceptance | Executable evidence |
+| --- | --- |
+| Prepare the second acquisition after the guard | Pair four exact-base controls with post-guard settings after a named, selected or optional first batch. Check standard and separately typed immutable Invoke requests. |
+| Preserve order and independent ownership | Execute the optional first batch in both arm choices. The common typed outcome must skip the second acquisition and Invoke. A first fault must win before the guard. On continuation, verify the second reader's fault behavior, its own writer list and the exact awaited Invoke. |
+| Retain rejection boundaries | Keep diagnostics for an extra guard, effects in acquisition settings, aliases, cross-batch lists, live waits, an absent or optional required batch and altered same-type Invoke arguments. |
+
+Run bash .github/ai/bootstrap.sh, bash .github/ai/verify.sh,
+bash scripts/verify-compiler.sh and bash scripts/verify-runtime.sh
+from byte-verified archives. Retain prior case identities, enforce
+existing report limits, repeat the new fixture and verify cleanup.
