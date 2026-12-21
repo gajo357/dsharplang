@@ -2105,8 +2105,10 @@ public sealed class PlainReaderPreparationTests
             let optionalOutcome = using reader = openBatch(opening) { await reader.read(message.first, message.second) }
             let items = optionalOutcome?
             """;
-        var settings = Settings.Replace("message.second == 82", "message.second == 82 || message.second == 85",
-            StringComparison.Ordinal);
+        const string settings = """
+            let opening = if message.second == 83 { 0 } else { message.readOpen }
+            let cleanup = if message.second == 82 || message.second == 85 { 1 } else { message.readCleanup }
+            """;
 
         string WithArm(bool useRelay, string read = Read, string writerSource = "items", string? tail = null)
         {
