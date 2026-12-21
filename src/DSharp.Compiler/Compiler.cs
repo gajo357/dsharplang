@@ -8922,6 +8922,13 @@ public static class Binder
                         if (!CheckedSecondStage(readerStart + 1, afterOptionalBatch: true))
                             Fail("DS2047", helper.Name, error);
                     }
+                    else if (first is { } firstBatch && (readerStart == 0 || namedFirst is not null))
+                    {
+                        allowed.UnionWith(firstBatch.Values);
+                        if (firstBatch.End != statements.Count &&
+                            !CheckedSecondStage(firstBatch.End, allowFixedReader: namedFirst is not null))
+                            Fail("DS2047", helper.Name, error);
+                    }
                     else if (readerStart != 0)
                     {
                         var prepared = first ?? ConsumeInlineBatch(statements, allowed, readerStart);
@@ -8932,12 +8939,6 @@ public static class Binder
                         if (prepared is not { } batch || batch.End != statements.Count)
                             Fail("DS2047", helper.Name, "Actor helper requires one checked reader batch after its immutable preparation.");
                         allowed.UnionWith(batch.Values);
-                    }
-                    else if (first is { } firstBatch)
-                    {
-                        allowed.UnionWith(firstBatch.Values);
-                        if (!CheckedSecondStage(firstBatch.End, allowFixedReader: namedFirst is not null))
-                            Fail("DS2047", helper.Name, error);
                     }
                     else
                     {
