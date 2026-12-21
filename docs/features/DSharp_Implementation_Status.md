@@ -991,6 +991,10 @@ continues, a directly awaited helper can prepare immutable writer settings.
 Each writer loop still uses the list from its own released reader. Generated
 execution verifies typed refusal, reader cleanup precedence
 and the exact awaited Invoke request and reply.
+After a plain reader releases inside an optional batch, the continuing
+arm can prepare immutable writer settings after its typed return guard.
+Generated tests verify the skipped arm, reader cleanup precedence,
+the branch’s own released list and the exact awaited Invoke.
 A directly awaited helper can prepare immutable writer settings from its
 fixed first reader before acquiring a second reader. The plain and
 inline Result forms use the first reader’s released list, and a separate
