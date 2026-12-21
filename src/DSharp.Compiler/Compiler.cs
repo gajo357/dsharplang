@@ -8831,8 +8831,8 @@ public static class Binder
                 var allowed = helper.Parameters.Select(parameter => parameter.Name.Text).ToHashSet(StringComparer.Ordinal);
                 var statements = body.Block.Statements;
                 var readerStart = ConsumePureData(statements, 0, allowed);
-                var namedFirst = ConsumeNamedBatch(statements, allowed, readerStart);
-                var first = namedFirst ?? ConsumeInlineSelectedBatch(statements, allowed, readerStart);
+                var first = ConsumeNamedBatch(statements, allowed, readerStart) ??
+                    ConsumeInlineSelectedBatch(statements, allowed, readerStart);
                 if ((statements.Count != 0 || body.Block.Locals.Count != 0) &&
                     (readerStart != 0 || first?.End != statements.Count))
                 {
@@ -8922,11 +8922,11 @@ public static class Binder
                         if (!CheckedSecondStage(readerStart + 1, afterOptionalBatch: true))
                             Fail("DS2047", helper.Name, error);
                     }
-                    else if (first is { } firstBatch && (readerStart == 0 || namedFirst is not null))
+                    else if (first is { } firstBatch)
                     {
                         allowed.UnionWith(firstBatch.Values);
                         if (firstBatch.End != statements.Count &&
-                            !CheckedSecondStage(firstBatch.End, allowFixedReader: namedFirst is not null))
+                            !CheckedSecondStage(firstBatch.End, allowFixedReader: true))
                             Fail("DS2047", helper.Name, error);
                     }
                     else if (readerStart != 0)
