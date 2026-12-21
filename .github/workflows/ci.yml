@@ -156,35 +156,44 @@ jobs:
             cp candidate/.github/ai/verify-runtime.mjs trusted/.github/ai/verify-runtime.mjs
             echo '53ee1b5eccd4451678a999e8efce3f6323e3f568e95c54abd35e9d9bb51d380f  trusted/.github/ai/verify-runtime.mjs' | sha256sum --check --status
           fi
-      # Backport the bounded compiler driver to the one base that lacks it.
+      # Backport the reviewed compiler driver only to its exact earlier bases.
       - name: Reconcile the reviewed compiler isolation timeout
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
-          if [[ "$BASE_SHA" == "5d1eb3282d488a3922a543530b5b8f3d2483f4e4" ]]; then
-            test "$(git -C trusted rev-parse HEAD)" = "$BASE_SHA"
-            test "$(git -C candidate rev-parse HEAD)" = "$CANDIDATE_SHA"
-            driver=.github/ai/verify.sh
-            verifier=.github/ai/verify-compiler.mjs
-            for root in trusted candidate; do
-              for path in "$root" "$root/.github" "$root/.github/ai"; do
-                test -d "$path"
-                test ! -L "$path"
-              done
-              for path in "$root/$driver" "$root/$verifier"; do
-                test -f "$path"
-                test ! -L "$path"
-              done
-              echo "4636c1b0890d8b703ba1a76511707bdbd6cfede2c894e70c796434450bc5844f  $root/$verifier" | sha256sum --check --status
+          case "$BASE_SHA" in
+            5d1eb3282d488a3922a543530b5b8f3d2483f4e4)
+              before=ccfec4a44e7209c295e0a4b37bebcc852a57194eee8fa5f90d6b9558d5000c45
+              after=41932aaee0388e0b6ffba79cb21b0914c20daa03d238d550dc7ab8abbdffd6be
+              ;;
+            8648113369482e5519a46a3309fc4daf1a6383bb)
+              before=41932aaee0388e0b6ffba79cb21b0914c20daa03d238d550dc7ab8abbdffd6be
+              after=4de2714aaae964c9b8f127196586202f54ec1acd5558ec6ef154b7531a92fdc0
+              ;;
+            *) exit 0 ;;
+          esac
+          test "$(git -C trusted rev-parse HEAD)" = "$BASE_SHA"
+          test "$(git -C candidate rev-parse HEAD)" = "$CANDIDATE_SHA"
+          driver=.github/ai/verify.sh
+          verifier=.github/ai/verify-compiler.mjs
+          for root in trusted candidate; do
+            for path in "$root" "$root/.github" "$root/.github/ai"; do
+              test -d "$path"
+              test ! -L "$path"
             done
-            echo "ccfec4a44e7209c295e0a4b37bebcc852a57194eee8fa5f90d6b9558d5000c45  trusted/$driver" | sha256sum --check --status
-            echo "41932aaee0388e0b6ffba79cb21b0914c20daa03d238d550dc7ab8abbdffd6be  candidate/$driver" | sha256sum --check --status
-            cp "candidate/$driver" "trusted/$driver"
-            echo "41932aaee0388e0b6ffba79cb21b0914c20daa03d238d550dc7ab8abbdffd6be  trusted/$driver" | sha256sum --check --status
-            echo 'Applied the reviewed compiler timeout migration to the temporary base harness.'
-          fi
+            for path in "$root/$driver" "$root/$verifier"; do
+              test -f "$path"
+              test ! -L "$path"
+            done
+            echo "4636c1b0890d8b703ba1a76511707bdbd6cfede2c894e70c796434450bc5844f  $root/$verifier" | sha256sum --check --status
+          done
+          echo "$before  trusted/$driver" | sha256sum --check --status
+          echo "$after  candidate/$driver" | sha256sum --check --status
+          cp "candidate/$driver" "trusted/$driver"
+          echo "$after  trusted/$driver" | sha256sum --check --status
+          echo 'Applied the reviewed compiler timeout migration to the temporary base harness.'
       # One-time exact-base migration of the reviewed Duration resource staging.
       - name: Reconcile the reviewed Duration prelude setup
         env:

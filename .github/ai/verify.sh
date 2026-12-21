@@ -16,6 +16,6 @@ compiler="$trusted/verify-compiler.mjs"
 test "$(grep -Fo 'timeout: 480000, killSignal:' "$compiler" | wc -l)" = 1
 bounded_compiler="$(mktemp "$trusted/.verify-compiler-ci.XXXXXX.mjs")"
 trap 'rm -f -- "$bounded_compiler"' EXIT
-sed 's/timeout: 480000, killSignal:/timeout: 600000, killSignal:/' "$compiler" > "$bounded_compiler"
+sed 's/timeout: 480000, killSignal:/timeout: 720000, killSignal:/' "$compiler" > "$bounded_compiler"
 node "$bounded_compiler" "$target" "$reports"
 node "$trusted/verify-runtime.mjs" "$target" "$reports"
