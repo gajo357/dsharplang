@@ -4507,3 +4507,28 @@ report limits. Repeat the generated case and confirm fixture cleanup.
 - Standalone runtime passed 2 baseline and 517 feature cases at the original allocation threshold with all prior identities.
 - Bootstrap, whitespace, documentation (260 files and 683 local links),
   and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+### Restore isolated CI after repeated runner timeouts
+
+On the unchanged #761 revision, CI 50777707338 attempts 1 and 2
+passed 18 acceptance cases and 396 first-partition cases, then Docker
+reached the full compiler check's 600-second deadline. The first
+partition took 4m34s and 4m50s. The exact standalone compiler ran the
+396-case and 268-case partitions in 3m58s and 4m11s with all cases
+passing. Landed-base CI 50772967747 also reached the full compiler
+deadline on both attempts. The run times leave too little headroom
+for the second partition on slower isolated runners.
+
+Change the full isolated compiler budget in .github/ai/verify.sh to
+720 seconds. The same CI job retains its 30-minute cap. The canonical
+compiler verifier and small pilots retain their original 480-second
+bound and all existing container limits, permissions, report guards,
+commands and test cases. Keep both exact base and proposed full
+verification runs.
+
+Extend the existing .github/workflows/ci.yml migration only for base
+8648113369482e5519a46a3309fc4daf1a6383bb. Require the live checkout
+revisions, canonical verifier and driver hashes before changing the
+temporary trusted checkout. Retain the prior exact migration and
+exercise successful staging and fail-closed drift and symlink cases.
+Verify the entire repaired head in GitHub Actions before readiness.
