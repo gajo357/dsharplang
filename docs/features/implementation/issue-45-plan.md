@@ -4211,3 +4211,38 @@ Record the actual standalone runtime result at the original threshold.
 - Standalone runtime passed 2 baseline and 517 feature cases at the original allocation threshold with all prior identities.
 - Bootstrap, whitespace, documentation (260 files and 683 local links),
   and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Prepare optional batch writers after their reader guard
+
+Base fc36a1d83867ca15f5820193867cb9c33fd195c6 includes #756. A directly
+awaited helper can prepare immutable writer settings after the required
+plain reader releases and its typed guard continues. An optional batch
+can also release its plain reader, check a typed guard and use the owned
+list. Check the equivalent post-guard settings within the optional arm.
+
+### Scope and steps
+
+- Extend the compiler's existing checked optional-arm proof to consume
+  pure locals on the continuing path after its single return guard.
+  Keep the branch's own released list, the empty alternative, the
+  required batch and existing Invoke argument checks.
+- Add generated execution coverage in PlainReaderPreparationTests.
+  Record acceptance in the implementation status. No syntax, runtime
+  change or open contract decision is needed.
+
+### Dependencies and acceptance
+
+Merged #17, #31, #39, #41, #43 and #44 supply the lifetime, Result,
+iteration, await and interface contracts. Keep existing #45 ownership
+and the separate fixture migration's assertions.
+
+| Acceptance | Executable evidence |
+| --- | --- |
+| Prepare writers after a checked guard inside an optional reader arm | Pair four exact-base controls and four post-guard settings cases for optional first and second batches, in either arm. Include a typed request from the required reader's immutable result. |
+| Release order and typed outcome | Execute a fixed first batch and optional second batch in a generated helper. Show that selecting or skipping the optional stage preserves the exact awaited Invoke, a typed refusal prevents writers and Invoke, and cleanup failure takes precedence. |
+| Preserve explicit limits | Check diagnostics for a second guard, effectful or unavailable inputs, aliases, reuse of the earlier list, a live wait, missing writers, invalid optional branches and changed Invoke arguments. |
+
+Run bash .github/ai/bootstrap.sh, bash .github/ai/verify.sh,
+bash scripts/verify-compiler.sh and bash scripts/verify-runtime.sh in
+byte-verified archives. Compare identities and unchanged report limits.
+Repeat the generated test and verify fixture cleanup.
