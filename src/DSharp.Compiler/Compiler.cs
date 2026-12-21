@@ -8482,7 +8482,7 @@ public static class Binder
                 if (first is not { } batch)
                 {
                     if (statements.Count - start < 3 ||
-                        !CompletedOptionalBatch(statements[start], firstData, arm => CompletedResultBatch(arm, firstData)))
+                        !CompletedOptionalBatch(statements[start], firstData, arm => CompletedReaderBatchArm(arm, firstData)))
                         return false;
 
                     var secondData = new HashSet<string>(firstData, StringComparer.Ordinal);
@@ -8509,7 +8509,7 @@ public static class Binder
                         next = ConsumePureData(statements, next + 1, secondData);
 
                     if (next == statements.Count - 1 &&
-                        CompletedOptionalBatch(statements[next], secondData, arm => CompletedResultBatch(arm, secondData)))
+                        CompletedOptionalBatch(statements[next], secondData, arm => CompletedReaderBatchArm(arm, secondData)))
                     {
                         requestData?.UnionWith(batch.Values);
                         return true;
@@ -8534,7 +8534,7 @@ public static class Binder
                 (EmptyUnit(selection.Then) && checksBatch(selection.Else) ||
                  checksBatch(selection.Then) && EmptyUnit(selection.Else));
 
-            bool CompletedResultBatch(BoundBlock arm, ISet<string> allowed)
+            bool CompletedReaderBatchArm(BoundBlock arm, ISet<string> allowed)
             {
                 if (arm is not { CanComplete: true, EvaluateResult: true, Result: BoundFor loop }) return false;
                 BoundStatement[] statements = [.. arm.Statements, new BoundExpressionStatement(loop)];
@@ -8542,6 +8542,11 @@ public static class Binder
                 var readerStart = ConsumePureData(statements, 0, armData);
                 var batch = ConsumeNamedBatch(statements, armData, readerStart) ??
                     ConsumeInlineBatch(statements, armData, readerStart);
+                if (batch is null && readerStart < statements.Length &&
+                    statements[readerStart] is BoundLetStatement { Local: { Expression: BoundUsing reader } materialized } &&
+                    DataType(materialized.Type) && FinishedActorResourceOperation(reader, armData))
+                    batch = ConsumeBatchBody(statements, armData, readerStart + 1, materialized.Name);
+
                 return batch?.End == statements.Length;
             }
 
