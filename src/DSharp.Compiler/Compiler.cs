@@ -8538,7 +8538,10 @@ public static class Binder
             {
                 if (arm is not { CanComplete: true, EvaluateResult: true, Result: BoundFor loop }) return false;
                 BoundStatement[] statements = [.. arm.Statements, new BoundExpressionStatement(loop)];
-                var batch = ConsumeNamedBatch(statements, allowed) ?? ConsumeInlineBatch(statements, allowed, 0);
+                var armData = new HashSet<string>(allowed, StringComparer.Ordinal);
+                var readerStart = ConsumePureData(statements, 0, armData);
+                var batch = ConsumeNamedBatch(statements, armData, readerStart) ??
+                    ConsumeInlineBatch(statements, armData, readerStart);
                 return batch?.End == statements.Length;
             }
 
