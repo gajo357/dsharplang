@@ -1687,9 +1687,7 @@ public sealed class PlainReaderPreparationTests
             async fn relay(marker: int, message: Request): Result<int, string> { await Invoke<Worker>(message) }
             """;
         const string firstBatch = """
-            let initial = using reader = openBatch(1, if message.second == 85 || message.second == 89 { 1 } else { 0 }) {
-                await reader.read(2, 3)
-            }
+            let initial = using reader = openBatch(1, if message.second == 85 || message.second == 89 { 1 } else { 0 }) { await reader.read(2, 3) }
             let firstItems = initial?
             for item in firstItems {
                 (using writer = openWriter(1, 0) { await writer.put(item) })?
