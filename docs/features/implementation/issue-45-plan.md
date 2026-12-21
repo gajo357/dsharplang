@@ -4020,3 +4020,22 @@ cover these steps. #240 owns fixture migration.
   `bash scripts/verify-compiler.sh` and `bash scripts/verify-runtime.sh`
   on byte-verified archives. Retain prior test identities, report
   limits and generated fixture cleanup across repeats.
+
+### Verification results
+
+- Exact base 519e8acfbe2b7d6fd3c02896c3ee6f18d92ad8ae passed four controls and reported DS2047 for four
+  shared-settings forms. Candidate 84c346b797d2d47ff5382c60a354a0902fa4aa8d (tree 65c10d05859bd479829439f3cc03c25004bcb737) passed
+  all eight positive probes and retained twelve negative diagnostics
+  in the paired 40-row CLI matrix.
+- All 84 focused cases passed. Generated execution verified that
+  the original named Result is propagated after release, first faults
+  and refusal prevent second acquisition, and immutable settings control
+  the later reader before a single awaited Invoke.
+- Standalone compiler passed 18 baseline and 656 feature cases (396
+  and 260) and retained all 655 prior feature identities. The new case
+  passed three additional runs with fixture cleanup. Feature reports
+  were 511316 and 327220 bytes against the
+  existing 512000-byte limit. Standalone runtime passed 2 baseline and
+  517 feature cases with all prior identities. The first runtime run measured 18,043,440 bytes in the allocation case. The complete fresh-archive retry passed at the original 17,800,000-byte threshold.
+- Bootstrap, whitespace, documentation (260 files and 683 local links),
+  and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
