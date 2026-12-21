@@ -4323,3 +4323,59 @@ report limits, repeat the new fixture three times and verify cleanup.
 - Standalone runtime passed 2 baseline and 517 feature cases at the original allocation threshold with all prior identities. The initial runtime run allocated 20,140,616 bytes in WideTreeDecodeAvoidsDuplicateArraySnapshot. The complete fresh-archive retry passed at the original 17,800,000-byte threshold.
 - Bootstrap, whitespace, documentation (260 files and 683 local links),
   and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Prepare the next reader after the guard before direct or relayed Invoke
+
+Base c7e199ac1d6e3a5bc62b09f648a0a86e2f443f6b includes #758. A
+Handle body can complete an owned reader batch, return early at a typed
+guard and then acquire a separate reader before direct Invoke or an
+ordinary relay. Binding pure acquisition settings immediately after the
+guard should compose with that proof just as settings before it do.
+
+### Scope and steps
+
+- In the compiler's existing reader-batch proof, consume immutable
+  acquisition preparation after the one pure typed return guard.
+  Apply the existing checks for required and optional batches, separately
+  owned loop sources and the final Invoke request. Preserve the earlier
+  and later scopes and their existing wait and alias rules.
+- Exercise the generated Handle and ordinary relay in feature tests.
+  Record exact acceptance in the implementation status. No syntax,
+  runtime or public contract decision is needed.
+
+### Dependencies and acceptance
+
+Merged #17, #31, #39, #41, #43 and #44 supply lifetime, Result,
+iteration, await and interface contracts. Preserve #45 scope and
+existing fixture assertions.
+
+| Acceptance | Executable evidence |
+| --- | --- |
+| Prepare the next acquisition on the guard's continuing path | Pair four before-guard controls with named or inline after-guard cases for direct and relayed Invoke, including optional first or second work. |
+| Keep release and fault order | Execute generated direct and relayed callers. The guard skips later acquisition and Invoke. Earlier cleanup faults take precedence. Prove the selected or skipped first batch and one original awaited Invoke on continuation. |
+| Preserve ownership and lexical boundaries | Retain diagnostics for aliases, reuse of a prior list, extra guards, effectful or unbound settings, a live wait, missing writers or required work and the changed relay request. |
+
+Run bash .github/ai/bootstrap.sh, bash .github/ai/verify.sh,
+bash scripts/verify-compiler.sh and bash scripts/verify-runtime.sh in
+byte-verified archives. Compare case identities and unchanged report
+limits. Repeat the generated test and verify fixture cleanup.
+
+### Verification results
+
+- Exact base c7e199ac1d6e3a5bc62b09f648a0a86e2f443f6b passed four controls and reported DS2047 for four
+  forms with second-reader settings after the guard. Candidate 32b6c22730c3f7acd01246060daa601a99544e5b (tree e35b1ea622563e32f17ed24c8a00ad7b777e9de8) passed
+  all eight positive probes and retained twelve negative diagnostics
+  in the paired 40-row CLI matrix. The typed Invoke request uses
+  the required first reader's proved immutable list.
+- All 90 focused cases passed. Generated execution verified that
+  the first reader and its writers finish before the typed guard.
+  Refusal or earlier cleanup failure prevents later acquisition and
+  Invoke. Direct and relayed continuations await the original request.
+- Standalone compiler passed 18 baseline and 662 feature cases (396
+  and 266) and retained all 661 prior feature identities. The new case
+  passed three additional runs with fixture cleanup. Feature reports
+  were 511316 and 334654 bytes against the
+  existing 512000-byte limit.
+- Standalone runtime passed 2 baseline and 517 feature cases at the original allocation threshold with all prior identities. The initial runtime run allocated 20,140,616 bytes in WideTreeDecodeAvoidsDuplicateArraySnapshot. The complete fresh-archive retry passed at the original 17,800,000-byte threshold.
+- Bootstrap, whitespace, documentation (260 files and 683 local links),
+  and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.

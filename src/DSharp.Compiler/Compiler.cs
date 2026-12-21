@@ -8487,7 +8487,7 @@ public static class Binder
                     var next = ConsumePureData(statements, 1, secondData);
                     if (next < statements.Count && statements[next] is BoundExpressionStatement guard &&
                         PureActorReturnGuard(guard.Expression, secondData))
-                        next++;
+                        next = ConsumePureData(statements, next + 1, secondData);
 
                     // Only the independently completed second batch binds names outside the selection.
                     var required = ConsumeNamedBatch(statements, secondData, next) ?? ConsumeInlineBatch(statements, secondData, next);
@@ -8504,7 +8504,7 @@ public static class Binder
                     var next = ConsumePureData(statements, batch.End, secondData);
                     if (next < statements.Count && statements[next] is BoundExpressionStatement guard &&
                         PureActorReturnGuard(guard.Expression, secondData))
-                        next++;
+                        next = ConsumePureData(statements, next + 1, secondData);
 
                     if (next == statements.Count - 1 &&
                         CompletedOptionalBatch(statements[next], secondData, arm => CompletedResultBatch(arm, secondData)))

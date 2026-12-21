@@ -999,6 +999,10 @@ After a fixed first reader releases and its typed guard continues, a
 directly awaited helper can prepare immutable first-writer settings.
 Generated tests verify first-reader cleanup, refusal before writer
 acquisition, independent second-reader ownership and the exact awaited Invoke.
+Direct and relayed Invoke can follow a checked batch guard and immutable
+settings that prepare the subsequent reader. Generated tests verify that
+early refusal prevents acquisition and Invoke, earlier cleanup retains
+precedence and each writer loop uses its own released reader list.
 A directly awaited helper can prepare immutable writer settings from its
 fixed first reader before acquiring a second reader. The plain and
 inline Result forms use the first reader’s released list, and a separate
