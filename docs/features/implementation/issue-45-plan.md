@@ -4379,3 +4379,40 @@ limits. Repeat the generated test and verify fixture cleanup.
 - Standalone runtime passed 2 baseline and 517 feature cases at the original allocation threshold with all prior identities. The initial runtime run allocated 20,140,616 bytes in WideTreeDecodeAvoidsDuplicateArraySnapshot. The complete fresh-archive retry passed at the original 17,800,000-byte threshold.
 - Bootstrap, whitespace, documentation (260 files and 683 local links),
   and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Prepare first-reader settings before direct or relayed Invoke
+
+Base 5d1eb3282d488a3922a543530b5b8f3d2483f4e4 includes #759. A Handle can pass pure immutable expressions
+directly to its first scoped reader. Four equivalent forms fail with
+DS2047 when those expressions are bound to locals before acquisition.
+The equivalent inline forms pass on the same revision.
+
+### Scope and steps
+
+- Use the existing pure immutable binding check to find the first reader
+  in the Handle batch proof. Let an optional first batch and separately
+  checked later work reference the same immutable inputs.
+- Keep each writer loop tied to its own released reader list. Retain the
+  checked direct request and the ordinary relay's original-input contract.
+- Update src/DSharp.Compiler/Compiler.cs, add a generated regression to
+  tests/features/PlainReaderPreparationTests.cs and record exact evidence
+  in the plan and implementation status. Existing assertions stay intact.
+
+### Dependencies and acceptance
+
+Merged #17, #31, #39, #41, #43 and #44 supply lifetime, Result,
+iteration, await and interface contracts. The checked first-reader and
+optional batch forms already exist on main. The existing #45 compiler
+scope applies. No public contract decision is required.
+
+| Acceptance | Executable evidence |
+| --- | --- |
+| Prepare an acquisition from immutable inputs before either Handle path | Pair exact-base inline controls and local settings for named and selected readers, required and optional first stages, direct and ordinary relayed Invoke. |
+| Keep scope and fault precedence | Execute generated direct and relayed callers. Check successful continuation, failed first acquisition, first release before any later work, optional skip, and one awaited original request and reply. |
+| Preserve proven ownership and lexical limits | Retain located diagnostics for effectful, fallible or unavailable settings, changed relay input, a live wait, aliases, reuse of a different released list, missing writers or required work and two optional batches. |
+
+Run bash .github/ai/bootstrap.sh, bash .github/ai/verify.sh,
+bash scripts/verify-compiler.sh and bash scripts/verify-runtime.sh in
+byte-verified archives. Compare case identities and report sizes at
+their unchanged limits. Repeat the new generated test and check fixture
+cleanup.
