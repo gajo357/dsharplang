@@ -4303,3 +4303,23 @@ Run bash .github/ai/bootstrap.sh, bash .github/ai/verify.sh,
 bash scripts/verify-compiler.sh and bash scripts/verify-runtime.sh
 from byte-verified archives. Compare all prior test identities and
 report limits, repeat the new fixture three times and verify cleanup.
+
+### Verification results
+
+- Exact base aea4dced17fbc3524e69547b0062f51b6ea18e5a passed four controls and reported DS2047 for four
+  forms with writer settings after the guard. Candidate 14816101ec773565fb3ac49e993983fd5a216821 (tree cca6041ad2d5b11f08e601eac81b29ecf3ff24f9) passed
+  all eight positive probes and retained twelve negative diagnostics
+  in the paired 40-row CLI matrix. The typed Invoke request uses
+  the required second reader's proved immutable list.
+- All 89 focused cases passed. Generated execution verified that
+  the first reader releases before its typed guard. Refusal or
+  release failure stops the first writers, the separate second reader
+  and Invoke. Continuing writers use their own released lists.
+- Standalone compiler passed 18 baseline and 661 feature cases (396
+  and 265) and retained all 660 prior feature identities. The new case
+  passed three additional runs with fixture cleanup. Feature reports
+  were 511316 and 333398 bytes against the
+  existing 512000-byte limit.
+- Standalone runtime passed 2 baseline and 517 feature cases at the original allocation threshold with all prior identities. The initial runtime run allocated 20,140,616 bytes in WideTreeDecodeAvoidsDuplicateArraySnapshot. The complete fresh-archive retry passed at the original 17,800,000-byte threshold.
+- Bootstrap, whitespace, documentation (260 files and 683 local links),
+  and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
