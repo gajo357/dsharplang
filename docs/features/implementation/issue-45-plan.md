@@ -4266,3 +4266,40 @@ Repeat the generated test and verify fixture cleanup.
 - Standalone runtime passed 2 baseline and 517 feature cases at the original allocation threshold with all prior identities. The initial runtime run allocated 20,140,616 bytes in WideTreeDecodeAvoidsDuplicateArraySnapshot. The complete fresh-archive retry passed at the original 17,800,000-byte threshold.
 - Bootstrap, whitespace, documentation (260 files and 683 local links),
   and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Prepare first writers after the released reader guard
+
+Base aea4dced17fbc3524e69547b0062f51b6ea18e5a includes #757. A directly
+awaited helper already accepts a typed guard after the fixed first
+reader releases, with immutable first-writer settings before the
+guard. Moving those same settings after the guard reports DS2047.
+The settings belong on the continuing path before the first writers.
+
+### Scope and steps
+
+- Use the existing pure binding proof after the first reader's return
+  guard in Compiler.cs. Count all derived inputs when requiring a
+  checked writer loop, and keep each batch's own released materialized
+  list. Keep the first-loop early-return restriction, active-scope
+  checks, second batch proof and Invoke argument checks.
+- Add generated execution coverage in PlainReaderPreparationTests for
+  both fixed plain and inline Result first readers. Verify the typed
+  refusal path and the separate second acquisition. Record evidence
+  in the implementation status.
+
+### Dependencies and acceptance
+
+Merged #17, #31, #39, #41, #43 and #44 supply the lifetime, Result,
+iteration, await and interface contracts. This is a compiler slice
+of #45 with no new grammar, runtime changes or public contract decision.
+
+| Acceptance | Executable evidence |
+| --- | --- |
+| Prepare first writers on the continuing path | Pair four exact-base controls and four post-guard forms. Include fixed plain and inline Result readers, a named second reader and a separately typed immutable Invoke request. |
+| Preserve independent ownership before Invoke | Execute both first reader forms. First reader cleanup takes precedence over refusal. Refusal prevents a would-fail writer or second reader. Continuing execution verifies first-writer inputs and the exact awaited Invoke request and reply. |
+| Preserve checked boundaries | Retain twelve diagnostics for reused or aliased lists, effectful prep or guards, repeated guards, an active wait, fabricated data, absent or extra work, the earlier first-item guard restriction, unavailable iteration data and an altered same-type request. |
+
+Run bash .github/ai/bootstrap.sh, bash .github/ai/verify.sh,
+bash scripts/verify-compiler.sh and bash scripts/verify-runtime.sh
+from byte-verified archives. Compare all prior test identities and
+report limits, repeat the new fixture three times and verify cleanup.
