@@ -8880,8 +8880,10 @@ public static class Binder
                         var armSources = new HashSet<string>(StringComparer.Ordinal) { reader.Local.Name };
                         var afterProjections = ConsumeMaterializedProjections(arm.Statements, armReaderStart + 1, armData, armSources);
                         var afterData = ConsumePureData(arm.Statements, afterProjections, armData);
-                        return arm.Locals.Count == afterData &&
-                            ConsumeReturnGuard(arm.Statements, afterData, armData) == arm.Statements.Count &&
+                        var afterGuard = ConsumeReturnGuard(arm.Statements, afterData, armData);
+                        var end = ConsumePureData(arm.Statements, afterGuard, armData);
+                        return end == arm.Statements.Count &&
+                            arm.Locals.Count == afterData + (end - afterGuard) &&
                             MaterializedLoopSource(loop) is { } source && armSources.Contains(source) &&
                             CompletedOwnedStatement(loop, armData,
                                 hasProvenReaderList: reader.Local.Expression is BoundUsing);
