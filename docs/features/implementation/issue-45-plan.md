@@ -4532,3 +4532,64 @@ revisions, canonical verifier and driver hashes before changing the
 temporary trusted checkout. Retain the prior exact migration and
 exercise successful staging and fail-closed drift and symlink cases.
 Verify the entire repaired head in GitHub Actions before readiness.
+
+## Use plain readers in optional Handle batches
+
+Base ca5430e546de7e9f38ef62730b31a852f789a3ee includes #761. The Handle proof checks an optional batch
+when its released reader returns a Result. The same scope can return a
+plain immutable list or record instead. Exact base reports DS2047 for
+four plain-reader variants whose Result-reader controls compile.
+
+### Scope and steps
+
+- In src/DSharp.Compiler/Compiler.cs, check a directly completed reader
+  scope returning plain immutable data inside the optional Handle arm.
+  Use that reader's own result as the only proven writer list, including
+  existing checked field and tuple projections.
+- Keep the other batch independently required. Reuse the complete scope,
+  wait and per-item writer checks. Preserve the direct request proof and
+  the ordinary relay's original input.
+- Add a generated case in tests/features/PlainReaderPreparationTests.cs
+  and record evidence in this plan and the implementation status. Leave
+  existing assertions intact.
+
+### Dependencies and acceptance
+
+Merged #17, #31, #39, #41, #43 and #44 supply the lifetime, Result,
+iteration, await and interface behavior. #761 checks optional arm-local
+acquisition settings. This is a compiler slice of #45 using existing
+syntax and resource contracts. No public contract decision is required.
+
+| Acceptance | Executable evidence |
+| --- | --- |
+| Accept plain completed reader results | Compare four Result-reader controls against equivalent plain readers, in both stage and arm positions, before direct and relayed Invoke. |
+| Preserve required work and fault precedence | Generate and execute direct and relayed Handle paths. Check successful selection and skip, release before writer work, typed writer refusal and the exact awaited Invoke request and reply. |
+| Prove ownership and lexical boundaries | Retain located diagnostics for a fabricated reader, invalid result/list aliases, use of a different batch's list, effectful settings, arm-local escape, a live wait, changed relay input and absent required work. |
+
+Run bash .github/ai/bootstrap.sh, bash .github/ai/verify.sh,
+bash scripts/verify-compiler.sh and bash scripts/verify-runtime.sh in
+byte-verified archives. Compare existing case identities and report
+limits, repeat the added generated case and verify fixture cleanup.
+
+### Verification results
+
+- Exact base ca5430e546de7e9f38ef62730b31a852f789a3ee passed four controls and reported DS2047 for four
+  forms with a plain reader inside an optional Handle batch. Candidate 0e9ef2901a9f96a08bda67dded5daf8477b9fec0
+  (tree ae654af9136d289920fe8e235220244d65d1d723) passed all eight positive probes and retained
+  twelve negative diagnostics in the paired 40-row CLI matrix.
+- All 93 focused cases passed. Generated execution verified
+  selected-arm acquisition and release faults, optional skip and separate
+  writer work before direct or relayed Invoke with the original request
+  and reply.
+- Standalone compiler passed 18 baseline and 665 feature cases (396
+  and 269) and retained all 664 prior feature identities. The new case
+  passed three additional runs with fixture cleanup. Feature reports
+  were 511316 and 338407 bytes against the
+  existing 512000-byte limit.
+  The local identity comparison initially used an older inventory count.
+  It passed against the verified 664-case predecessor using the original
+  reports. The generated case also passed three times in a fresh exact
+  archive with fixture cleanup.
+- Standalone runtime passed 2 baseline and 517 feature cases at the original allocation threshold with all prior identities.
+- Bootstrap, whitespace, documentation (260 files and 683 local links),
+  and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
