@@ -4454,3 +4454,37 @@ migration pins both checkout identities, canonical verifier bytes and
 the old and new driver hashes. Future runs use the landed driver
 normally. The pinned SDK, isolation, test partitions, report guards and
 failure and recovery pilots retain their existing checks.
+
+## Prepare an optional reader inside the selected Handle arm
+
+Base 8648113369482e5519a46a3309fc4daf1a6383bb includes #760. A Handle
+body can share immutable reader inputs before selecting an optional
+checked batch. Inputs needed only by the selected arm should also be
+available when bound within that arm before the same owned reader.
+
+### Scope and steps
+
+- Reuse immutable-data checking in the existing optional Result-batch
+  proof. Make these leading inputs available only to the selected
+  checked arm and leave its own released list, named Result identity,
+  writer proof, and the final Invoke request rules in place.
+- Add generated direct and ordinary-relay feature coverage and record
+  acceptance in the implementation status. No syntax, runtime or open
+  contract decision is needed.
+
+### Dependencies and acceptance
+
+Merged #17, #31, #39, #41, #43 and #44 supply lifetime, Result,
+iteration, await and interface contracts. Preserve the #45 scope and
+existing fixture assertions.
+
+| Acceptance | Executable evidence |
+| --- | --- |
+| Prepare immutable acquisition settings only in the selected arm | Pair exact controls and cases for both arm positions, optional first and second batches, and named or inline propagation. Include direct, relayed and separately typed Invoke. |
+| Preserve cleanup and selected execution | Execute direct and relayed callers with selected and skipped optional work. Faults in the selected reader prevent writers and Invoke. The checked continuation uses the original request and awaits the exact reply. |
+| Keep ownership and lexical boundaries | Retain diagnostics for effects and unavailable or escaping bindings, aliases, earlier lists, live waits, missing writers or required work and modified relay input. |
+
+Run bash .github/ai/bootstrap.sh, bash .github/ai/verify.sh,
+bash scripts/verify-compiler.sh and bash scripts/verify-runtime.sh in
+byte-verified archives. Compare prior case identities and unchanged
+report limits. Repeat the generated case and confirm fixture cleanup.
