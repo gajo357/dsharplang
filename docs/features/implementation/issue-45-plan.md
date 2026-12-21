@@ -4641,3 +4641,22 @@ Verification commands include `bash .github/ai/bootstrap.sh`,
 the paired CLI matrix and `git diff --check`. Run checks on byte-verified
 archives with the pinned SDK, and compare the guarded report identities with
 the previous verified run.
+
+### Verification results
+
+- Exact base 36059ce0f30634a480713ce069f13cacfdc7adea passed four controls and reported DS2047 for four
+  required plain readers after optional first work. Candidate e4c49275b747dcfb479062a102f906587db506f9
+  (tree 5b92091ae716c7d290bdd3d9d2d010fb273ffdc7) passed all eight positive probes and retained twelve
+  negative diagnostics in the paired 40-row CLI matrix.
+- All 94 focused cases passed. Generated direct and relayed
+  handlers exercised the optional skip and required failure paths, cleanup
+  precedence, typed refusal before and inside the required stage, and one
+  awaited Invoke with the original request and exact reply on continuation.
+- Standalone compiler passed 18 baseline and 666 feature cases (396 and
+  270), retaining all 665 prior feature identities. The new case passed
+  three additional runs with fixture cleanup. Feature reports were
+  511316 and 339675 bytes under the unchanged
+  512000-byte guard.
+- Standalone runtime passed 2 baseline and 517 feature cases at the original allocation threshold with all prior identities. Earlier local runs measured 20,140,616 and 20,140,624 bytes at the unchanged allocation limit of less than 17,800,000. The exact landed base and the final fresh candidate run both passed the full runtime suite.
+- Bootstrap, whitespace, documentation for 260 files and 683 local links,
+  and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
