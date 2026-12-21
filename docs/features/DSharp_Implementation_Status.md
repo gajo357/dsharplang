@@ -1003,6 +1003,10 @@ A Handle can prepare immutable first-reader acquisition settings before
 checked batches and direct or relayed Invoke. Generated tests preserve
 release precedence, optional acquisition and the independently proved
 reader list used by each writer loop.
+A Handle can bind pure acquisition settings inside a selected optional
+reader arm before direct or relayed Invoke. Generated tests verify
+the skipped arm, acquisition and release precedence, the arm’s own
+released list and the exact awaited Invoke.
 Direct and relayed Invoke can follow a checked batch guard and immutable
 settings that prepare the subsequent reader. Generated tests verify that
 early refusal prevents acquisition and Invoke, earlier cleanup retains

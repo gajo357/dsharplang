@@ -4488,3 +4488,22 @@ Run bash .github/ai/bootstrap.sh, bash .github/ai/verify.sh,
 bash scripts/verify-compiler.sh and bash scripts/verify-runtime.sh in
 byte-verified archives. Compare prior case identities and unchanged
 report limits. Repeat the generated case and confirm fixture cleanup.
+
+### Verification results
+
+- Exact base 8648113369482e5519a46a3309fc4daf1a6383bb passed four controls and reported DS2047 for four
+  forms with acquisition settings inside the optional reader arm. Candidate 173c5604d9a8fb9df501f929caee966048bb12a6
+  (tree b4d28de26bdd416c9f83a18f13617679289f6762) passed all eight positive probes and retained
+  twelve negative diagnostics in the paired 40-row CLI matrix.
+- All 92 focused cases passed. Generated execution verified
+  selected-arm acquisition and release faults, optional skip and separate
+  writer work before direct or relayed Invoke with the original request
+  and reply.
+- Standalone compiler passed 18 baseline and 664 feature cases (396
+  and 268) and retained all 663 prior feature identities. The new case
+  passed three additional runs with fixture cleanup. Feature reports
+  were 511316 and 337148 bytes against the
+  existing 512000-byte limit.
+- Standalone runtime passed 2 baseline and 517 feature cases at the original allocation threshold with all prior identities.
+- Bootstrap, whitespace, documentation (260 files and 683 local links),
+  and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
