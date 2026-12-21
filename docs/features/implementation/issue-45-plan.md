@@ -4153,3 +4153,61 @@ existing report limits, repeat the new fixture and verify cleanup.
 - The standalone runtime verifier stopped at WideTreeDecodeAvoidsDuplicateArraySnapshot in the JSON partition. Exact main allocated 23,294,512 bytes. The candidate allocated 23,294,512 initially and 23,294,512, 18,043,440, and 20,141,152 on fresh retries. The existing limit is 17,800,000 bytes. Runtime sources, tests and verifier are identical to main. Keep the draft pending runtime verification.
 - Bootstrap, whitespace, documentation (260 files and 683 local links),
   and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Prepare writer settings after a released reader guard
+
+Base b3e74dc97b5ad0926f12ef085a64d4ae5a33816d includes #755. A directly
+awaited helper already accepts a typed guard after a required plain
+second reader releases. It accepts immutable writer settings before
+that guard. Moving those same settings to the continuing path after
+the guard currently reports DS2047.
+
+### Scope and steps
+
+- In Compiler.cs, admit the existing checked pure bindings after the
+  one guard following the second reader's release. Keep the second
+  loop tied to that reader's own materialized list. Retain the first
+  batch proof, active-scope restrictions and Invoke checks.
+- In PlainReaderPreparationTests.cs, execute generated code for an
+  optional first batch and a required second reader. Verify that
+  the required reader releases before refusal and that its immutable
+  metadata supplies the continuing writers. Record the results in
+  the implementation status.
+
+### Dependencies and acceptance
+
+Merged #17, #31, #39, #41, #43 and #44 supply the lifetime, Result,
+iteration, await and interface contracts. This is a compiler slice
+of #45 and uses the existing grammar and runtime.
+
+| Acceptance | Executable evidence |
+| --- | --- |
+| Prepare pure settings only on the continuing path | Pair four exact-base controls with four post-guard forms after fixed, named, selected and optional first readers. Include an immutable differently typed Invoke request. |
+| Preserve independent ownership and order | Execute the optional first branch and its skip, then the required reader, typed refusal and continuing writers. A reader cleanup fault wins before the guard. Refusal skips a would-fail writer. Verify the exact awaited Invoke request and reply. |
+| Keep existing boundaries | Retain twelve located rejections for an alias, the earlier list, an effectful setting or guard, repeated guards, fabricated data, extra or missing work, a live actor wait, unbound item data and a changed same-type request. |
+
+Run bash .github/ai/bootstrap.sh, bash .github/ai/verify.sh,
+bash scripts/verify-compiler.sh and bash scripts/verify-runtime.sh
+from byte-verified archives. Compare prior case identities and report
+limits, repeat the new fixture three times and verify cleanup.
+Record the actual standalone runtime result at the original threshold.
+
+### Verification results
+
+- Exact base b3e74dc97b5ad0926f12ef085a64d4ae5a33816d passed four controls and reported DS2047 for four
+  forms with writer settings after the guard. Candidate 3def77ac6d8bbf37a078c8c0c78b06f151189778 (tree 64e22b28b75880ac02f019fddf3874457eb65367) passed
+  all eight positive probes and retained twelve negative diagnostics
+  in the paired 40-row CLI matrix. The typed Invoke request uses
+  the second reader's proved immutable list.
+- All 87 focused cases passed. Generated execution verified that
+  the second reader releases before its typed guard. Refusal or
+  release failure prevents writers and Invoke. Continuing writers use
+  prepared inputs and their own reader list before the exact awaited reply.
+- Standalone compiler passed 18 baseline and 659 feature cases (396
+  and 263) and retained all 658 prior feature identities. The new case
+  passed three additional runs with fixture cleanup. Feature reports
+  were 511316 and 330925 bytes against the
+  existing 512000-byte limit.
+- Standalone runtime passed 2 baseline and 517 feature cases at the original allocation threshold with all prior identities.
+- Bootstrap, whitespace, documentation (260 files and 683 local links),
+  and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.

@@ -8909,6 +8909,7 @@ public static class Binder
                         next = ConsumeMaterializedProjections(statements, next + 1, allowed, materialized);
                         next = ConsumePureData(statements, next, allowed);
                         next = ConsumeReturnGuard(statements, next, allowed);
+                        next = ConsumePureData(statements, next, allowed);
                         return statements.Count == next + 1 &&
                             statements[next] is BoundExpressionStatement { Expression: BoundFor secondBatch } &&
                             MaterializedLoopSource(secondBatch) is { } source && materialized.Contains(source) &&
