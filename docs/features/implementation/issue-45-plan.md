@@ -3920,3 +3920,64 @@ owns fixture migration.
   517 feature cases with all prior identities.
 - Bootstrap, whitespace, documentation (260 files and 683 local links),
   and all 130 trusted automation checks passed. The pinned SDK image configuration returned `Forbidden` before trusted local compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Share immutable settings before an optional first reader
+
+Base 5de98c488019adea03264740d4a4222b2e8a132f includes #751. An
+awaited helper can acquire one optional reader with settings inline
+or bound inside its acquired arm and then run a required second
+reader. The equivalent forms that bind pure shared settings before
+the optional condition report DS2047 on this base. Sharing the
+settings lets the helper reuse its checked selection and acquisition
+inputs across the optional arm and the mandatory continuation.
+
+### Scope and steps
+
+- In the compiler binder, route an optional first stage after
+  leading pure bindings through the existing optional-batch proof.
+  A real owned batch occupies exactly one arm. Its writer loop uses
+  the list from its own released reader. Reuse the required second
+  stage check and the original same-actor helper and Invoke checks.
+- Add a generated execution case to PlainReaderPreparationTests for
+  both branch positions and for plain and inline Result reader
+  bindings. Update the implementation status after verification.
+
+### Dependencies and acceptance
+
+Merged lifecycle #17, Result #31, iteration #39, await #41 and
+interface decisions #43 and #44 underpin this scope. This is a
+compiler slice of #45. It introduces no new public contract and
+keeps existing tests, ownership rules and verifier limits.
+
+| Acceptance | Executable evidence |
+| --- | --- |
+| Admit pure settings across the optional condition and required continuation | Compare exact base and candidate with four accepted controls and four rejected-then-accepted plain and inline Result forms. Execute both arm positions and verify the exact awaited Invoke result. |
+| Preserve resource cleanup and refusal ordering | Run generated success and skip paths. A skipped reader would fail if acquired. A failure or typed refusal in the optional stage prevents a deliberately faulting subsequent acquisition or writer. A skipped first stage still reaches its required continuation. |
+| Require each owned reader and its own list | Retain located rejections of aliases, fabricated lists, effectful settings or selectors, live waits, missing required or writer work, extra stages, both active arms and changed Invoke requests. Keep the established fixed-first early-return diagnostic. |
+
+Run bash .github/ai/bootstrap.sh, bash .github/ai/verify.sh,
+bash scripts/verify-compiler.sh and bash scripts/verify-runtime.sh
+from byte-verified archives. Compare all previous case identities.
+Repeat the generated case three times and verify fixture cleanup.
+
+### Verification results
+
+- Exact base 5de98c488019adea03264740d4a4222b2e8a132f accepted all four arm-local or
+  inline controls. It reported DS2047 for the four cases with common
+  settings before the selection. Candidate aee1a808bd076e136a2cc1e7e49ea4715c9147a7
+  (tree 6976a902a082c95851bc4cad13b89c1a1955e1df) accepted all eight. Both revisions retained
+  twelve located ownership rejections in the 40-row CLI matrix.
+- All 83 focused cases passed. Generated execution covered
+  both arm positions, plain and inline Result bindings, an empty
+  batch, a skip that bypasses a deliberately failing reader, and
+  faults in either required scope. Typed refusal and release failure
+  prevented later work. Continuing executions awaited one Invoke
+  with the original request and forwarded the exact reply.
+- Standalone compiler passed 18 baseline and 655 feature cases (396
+  and 259), retaining all 654 prior feature identities. The new case
+  passed three additional runs with fixture cleanup. Feature reports
+  were 511316 and 325991 bytes against the unchanged
+  512000-byte limit. Standalone runtime passed 2 baseline and 517
+  feature cases with all prior identities.
+- Bootstrap, whitespace, documentation (260 files and 683 local links)
+  and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.

@@ -966,6 +966,11 @@ A directly awaited helper can also prepare items after a single fixed
 inline reader releases. Generated tests cover pure typed guards,
 immutable writer settings and their combined use on the reader’s own
 list, with failure precedence and the original Invoke request and reply.
+A directly awaited helper can bind pure settings before an optional
+first reader and use them in that arm and the required second batch.
+Generated execution covers either arm and both plain and inline Result
+reader bindings. The optional reader releases before its own writers,
+and skipping it still runs the second independently checked batch.
 A directly awaited helper can prepare immutable writer settings from its
 fixed first reader before acquiring a second reader. The plain and
 inline Result forms use the first reader’s released list, and a separate
