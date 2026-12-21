@@ -4593,3 +4593,51 @@ limits, repeat the added generated case and verify fixture cleanup.
 - Standalone runtime passed 2 baseline and 517 feature cases at the original allocation threshold with all prior identities.
 - Bootstrap, whitespace, documentation (260 files and 683 local links),
   and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Prepare the required plain reader after optional Handle work
+
+Base: `36059ce0f30634a480713ce069f13cacfdc7adea` (#762).
+The merged batch proof accepts an optional first reader and requires a
+separate second batch before direct or relayed Invoke. Today the proof
+accepts a second reader that produces a propagated Result. Four exact-base
+controls pass, while equivalent forms that bind the required reader's plain
+immutable return report DS2047. The rejected forms cover either optional arm,
+an inline Result or plain optional reader, and direct or ordinary-relayed
+Invoke.
+
+### Scope and dependencies
+
+- Reuse the existing proof for a completed plain reader in a second, required
+  batch after an optional first batch. Check the reader's own writer loop
+  against the result of that reader after release.
+- Keep the optional branch's bindings local. Preserve the existing restrictions
+  on aliases, fabricated reader data, skipped required work, resource operations
+  with live actor waits, and changed relayed requests.
+- Dependency evidence includes merged #17, #41, #43/#44 and #762. The
+  compiler ownership slice requires no provider binding, production
+  dispatcher, runtime contract or new syntax. No unresolved decision is
+  needed for this existing form.
+
+### Steps and affected files
+
+1. In `src/DSharp.Compiler/Compiler.cs`, reuse the plain-reader arm check
+   for the required stage after optional first work. Use the existing
+   materialized-list provenance and per-item ownership proof.
+2. Add a feature test in `tests/features/PlainReaderPreparationTests.cs`.
+   Execute generated direct and ordinary-relayed handlers with either
+   optional arm polarity and prove invocation, refusal and cleanup ordering.
+3. Record exact acceptance and verification evidence in this plan and update
+   `docs/features/DSharp_Implementation_Status.md` for this shape.
+
+| Acceptance | Evidence |
+| --- | --- |
+| Required reader can return plain immutable data | Exact-base and candidate CLI matrix for four previous controls and four affected forms. |
+| Required work continues after an empty optional arm | Generated direct and relayed handlers with an optional fault that must be skipped. The required reader and writer still complete before one awaited call with the original request. |
+| Preserve receiver-only ownership and cleanup precedence | Negative diagnostics for alias, prior and fabricated list, missing required work, live wait and changed relay. Generated failure checks exercise reader acquisition, release, writer and typed refusal without dispatch. |
+
+Verification commands include `bash .github/ai/bootstrap.sh`,
+`bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`,
+`bash scripts/verify-runtime.sh`, the isolated runtime failure/recovery pilot,
+the paired CLI matrix and `git diff --check`. Run checks on byte-verified
+archives with the pinned SDK, and compare the guarded report identities with
+the previous verified run.
