@@ -4416,3 +4416,22 @@ bash scripts/verify-compiler.sh and bash scripts/verify-runtime.sh in
 byte-verified archives. Compare case identities and report sizes at
 their unchanged limits. Repeat the new generated test and check fixture
 cleanup.
+
+### Verification results
+
+- Exact base 5d1eb3282d488a3922a543530b5b8f3d2483f4e4 passed four controls and reported DS2047 for four
+  forms with leading first-reader settings. Candidate 35efbf3040d77c69d1815de4389aa45dd5fe4e02
+  (tree 0bc44a88465e47c797a9b2525d492ab76ea45c2f) passed all eight positive probes and retained
+  twelve negative diagnostics in the paired 40-row CLI matrix.
+- All 91 focused cases passed. Generated execution verified
+  first-acquisition faults, first-release precedence, optional skip and
+  separate writer work before direct or relayed Invoke with the original
+  request and reply.
+- Standalone compiler passed 18 baseline and 663 feature cases (396
+  and 267) and retained all 662 prior feature identities. The new case
+  passed three additional runs with fixture cleanup. Feature reports
+  were 511316 and 335904 bytes against the
+  existing 512000-byte limit.
+- Standalone runtime passed 2 baseline and 517 feature cases at the original allocation threshold with all prior identities.
+- Bootstrap, whitespace, documentation (260 files and 683 local links),
+  and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
