@@ -8495,7 +8495,7 @@ public static class Binder
                     // Only the independently completed second batch binds names outside the selection.
                     var required = ConsumeNamedBatch(statements, secondData, next) ??
                         ConsumeInlineBatch(statements, secondData, next) ??
-                        ConsumePlainBatch(statements, secondData, next);
+                        ConsumePlainBatch(statements, secondData, next, allowSelection: true);
                     if (required is not { } completed || completed.End != statements.Count) return false;
                     requestData?.UnionWith(completed.Values);
                     return true;

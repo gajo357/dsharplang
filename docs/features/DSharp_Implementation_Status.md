@@ -1014,6 +1014,9 @@ After optional first work, a Handle can also use the required reader's
 plain immutable result for its own writer loop. Generated tests exercise
 both optional arm positions, the required batch on the skip path, and
 cleanup and refusal before direct or relayed Invoke.
+That required plain reader can be selected by a pure conditional or
+exhaustive match. Generated tests cover both selections, the required
+reader after an optional skip, and release before its own writer loop.
 A Handle can use a required plain reader before an optional second batch.
 Generated tests verify the first reader releases before optional work,
 each writer uses its own list, and the skip path still completes the
