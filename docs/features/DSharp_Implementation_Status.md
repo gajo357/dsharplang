@@ -995,6 +995,10 @@ After a plain reader releases inside an optional batch, the continuing
 arm can prepare immutable writer settings after its typed return guard.
 Generated tests verify the skipped arm, reader cleanup precedence,
 the branch’s own released list and the exact awaited Invoke.
+After a fixed first reader releases and its typed guard continues, a
+directly awaited helper can prepare immutable first-writer settings.
+Generated tests verify first-reader cleanup, refusal before writer
+acquisition, independent second-reader ownership and the exact awaited Invoke.
 A directly awaited helper can prepare immutable writer settings from its
 fixed first reader before acquiring a second reader. The plain and
 inline Result forms use the first reader’s released list, and a separate
