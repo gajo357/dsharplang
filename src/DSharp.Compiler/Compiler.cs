@@ -8492,7 +8492,9 @@ public static class Binder
                         next = ConsumePureData(statements, next + 1, secondData);
 
                     // Only the independently completed second batch binds names outside the selection.
-                    var required = ConsumeNamedBatch(statements, secondData, next) ?? ConsumeInlineBatch(statements, secondData, next);
+                    var required = ConsumeNamedBatch(statements, secondData, next) ??
+                        ConsumeInlineBatch(statements, secondData, next) ??
+                        ConsumePlainBatch(statements, secondData, next);
                     if (required is not { } completed || completed.End != statements.Count) return false;
                     requestData?.UnionWith(completed.Values);
                     return true;
@@ -8541,12 +8543,8 @@ public static class Binder
                 var armData = new HashSet<string>(allowed, StringComparer.Ordinal);
                 var readerStart = ConsumePureData(statements, 0, armData);
                 var batch = ConsumeNamedBatch(statements, armData, readerStart) ??
-                    ConsumeInlineBatch(statements, armData, readerStart);
-                if (batch is null && readerStart < statements.Length &&
-                    statements[readerStart] is BoundLetStatement { Local: { Expression: BoundUsing reader } materialized } &&
-                    DataType(materialized.Type) && FinishedActorResourceOperation(reader, armData))
-                    batch = ConsumeBatchBody(statements, armData, readerStart + 1, materialized.Name);
-
+                    ConsumeInlineBatch(statements, armData, readerStart) ??
+                    ConsumePlainBatch(statements, armData, readerStart);
                 return batch?.End == statements.Length;
             }
 
@@ -8587,6 +8585,17 @@ public static class Binder
                         { Local: { Expression: BoundPropagation { Operand: BoundUsing or BoundIf or BoundMatch } read } materialized } ||
                     !DataType(read.OperandType) ||
                     !CompletedOwnedSelection(read.Operand, allowed, FinishedActorResourceOperation, allowBranchSequence: false))
+                    return null;
+
+                return ConsumeBatchBody(statements, allowed, start + 1, materialized.Name);
+            }
+
+            (int End, HashSet<string> Values)? ConsumePlainBatch(
+                IReadOnlyList<BoundStatement> statements, ISet<string> allowed, int start)
+            {
+                if (start >= statements.Count || statements[start] is not BoundLetStatement
+                        { Local: { Expression: BoundUsing reader } materialized } ||
+                    !DataType(materialized.Type) || !FinishedActorResourceOperation(reader, allowed))
                     return null;
 
                 return ConsumeBatchBody(statements, allowed, start + 1, materialized.Name);
