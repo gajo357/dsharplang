@@ -10,5 +10,12 @@ node "$trusted/check-docs.mjs" "$target" | tee "$reports/documentation.json"
 node --test --test-reporter=spec --test-reporter-destination=stdout \
   --test-reporter=junit --test-reporter-destination="$reports/automation.xml" "$trusted/tests/"*.test.mjs
 node "$trusted/../../scripts/check-automation-results.mjs" "$reports/automation.xml"
-node "$trusted/verify-compiler.mjs" "$target" "$reports"
+# Keep the canonical verifier bytes for the historical migration tests.
+# The full isolated suite has a separate, bounded budget from the small pilots.
+compiler="$trusted/verify-compiler.mjs"
+test "$(grep -Fo 'timeout: 480000, killSignal:' "$compiler" | wc -l)" = 1
+bounded_compiler="$(mktemp "$trusted/.verify-compiler-ci.XXXXXX.mjs")"
+trap 'rm -f -- "$bounded_compiler"' EXIT
+sed 's/timeout: 480000, killSignal:/timeout: 600000, killSignal:/' "$compiler" > "$bounded_compiler"
+node "$bounded_compiler" "$target" "$reports"
 node "$trusted/verify-runtime.mjs" "$target" "$reports"

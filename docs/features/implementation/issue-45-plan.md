@@ -4444,10 +4444,13 @@ Docker deadline. Its baseline and first feature partition passed before
 each timeout. The standalone compiler and all three provider jobs
 passed on the same source.
 
-Allow 600 seconds for each isolated compiler run and 30 minutes for the
-documentation and automation job to accommodate both bounded passes and
-their existing pilots. On the exact affected base, the reviewed CI
-migration checks both checkout identities and verifier hashes and
-derives the timeout-only file from the trusted verifier before comparing
-it with the candidate. It keeps the pinned SDK, container isolation,
-test partitions, report guards and failure/clean pilots.
+Allow 600 seconds for each full isolated compiler run and 30 minutes
+for the documentation and automation job to accommodate both passes
+and their existing pilots. The first repair exposed historical
+migration tests that expect the canonical verifier's exact bytes.
+The full-suite driver now derives the timeout-only verifier in a
+temporary sibling after automation passes. The exact-base CI
+migration pins both checkout identities, canonical verifier bytes and
+the old and new driver hashes. Future runs use the landed driver
+normally. The pinned SDK, isolation, test partitions, report guards and
+failure and recovery pilots retain their existing checks.
