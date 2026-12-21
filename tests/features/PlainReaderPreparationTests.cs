@@ -1807,6 +1807,143 @@ public sealed class PlainReaderPreparationTests
         }
     }
 
+    [Fact]
+    public async Task DirectAndRelayedInvokePrepareFirstReaderSettings()
+    {
+        const string path = "handle-leading-reader-settings.ds";
+        const string reader = """
+            resource BatchReader(seed: int, cleanup: int) {
+                async read(first: int, second: int): Result<List<int>, string> {
+                    let items: List<int> = if seed > 0 { [await later(first), second] } else { [] }
+                    Success(items)
+                }
+                async release(): Unit {
+                    let checked = 2147483647 + await later(cleanup)
+                    ()
+                }
+            }
+            fn openBatch(divisor: int, cleanup: int): BatchReader { BatchReader(84 / divisor, cleanup) }
+            async fn relay(marker: int, message: Request): Result<int, string> { await Invoke<Worker>(message) }
+            """;
+        const string settings = """
+            let firstOpening = if message.second == 84 { 0 } else { 2 }
+            let firstCleanup = if message.second == 85 { 1 } else { 0 }
+            """;
+        const string firstBatch = """
+            let initial = using reader = openBatch(firstOpening, firstCleanup) { await reader.read(2, 3) }
+            let firstItems = initial?
+            for item in firstItems {
+                (using writer = openWriter(1, 0) { await writer.put(item) })?
+            }
+            """;
+        const string nextBatch = """
+            let opening = if message.second == 83 || message.second == 85 { 0 } else { message.readOpen }
+            let cleanup = if message.second == 82 || message.second == 84 { 1 } else { message.readCleanup }
+            let next = using reader = openBatch(opening, cleanup) { await reader.read(message.first, message.second) }
+            let items = next?
+            """;
+        const string relayed = "await relay(2, message)";
+
+        string WithBatches(string preparation = settings, string first = firstBatch, string source = "items",
+            string result = Invoke, bool optionalFirst = false)
+        {
+            var initial = optionalFirst ? "if message.first != 4 {\n" + first + "\n} else { () }" : first;
+            return Module + "\n" + reader + $$"""
+
+                actor Caller { Handle(message: Request): Result<int, string> {
+                    {{preparation}}
+                    {{initial}}
+                    {{nextBatch}}
+                    for item in {{source}} {
+                        {{Prepare}}
+                        {{Write}}
+                    }
+                    {{result}}
+                } }
+                """;
+        }
+
+        var inlineControl = firstBatch.Replace("firstOpening, firstCleanup",
+            "if message.second == 84 { 0 } else { 2 }, if message.second == 85 { 1 } else { 0 }",
+            StringComparison.Ordinal);
+        foreach (var control in new[] {
+            WithBatches("", inlineControl),
+            WithBatches("", inlineControl, result: relayed, optionalFirst: true) })
+        {
+            var compiled = DSharpCompiler.Compile(control, path);
+            Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0, string.Join("; ", compiled.Diagnostics));
+        }
+        string[] rejected =
+        [
+            WithBatches(settings.Replace("message.second == 84", "identity(message.second) == 84", StringComparison.Ordinal)),
+            WithBatches(settings.Replace("else { 2 }", "else { message.readOpen + 1 }", StringComparison.Ordinal)),
+            WithBatches(first: firstBatch.Replace("let firstItems = initial?", "let copied = initial\nlet firstItems = copied?", StringComparison.Ordinal)),
+            WithBatches(source: "firstItems"),
+            WithBatches(first: firstBatch.Replace("reader.read(2,", "reader.read((" + Invoke + ")?,", StringComparison.Ordinal)),
+            WithBatches(result: "await relay(2, message with { first = 0 })", optionalFirst: true)
+        ];
+        foreach (var source in rejected)
+        {
+            var result = DSharpCompiler.Compile(source, path);
+            Assert.Null(result.CSharp);
+            Assert.True(result.Diagnostics.Any(diagnostic => diagnostic.Code == "DS2047" && diagnostic.Path == path),
+                $"Expected a located ownership diagnostic: {string.Join("; ", result.Diagnostics)}");
+        }
+
+        DirectoryInfo? root = new(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "DSharp.slnx"))) root = root.Parent;
+        Assert.NotNull(root);
+        var runtime = Path.Combine(root.FullName, "src/DSharp.Runtime/bin/Release/net11.0/DSharp.Runtime.dll");
+        Assert.True(File.Exists(runtime), $"Built runtime assembly missing: {runtime}");
+
+        const string completion = """Console.WriteLine("Prepared plain reader passed");""";
+        const string firstReaderChecks = """
+            await Reject<DivideByZeroException>(Request(second: 84));
+            await Reject<OverflowException>(Request(second: 85));
+            """;
+        foreach (var useRelay in new[] { false, true })
+        {
+            var source = WithBatches(result: useRelay ? relayed : Invoke, optionalFirst: useRelay);
+            var compiled = DSharpCompiler.Compile(source, path);
+            Assert.True(compiled.CSharp is not null && compiled.Diagnostics.Count == 0 && compiled.RequiresRuntime,
+                $"Expected checked settings before the first reader: {string.Join("; ", compiled.Diagnostics)}");
+            var caller = Assert.Single(compiled.Actors, actor => actor.Name == "Caller");
+            Assert.True(caller.RequiresDispatcher);
+            var checks = useRelay
+                ? firstReaderChecks + "\nawait Accept(Request(first: 4));\n" +
+                  "await Reject<OverflowException>(Request(first: 4, second: 84));"
+                : firstReaderChecks;
+            var directory = Directory.CreateTempSubdirectory("dsharp-handle-leading-reader-settings-");
+            try
+            {
+                await File.WriteAllTextAsync(Path.Combine(directory.FullName, "Generated.cs"), compiled.CSharp!);
+                await File.WriteAllTextAsync(Path.Combine(directory.FullName, "Program.cs"),
+                    Host.Replace("CALLER_METHOD", caller.ImplementationName, StringComparison.Ordinal)
+                        .Replace(completion, checks + "\n" + completion, StringComparison.Ordinal));
+                await File.WriteAllTextAsync(Path.Combine(directory.FullName, "Generated.csproj"), $"""
+                    <Project Sdk="Microsoft.NET.Sdk">
+                      <PropertyGroup>
+                        <OutputType>Exe</OutputType>
+                        <TargetFramework>net11.0</TargetFramework>
+                        <ImplicitUsings>enable</ImplicitUsings>
+                        <Nullable>enable</Nullable>
+                        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+                      </PropertyGroup>
+                      <ItemGroup><Reference Include="DSharp.Runtime"><HintPath>{SecurityElement.Escape(runtime)}</HintPath></Reference></ItemGroup>
+                    </Project>
+                    """);
+                await File.WriteAllTextAsync(Path.Combine(directory.FullName, "global.json"),
+                    """{"sdk":{"version":"11.0.100","rollForward":"disable"}}""");
+                await File.WriteAllTextAsync(Path.Combine(directory.FullName, "NuGet.Config"),
+                    "<configuration><packageSources><clear/></packageSources></configuration>");
+                await Run(directory.FullName, "build", "Generated.csproj", "--configuration", "Release", "--nologo");
+                var output = await Run(directory.FullName, Path.Combine(directory.FullName, "bin/Release/net11.0/Generated.dll"));
+                Assert.Contains("Prepared plain reader passed", output);
+            }
+            finally { directory.Delete(recursive: true); }
+        }
+    }
+
     private static async Task<string> Run(string directory, params string[] arguments)
     {
         var start = new ProcessStartInfo("dotnet") { WorkingDirectory = directory, RedirectStandardOutput = true, RedirectStandardError = true };

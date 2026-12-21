@@ -8474,17 +8474,19 @@ public static class Binder
             bool CompletedReaderBatches(IReadOnlyList<BoundStatement> statements, ISet<string> allowed,
                 bool isRelay = false, ISet<string>? requestData = null)
             {
+                var firstData = new HashSet<string>(allowed, StringComparer.Ordinal);
+                var start = ConsumePureData(statements, 0, firstData);
                 // Each batch proves its own released reader and materialized list.
-                var named = ConsumeNamedBatch(statements, allowed);
-                var first = named ?? ConsumeInlineBatch(statements, allowed, 0);
+                var named = ConsumeNamedBatch(statements, firstData, start);
+                var first = named ?? ConsumeInlineBatch(statements, firstData, start);
                 if (first is not { } batch)
                 {
-                    if (statements.Count < 3 ||
-                        !CompletedOptionalBatch(statements[0], allowed, arm => CompletedResultBatch(arm, allowed)))
+                    if (statements.Count - start < 3 ||
+                        !CompletedOptionalBatch(statements[start], firstData, arm => CompletedResultBatch(arm, firstData)))
                         return false;
 
-                    var secondData = new HashSet<string>(allowed, StringComparer.Ordinal);
-                    var next = ConsumePureData(statements, 1, secondData);
+                    var secondData = new HashSet<string>(firstData, StringComparer.Ordinal);
+                    var next = ConsumePureData(statements, start + 1, secondData);
                     if (next < statements.Count && statements[next] is BoundExpressionStatement guard &&
                         PureActorReturnGuard(guard.Expression, secondData))
                         next = ConsumePureData(statements, next + 1, secondData);
@@ -8499,7 +8501,7 @@ public static class Binder
                 if (batch.End != statements.Count)
                 {
                     // A later batch can use released data and still prove its own writer list.
-                    var secondData = new HashSet<string>(allowed, StringComparer.Ordinal);
+                    var secondData = new HashSet<string>(firstData, StringComparer.Ordinal);
                     secondData.UnionWith(batch.Values);
                     var next = ConsumePureData(statements, batch.End, secondData);
                     if (next < statements.Count && statements[next] is BoundExpressionStatement guard &&
@@ -8514,12 +8516,12 @@ public static class Binder
                     }
 
                     var second = ConsumeNamedBatch(statements, secondData, next);
-                    if (second is null && (named is not null || isRelay || StartsWithInlineReaderSelection(statements)))
+                    if (second is null && (named is not null || isRelay || StartsWithInlineReaderSelection(statements, start)))
                         second = ConsumeInlineBatch(statements, secondData, next);
                     if (second is not { } last || last.End != statements.Count) return false;
                     requestData?.UnionWith(last.Values);
                 }
-                else if (named is null && !isRelay && !StartsWithInlineReaderSelection(statements)) return false;
+                else if (named is null && !isRelay && !StartsWithInlineReaderSelection(statements, start)) return false;
 
                 // Only a complete prefix contributes immutable values to the direct request.
                 requestData?.UnionWith(batch.Values);
