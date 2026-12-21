@@ -947,9 +947,9 @@ public sealed class PlainReaderPreparationTests
         const string firstReader = """
             type FirstPage { items: List<int>
                 special: bool }
-            resource FirstReader(seed: int, cleanup: int) {
+            resource FirstReader(seed: int, cleanup: int, refuse: bool) {
                 async read(first: int, second: int): Result<FirstPage, string> {
-                    if seed < 0 { Error("item refused") }
+                    if refuse { Error("item refused") }
                     else { Success(FirstPage { items = [await later(first), second]
                         special = seed == 42 }) }
                 }
@@ -958,13 +958,13 @@ public sealed class PlainReaderPreparationTests
                     ()
                 }
             }
-            fn openFirstReader(divisor: int, cleanup: int): FirstReader { FirstReader(84 / divisor, cleanup) }
+            fn openFirstReader(divisor: int, cleanup: int, refuse: bool): FirstReader { FirstReader(84 / divisor, cleanup, refuse) }
             """;
-        const string opening = "if marker == 2 && message.second == 84 { 0 } else { if message.second == 88 || message.second == 89 { -1 } else { 2 } }";
+        const string opening = "if marker == 2 && message.second == 84 { 0 } else { 2 }";
         const string cleanup = "if message.second == 85 || message.second == 89 { 1 } else { 0 }";
         const string setup = "let firstOpening = " + opening + "\nlet firstCleanup = " + cleanup +
             "\nlet secondOpening = if marker == 2 { message.readOpen } else { 0 }";
-        const string firstScope = "using reader = openFirstReader(firstOpening, firstCleanup) { await reader.read(2, 3) }";
+        const string firstScope = "using reader = openFirstReader(firstOpening, firstCleanup, message.second == 88 || message.second == 89) { await reader.read(2, 3) }";
         const string firstResult = "let outcome = " + firstScope + "\nlet firstPage = outcome?";
         const string firstLoop = """
             for item in firstPage.items {
