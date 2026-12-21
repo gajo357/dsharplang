@@ -4435,3 +4435,19 @@ cleanup.
 - Standalone runtime passed 2 baseline and 517 feature cases at the original allocation threshold with all prior identities.
 - Bootstrap, whitespace, documentation (260 files and 683 local links),
   and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+### Hosted verification repair
+
+The first three hosted CI attempts for this draft stopped in the
+temporary trusted base checkout at the isolated compiler's 480-second
+Docker deadline. Its baseline and first feature partition passed before
+each timeout. The standalone compiler and all three provider jobs
+passed on the same source.
+
+Allow 600 seconds for each isolated compiler run and 30 minutes for the
+documentation and automation job to accommodate both bounded passes and
+their existing pilots. On the exact affected base, the reviewed CI
+migration checks both checkout identities and verifier hashes and
+derives the timeout-only file from the trusted verifier before comparing
+it with the candidate. It keeps the pinned SDK, container isolation,
+test partitions, report guards and failure/clean pilots.

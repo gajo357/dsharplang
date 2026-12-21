@@ -8,7 +8,7 @@ permissions:
 jobs:
   documentation-and-automation:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -155,6 +155,36 @@ jobs:
             echo '53ee1b5eccd4451678a999e8efce3f6323e3f568e95c54abd35e9d9bb51d380f  candidate/.github/ai/verify-runtime.mjs' | sha256sum --check --status
             cp candidate/.github/ai/verify-runtime.mjs trusted/.github/ai/verify-runtime.mjs
             echo '53ee1b5eccd4451678a999e8efce3f6323e3f568e95c54abd35e9d9bb51d380f  trusted/.github/ai/verify-runtime.mjs' | sha256sum --check --status
+          fi
+      # Allow both isolated compiler runs their bounded budget alongside the existing pilots.
+      # Apply the timeout-only change to the exact reviewed base's temporary harness.
+      - name: Reconcile the reviewed compiler isolation timeout
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$BASE_SHA" == "5d1eb3282d488a3922a543530b5b8f3d2483f4e4" ]]; then
+            test "$(git -C trusted rev-parse HEAD)" = "$BASE_SHA"
+            test "$(git -C candidate rev-parse HEAD)" = "$CANDIDATE_SHA"
+            verifier=.github/ai/verify-compiler.mjs
+            for root in trusted candidate; do
+              for path in "$root" "$root/.github" "$root/.github/ai"; do
+                test -d "$path"
+                test ! -L "$path"
+              done
+              test -f "$root/$verifier"
+              test ! -L "$root/$verifier"
+            done
+            echo "4636c1b0890d8b703ba1a76511707bdbd6cfede2c894e70c796434450bc5844f  trusted/$verifier" | sha256sum --check --status
+            echo "9cdbaaeb029469ee2de1f35ae9a14b43fd59c05e8be8eef5f2be6b5089195677  candidate/$verifier" | sha256sum --check --status
+            migrated="$(mktemp "$RUNNER_TEMP/dsharp-compiler-verifier.XXXXXX")"
+            trap 'rm -f -- "$migrated"' EXIT
+            sed 's/timeout: 480000, killSignal:/timeout: 600000, killSignal:/' "trusted/$verifier" > "$migrated"
+            cmp "$migrated" "candidate/$verifier"
+            cp "$migrated" "trusted/$verifier"
+            echo "9cdbaaeb029469ee2de1f35ae9a14b43fd59c05e8be8eef5f2be6b5089195677  trusted/$verifier" | sha256sum --check --status
+            echo 'Applied the reviewed compiler timeout migration to the temporary base harness.'
           fi
       # One-time exact-base migration of the reviewed Duration resource staging.
       - name: Reconcile the reviewed Duration prelude setup
