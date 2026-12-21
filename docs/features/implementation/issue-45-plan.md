@@ -4039,3 +4039,62 @@ cover these steps. #240 owns fixture migration.
   517 feature cases with all prior identities. The first runtime run measured 18,043,440 bytes in the allocation case. The complete fresh-archive retry passed at the original 17,800,000-byte threshold.
 - Bootstrap, whitespace, documentation (260 files and 683 local links),
   and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Share immutable settings before an inline selected first reader
+
+Base cffd6c84977951ac7f565e0ac04c2d0176dd8a53 includes #753. A directly
+awaited helper accepts common pure settings before its named first
+reader and a checked second batch. It also accepts an inline selected
+first reader when equivalent settings are written into the acquisitions.
+Binding those settings before an inline conditional or exhaustive match,
+with the second batch still required, reports DS2047.
+
+### Scope and steps
+
+- In the binder, let the existing inline selected reader proof reach the
+  checked continuation after leading immutable settings. The first loop
+  must use its own released list. An independent second reader must
+  release before its list feeds its writers. Use the existing helper
+  and Invoke request checks. Retain the limits on two fixed inline
+  batches after common preparation.
+- Add generated execution coverage in PlainReaderPreparationTests for a
+  conditional first reader with a plain second reader and a match-selected
+  first reader with an inline Result second reader. Record verified
+  behavior in the implementation status.
+
+### Dependencies and acceptance
+
+Merged #17, #31, #39, #41, #43 and #44 supply the lifetime, Result,
+iteration, await and interface contracts. No public contract decision
+is needed. The existing #45 scope and fixture ownership apply.
+
+| Acceptance | Executable evidence |
+| --- | --- |
+| Share immutable settings before selecting the first owned reader | Pair four exact-base controls and four conditional or match forms with required plain or inline Result second readers. Include a separately typed immutable Invoke request. |
+| Separate both resource lifetimes | Execute both selected readers and required continuations in generated C#. A first typed refusal, acquisition, operation or release fault stops later work. Read the selected branch's immutable data after release and verify the exact awaited request and reply. |
+| Preserve ownership and earlier diagnostics | Keep twelve located rejections for unowned arms, effectful setup or selection, aliases, an earlier list, an active wait, absent writers, extra work, the previous fixed-first return restriction and altered Invoke arguments. |
+
+Run bash .github/ai/bootstrap.sh, bash .github/ai/verify.sh,
+bash scripts/verify-compiler.sh and bash scripts/verify-runtime.sh
+from byte-verified archives. Compare prior case identities and report
+limits, repeat the new fixture three times and verify its cleanup.
+
+### Verification results
+
+- Exact base cffd6c84977951ac7f565e0ac04c2d0176dd8a53 passed four controls and reported DS2047 for four
+  shared-settings forms. Candidate 04a53641443d0fc0233cc7eb0fc684e36329f39b (tree 4eeec23d56ffd319b738b5839cced616c5e3e7a7) passed
+  all eight positive probes and retained twelve negative diagnostics
+  in the paired 40-row CLI matrix. The typed Invoke request uses
+  the first reader's proved immutable list.
+- All 85 focused cases passed. Generated execution verified that
+  the selected Result is propagated after release, first faults
+  and refusal prevent second acquisition, and immutable settings control
+  the later reader before a single awaited Invoke.
+- Standalone compiler passed 18 baseline and 657 feature cases (396
+  and 261) and retained all 656 prior feature identities. The new case
+  passed three additional runs with fixture cleanup. Feature reports
+  were 511316 and 328458 bytes against the
+  existing 512000-byte limit. Standalone runtime passed 2 baseline and
+  517 feature cases with all prior identities.
+- Bootstrap, whitespace, documentation (260 files and 683 local links),
+  and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
