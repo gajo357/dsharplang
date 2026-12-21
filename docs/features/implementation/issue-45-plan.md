@@ -4660,3 +4660,41 @@ the previous verified run.
 - Standalone runtime passed 2 baseline and 517 feature cases at the original allocation threshold with all prior identities. Earlier local runs measured 20,140,616 and 20,140,624 bytes at the unchanged allocation limit of less than 17,800,000. The exact landed base and the final fresh candidate run both passed the full runtime suite.
 - Bootstrap, whitespace, documentation for 260 files and 683 local links,
   and all 130 trusted automation checks passed. The pinned SDK image configuration returned Forbidden before local trusted compiler and runtime isolation or the runtime failure and recovery pilot could execute. Exact-head hosted isolation will run on the draft.
+
+## Use a required plain reader before optional Handle work
+
+Base f7d6b2da067ae933d2dacb5ac3c5a3bff9f1648d includes #763. An independently required plain reader can
+follow optional first work in a Handle. A plain immutable result from
+the first released reader still reports DS2047 when the later batch
+is optional, although the equivalent Result-reader controls compile.
+
+### Scope and steps
+
+- In src/DSharp.Compiler/Compiler.cs, reuse the plain reader proof when
+  a required first batch precedes an independently checked optional
+  second batch. Keep the existing first-reader rules for other shapes.
+- Keep each loop tied to its own released list and preserve the scope
+  and wait checks. The direct Invoke can use proven immutable request
+  data from the required batch. The ordinary relay keeps its original
+  request contract.
+- Add one generated case in tests/features/PlainReaderPreparationTests.cs.
+  Update the implementation status and record exact evidence here.
+  Preserve existing assertions.
+
+### Dependencies and acceptance
+
+Merged #17, #31, #39, #41, #43 and #44 supply lifetime, Result,
+iteration, await and interface rules. #762 and #763 supply the bounded
+plain reader proof. This compiler slice of #45 uses existing syntax
+and runtime interfaces. No public contract decision is required.
+
+| Acceptance | Executable evidence |
+| --- | --- |
+| Use the plain result before optional acquisition | Pair four exact-base Result controls with plain first-reader variants. Cover both optional arm choices, direct and ordinary relay and a typed direct request from the required list. |
+| Finish required ownership on either optional path | Execute generated direct and relayed Handles. Confirm first-reader failure and cleanup precedence, optional branch skip and later faults, typed refusal and the exact awaited Invoke request and reply. |
+| Preserve ownership and lexical rules | Retain diagnostics for fabricated data, aliases, a different batch's list, unbound data, changed relay input, live waits and missing required work. |
+
+Run bash .github/ai/bootstrap.sh, bash .github/ai/verify.sh,
+bash scripts/verify-compiler.sh and bash scripts/verify-runtime.sh in
+byte-verified archives. Compare prior test identities and unchanged
+report limits, repeat the added generated case and check fixture cleanup.
