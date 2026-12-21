@@ -4779,3 +4779,41 @@ test identity is lost and retain the existing report size guard.
 - Standalone runtime passed 2 baseline and 517 feature cases at the original allocation threshold with all prior identities. The initial local run measured 20,140,616 bytes at the unchanged allocation limit of less than 17,800,000. The fresh exact candidate run passed the complete runtime suite.
 - Bootstrap, whitespace, documentation for 260 files and 683 local links,
   and all 130 trusted automation checks passed. An overlay capacity retry moved generated application scratch to private RAM and all 130 unchanged automation tests passed. Local isolated verification stopped during staging with ENOSPC on the daemon-visible overlay. The RAM staging retry reached Docker and returned a missing bind source for the private mount. The isolated tests and runtime pilot await exact-head hosted execution.
+
+## Select the required plain Handle reader after optional work
+
+Base d1c03f2cb0138beeb00399018f2e5769eb735ca9 includes #765. An optional batch can select its plain
+reader, and a fixed plain reader can run after an optional first
+batch. Four equivalent Handle forms that select the required reader
+after optional first work report DS2047 on the exact base.
+
+### Scope and steps
+
+- In src/DSharp.Compiler/Compiler.cs, use the existing checked selector
+  proof for the required plain reader following an optional first batch.
+  Every selected arm must finish its own owned reader scope, and the
+  required loop must use the released list from that reader.
+- Preserve independently required work on either optional path, existing
+  wait and alias rules, and direct or ordinary relayed Invoke checks.
+- Add a generated test to tests/features/PlainReaderPreparationTests.cs
+  and record exact evidence in this plan and the implementation status.
+  Preserve existing assertions.
+
+### Dependencies and acceptance
+
+Merged #17, #31, #39, #41, #43 and #44 establish lifetime, Result,
+iteration, await and interface behavior. #763 supplies the fixed
+required reader proof and #765 supplies the checked plain selector.
+This #45 slice uses existing syntax and interfaces. No public
+contract decision is required.
+
+| Acceptance | Executable evidence |
+| --- | --- |
+| Select exactly one required owned reader after optional work | Pair four fixed-reader controls with equivalent conditional or exhaustive match variants before direct and relayed Invoke. |
+| Await the selected release and keep required work | Execute generated direct and relayed Handles on both selector choices, including optional skip, selected acquisition/release faults, typed refusal and the exact awaited Invoke request and reply. |
+| Retain ownership, lexical data and the required batch | Reject unchecked or fabricated arms, a changed relay, a live wait in either arm, invalid lists or aliases, unbound data, two optional batches and absence of required work. |
+
+Run bash .github/ai/bootstrap.sh, bash .github/ai/verify.sh,
+bash scripts/verify-compiler.sh and bash scripts/verify-runtime.sh in
+byte-verified archives. Retain prior case identities and report limits.
+Repeat the generated case and verify fixture cleanup.
