@@ -8894,6 +8894,7 @@ public static class Binder
                         bool afterFixedBatch = false)
                     {
                         next = ConsumeReturnGuard(statements, ConsumePureData(statements, next, allowed), allowed);
+                        next = ConsumePureData(statements, next, allowed);
                         if (!afterOptionalBatch && statements.Count == next + 1 &&
                             CheckedOptionalBatch(next, allowFixedReader)) return true;
                         if (ConsumeNamedBatch(statements, allowed, next)?.End == statements.Count) return true;
