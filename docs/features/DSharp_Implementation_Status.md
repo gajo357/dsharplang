@@ -370,6 +370,14 @@ A separate PostgreSQL fixture cancels a partially consumed reader while its
 backend waits on a test-owned row lock. After reader disposal and transaction
 rollback, the same pooled backend reads the original committed value.
 
+A PostgreSQL fixture also withholds a commit reply on a private test socket.
+An independent connection sees the committed receipt while the committing
+driver is still waiting. Closing that socket makes the driver report a
+connection failure. Retrying with the same operation ID returns the recorded
+amount and leaves one row. This checks reconciliation of an ambiguous driver
+outcome against the selected provider. Production actor binding and retry
+remain outstanding under #244.
+
 The optional #484 PostgreSQL business setup has a separate, locked Npgsql test
 project. Controlled local tests use a disposable PostgreSQL server and an
 unprivileged role to check rollback, commit, pooled reopen, unique-constraint
