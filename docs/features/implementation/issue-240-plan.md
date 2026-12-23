@@ -67,6 +67,31 @@ and provider setup are outside this cutover.
   provenance. Record the exact verification results below before requesting
   merge readiness.
 
+### Case mapping on the cutover base
+
+| Existing evidence | Replacement and retained observations |
+| --- | --- |
+| `interfaces-services.ds` and `ServiceAcceptanceTests` | Named implementations select distinct prices through the same ordinary interface and expose multiple contracts. `WithFee` is a scoped resource with an explicit interface dependency. Receiver and argument order, named-field order, async completion, capability restrictions, and cross-module lookups remain separate checks. |
+| `default-interface-methods.ds` and `DefaultInterfaceMethodTests` | Named implementations preserve the separate inherited and explicit method paths, including forwarding through the selected receiver, required methods, async defaults, and conflict diagnostics. |
+| `owned-service-factories.ds` and `OwnedServiceFactoryTests` | The example uses a scoped provider whose child must release first. The feature fixture exercises separate ordinary interface and concrete calls, inherited and explicit implementations, ordinary-function and interface-method forwarding, shared signatures, ordered effects and cleanup, and missing or faulted operations. The test host's recorder is passed explicitly at the point of use. |
+| `owned-result-resources.ds` and `OwnedResultResourceTests` | The example uses a nested scope with direct typed-result transfer. Existing generated paths preserve successful ownership, refusal with no acquisition, receiver and argument order, outer release, selected overrides, and asynchronous outcomes. The same explicit recorder still observes the exact events. |
+| `multiline_declarations.ds` and `MultilineDeclarationBoundaryTests` | A named implementation still returns the multiline tuple through the interface. The module, generic record, line-ending and located diagnostic checks remain independent. |
+| `ActorInlineProviderBeforeInvokeTests` | The direct named initializer supplies the same pure seed. The four direct/awaited, plain/typed-result factory combinations still exercise real generated dispatch after release, and the existing call, capability alias, wait and wrong-error checks retain their diagnostics. |
+| `ExtensionAcceptanceTests`, `GenericListEmptyPartialAcceptanceTests`, `ListFoldPartialAcceptanceTests` | The named provider replaces each old constructor. Full interface and extension invocation, full fold callback, evaluation order and separate partial-capture negatives keep their existing assertions. |
+| `AsyncExtensionPipeInferenceTests`, `BareCollectionPipeInferenceTests`, `BareExtensionPipeInferenceTests`, `CollectionExtensionPipeInferenceTests`, `CollectionMethodPipeTests`, `ConditionalInferenceTests`, `EmptyCollectionInferenceAcceptanceTests`, `EmptyExtensionPartialTests`, `ExtensionMethodValueTests`, `ExtensionPartialAcceptanceTests`, `PartialInferenceAcceptanceTests` | The previous fixture's interface or indirect dispatch remains a capability operation. The named initializer preserves the declaration-order, transitive, imported, closure, branch and partial-call scenarios listed in the indirect case map. |
+| `UncontextualExtensionPartialTests` and `UniqueBareExtensionValueTests` | Keep separate receiver-capture rejections for immediately written partials and bare method values using the named implementation. |
+| `ZServiceCutoverTests` | Reject the removed declaration, positional construction, an alternative keyword alias, and scoped handle or factory escape. Execute a scoped implementation's selected default, typed refusal, and awaited nested acquisition with measured child-before-parent release. |
+
+The independent [#45](https://github.com/gajo357/dsharplang/issues/45) ownership
+checks remain in their existing suites. **Receiver-only and immediate transfer**
+map to the scoped resource, async lambda capture and owned factory tests.
+**Actor wait versus ordinary resource await** maps to `ActorResourceBoundaryTests`,
+`FinishedResourceBeforeInvokeTests`, and `ActorInlineProviderBeforeInvokeTests`.
+**All exits and cleanup precedence** map to `ScopedResourceTests`,
+`NestedAsyncResourceCleanupTests`, and the migrated factory coverage above.
+**Positive examples and located negative diagnostics** map to the five migrated
+examples, the existing invalid inputs, and the additive cutover tests.
+
 ### Verification
 
 Run the pinned compiler and feature test suite with

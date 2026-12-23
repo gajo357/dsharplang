@@ -7,18 +7,20 @@ interface Price {
     withFee(value: int): int { calculate(value) + 2 }
 }
 
-service Fixed(amount: int): Price {
-    calculate(value) { amount }
+type Fixed: Price {
+    amount: int
+    fn calculate(value) { amount }
 }
 
-service Discounted(amount: int): Price {
-    calculate(value) { amount }
-    // A service can replace a default without an override keyword.
-    withFee(value) { amount - 2 }
+type Discounted: Price {
+    amount: int
+    fn calculate(value) { amount }
+    // An implementation can replace a default without an override keyword.
+    fn withFee(value) { amount - 2 }
 }
 
 fn answer(): int {
-    let standard: Price = Fixed(20)
-    let special: Price = Discounted(22)
+    let standard: Price = Fixed { amount = 20 }
+    let special: Price = Discounted { amount = 22 }
     standard.withFee(0) + special.withFee(0)
 }

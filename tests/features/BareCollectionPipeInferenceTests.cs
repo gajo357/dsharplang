@@ -122,10 +122,10 @@ public sealed class BareCollectionPipeInferenceTests
             "fn bad() { step |> [1].map }\nfn step(value:int) { bad() }",
             "fn bad() { ((x:int) => bad()) |> [1].map }",
             "fn bad(xs:List<int>) { (((a:int,x:int) => a + x) |> (0 |> xs.fold))() }",
-            "interface A { get(): int }\nservice S: A { get() { 42 } }\nfn step(value:int):int { S().get() }\nfn bad() { step |> [1].map }",
-            "fn bad() { step |> [1].map }\nfn step(value:int):int { S().get() }\ninterface A { get(): int }\nservice S: A { get() { 42 } }",
+            "interface A { get(): int }\ntype S: A { fn get() { 42 } }\nfn step(value:int):int { S {}.get() }\nfn bad() { step |> [1].map }",
+            "fn bad() { step |> [1].map }\nfn step(value:int):int { S {}.get() }\ninterface A { get(): int }\ntype S: A { fn get() { 42 } }",
             "resource Cursor { get(): int { 42 }\n release(): Unit { () } }\nfn step(value:int):int { using c = Cursor() { c.get() } }\nfn bad() { step |> [1].map }",
-            "interface A { get(): int }\nservice S: A { get() { 42 } }\nfn provide() { S() }\nfn step(value:int): int { provide().get() }\nfn bad() { step |> [1].map }",
+            "interface A { get(): int }\ntype S: A { fn get() { 42 } }\nfn provide() { S {} }\nfn step(value:int): int { provide().get() }\nfn bad() { step |> [1].map }",
             "interface A { get(value:int): int }\nfn bad(a:A) { 1 |> a.get }",
             "resource Cursor { get(value:int): int { value }\n release(): Unit { () } }\nfn bad() { using c = Cursor() { 1 |> c.get } }"
         ];

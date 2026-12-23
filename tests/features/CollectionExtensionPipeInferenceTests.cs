@@ -122,7 +122,7 @@ public sealed class CollectionExtensionPipeInferenceTests
             "extend List<int> { fn fee(self, x: int): int { x } }\nfn input(xs: List<int>): int { bad(xs) }\nfn bad(xs: List<int>) { input(xs) |> xs.fee }",
             "extend List<int> { fn fee(self, x: int): int { x } }\nfn receiver(): List<int> { [bad()] }\nfn bad() { 2 |> receiver().fee }",
             // Indirect dispatch and lifetime-restricted receivers cannot be hidden.
-            "interface A { get(): int }\nservice S: A { get() { 42 } }\nextend List<int> { fn fee(self, x: int): int { x } }\nfn input(): int { S().get() }\nfn bad(xs: List<int>) { input() |> xs.fee }",
+            "interface A { get(): int }\ntype S: A { fn get() { 42 } }\nextend List<int> { fn fee(self, x: int): int { x } }\nfn input(): int { S {}.get() }\nfn bad(xs: List<int>) { input() |> xs.fee }",
             "interface A { get(): int }\nfn bad(xs: List<A>) { 2 |> xs.fee }",
             "resource Cursor { get(value: int): int { value }\n release(): Unit { () } }\nfn bad() { using c = Cursor() { 2 |> c.get } }",
             "extend MutableList<int> { fn fee(self, x: int): int { x } }\nfn bad() { let xs = MutableList<int>()\n 2 |> xs.fee }"

@@ -122,7 +122,7 @@ public sealed class AsyncExtensionPipeInferenceTests
             // Tasks cannot be hidden inside immutable data or lifetime-limited values.
             "extend int { async fn add(self, x: int): int { x } }\nfn bad(): List<Task<int>> { [2 |> 40.add] }",
             "extend int { async fn add(self, x: int): int { x } }\nfn bad(): Option<Task<int>> { Some(2 |> 40.add) }",
-            "interface A { get(): int }\nservice S: A { get() { 42 } }\nextend int { async fn add(self, x: int): int { x } }\nfn input(): int { S().get() }\nfn bad() { input() |> 40.add }",
+            "interface A { get(): int }\ntype S: A { fn get() { 42 } }\nextend int { async fn add(self, x: int): int { x } }\nfn input(): int { S {}.get() }\nfn bad() { input() |> 40.add }",
             "resource Cursor { get(value: int): int { value }\n release(): Unit { () } }\nfn bad() { using cursor = Cursor() { 2 |> cursor.get } }",
             "extend MutableList<int> { async fn addValue(self, x: int): int { x } }\nfn bad() { let xs = MutableList<int>()\n 2 |> xs.addValue }",
             // Explicit logical return annotations remain required on async functions.

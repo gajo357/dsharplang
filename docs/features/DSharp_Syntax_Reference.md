@@ -20,7 +20,7 @@ that their compiler or runtime implementation is complete.
 
 D# combines F#-inspired inference, expressions and discriminated unions with C#-style braces, calls, comments and familiar operators. Its execution model centres on isolated agents, typed results and explicit application composition.
 
-The [actor handoff](DSharp_Actor_Runtime_Instructions.md) supersedes conflicting actor, service and dispatch examples in older revisions. It describes one actor contract and three dispatcher operations. The scoped declaration work in #51 and the design documents for #13/#14 have landed; registration in #54 and exact public fault spelling remain open. The current service implementation remains executable until #240; see [implementation status](DSharp_Implementation_Status.md) for tested behavior. Other syntax and feature decisions remain as documented.
+The [actor handoff](DSharp_Actor_Runtime_Instructions.md) supersedes conflicting actor, service and dispatch examples in older revisions. It describes one actor contract and three dispatcher operations. The scoped declaration work in #51 and the design documents for #13/#14 have landed; registration in #54 and exact public fault spelling remain open. The former application service declaration was removed by #240; see [implementation status](DSharp_Implementation_Status.md) for tested behavior. Other syntax and feature decisions remain as documented.
 
 “Agent” is the source-language term used here for an actor/handler definition. It does not imply an AI agent. Syntax examples demonstrate a proposed design; external library APIs shown are illustrative contracts, not claims that packages already exist.
 
@@ -55,8 +55,8 @@ The [actor handoff](DSharp_Actor_Runtime_Instructions.md) supersedes conflicting
 - Use `name: Type` for type annotations. Local types are normally inferred.
 - The final expression in a block is its value. `return` is available for an explicit early exit.
 - A block with no final value has type `Unit`; this never implicitly becomes `Success()`.
-- Names are case-sensitive. Prefer PascalCase for types, union cases, services and agents; camelCase for functions, methods, parameters and bindings.
-- No class/service implementation inheritance, `new` keyword, implicit truthiness or null-forgiving operator is proposed. Interfaces may provide default method bodies.
+- Names are case-sensitive. Prefer PascalCase for types, union cases, resources and actors; camelCase for functions, methods, parameters and bindings.
+- No implementation inheritance, `new` keyword, implicit truthiness or null-forgiving operator is proposed. Interfaces may provide default method bodies.
 - All declarations and members are public. No visibility modifiers are required or provided.
 
 ```text
@@ -441,9 +441,9 @@ fn positiveValues(values: List<int>): List<int> {
 
 A builder belongs to the function/method/handler or lambda invocation that creates it. It cannot:
 
-- Be a property of a `type`, service or agent, directly or through a wrapper.
+- Be a property of a `type` or actor, directly or through a wrapper.
 - Be returned, enqueued or sent across an agent boundary.
-- Be passed to another ordinary function, service, worker or foreign API under the initial strict rule.
+- Be passed to another ordinary function, provider, actor or foreign API under the initial strict rule.
 - Be captured by a lambda, including a callback intended to run immediately; borrowed capture is deferred.
 - Escape through a lazy view, iterator, tuple, generic wrapper or background task.
 
@@ -585,7 +585,7 @@ an empty prefix and returns the callable without executing it. Too many argument
 are an error, and discarding a function-valued expression as a statement is an
 error. Middle/final argument binding uses a lambda rather than holes.
 
-The target includes D# functions, function values, service/interface methods and
+The target includes D# functions, function values, interface methods and
 supported extensions. Captured receivers retain dispatch and lifetime rules;
 partial application cannot let builders or scoped resources escape. An async
 partial starts no task until its arguments are complete and preserves `Task<R>`.
@@ -678,7 +678,7 @@ Parallel iteration must use an explicit runtime/library API with bounded concurr
 
 ## 11. Asynchronous operations and resources
 
-### 11.1 Explicit asynchronous service/function contracts
+### 11.1 Explicit asynchronous interface and function contracts
 
 ```text
 async fn fetchInvoice(id: InvoiceId): Result<Invoice?, StoreError> {
@@ -708,56 +708,50 @@ Resource values cannot escape their scope or cross agent boundaries. Disposal do
 
 ## 12. Interfaces and default methods
 
-Interfaces may define a default implementation for individual methods:
+An interface method with a body supplies a default. A signature without a body
+requires an implementation. Defaults call other methods on the selected
+implementation. An explicit method takes precedence. Conflicting defaults
+and a same-named required method need an explicit implementation.
 
-```text
-interface InvoiceStore {
-    // Required implementation
-    async find(id: InvoiceId): Result<Invoice?, StoreError>
-
-    // Default implementation
-    async exists(id: InvoiceId): Result<bool, StoreError> {
-        let invoice = (await find(id))?
-
-        match invoice {
-            null => Success(false)
-            value => Success(true)
-        }
-    }
+~~~text
+interface Price {
+    calculate(value: int): int
+    withFee(value: int): int { calculate(value) + 2 }
 }
 
-service SqlInvoiceStore(db: Database): InvoiceStore {
-    find(id) {
-        await db.findInvoice(id)
-    }
+type Fixed: Price {
+    amount: int
+    fn calculate(value) { amount }
 }
-```
 
-This snippet illustrates historical service syntax; its invoice and database types are not defined here. The executable [default-interface-methods example](../../examples/default-interface-methods.ds) demonstrates the supported interface-default behavior through a service, and #240 will migrate service-dependent fixtures. In the illustration, the service implements `find` and uses the default `exists`. Calls to `find` from the default body dispatch to that service's implementation. A service may replace `exists` by defining a matching method, for example using a database existence query.
-
-Rules:
-
-- A signature without a body requires implementation; a body supplies a default.
-- A matching service method takes precedence without an `override` keyword.
-- Implementations can inherit parameter/return types and async markers from the interface signature.
-- Default methods can call other methods on the same interface.
-- Interfaces have no instance fields or constructor dependencies.
-- All methods are public. There is no class/service implementation inheritance.
-- Conflicting default bodies from multiple implemented interfaces require an explicit service implementation; do not silently choose one.
-
-The body itself declares the default. There is no `default service` mechanism or `default` keyword.
-
-Service constructor parameters declare dependencies. A service is ordinary dependency-backed code, not an automatically scheduled agent. Calling it does not enqueue work or invoke a supervisor. Runtime resource services may encapsulate pools under the ownership rules.
-
-Select the implementation explicitly during application composition:
-
-```text
-app {
-    bind InvoiceStore = MemoryInvoiceStore()
+fn answer(): int {
+    let selected: Price = Fixed { amount = 40 }
+    selected.withFee(0)
 }
-```
+~~~
 
-Providing default method bodies does not select a default service implementation or discover registrations automatically.
+The implementation initializer names every field exactly once and evaluates
+the expressions in source order. Fields are immutable data and are private to
+the methods. A method may inherit parameter types, the result type, and its
+async contract from the interface. There is no implementation inheritance or
+implicit implementation selection. An interface reference is an execution
+capability. It cannot be embedded in immutable data, captured by a lambda,
+or retained by partial application.
+
+A resource may explicitly implement interfaces using the same interface list
+after its acquisition parameters. It declares operation signatures and its
+own cleanup. A live handle can call its methods and inherited defaults only
+as a checked receiver. The handle cannot convert to an ordinary interface
+value. An owned factory on that handle transfers its result directly into a
+nested scope, with the child released before the provider. The host binding
+contract is separate from this compiler feature.
+
+The old D# application service declaration and positional construction were
+removed in #240. Ordinary actors, resources and functions express application
+work, external operations and pure behavior respectively.
+
+See the [default interface example](../../examples/default-interface-methods.ds)
+and the [owned provider factories](../../examples/owned-service-factories.ds).
 
 ## 13–15. Actors, dispatch and triggers
 
@@ -859,7 +853,7 @@ exporter or retention job. An explicit output list replaces that default; an emp
 list disables delivery. Output recipes resolve before traffic, are host-scoped,
 and remain fixed for that host lifetime. Bootstrap console events are not replayed.
 
-`LogOutput` is the service contract
+`LogOutput` is the interface contract
 `async write(events: List<LogEvent>): Result<Unit, LogOutputError>`; success means
 the whole immutable batch met that output's delivery guarantee. There is no
 partial-batch acknowledgement or untracked background-success path. The actor
@@ -922,12 +916,11 @@ Package manifests, import aliases and F#/C# interop syntax remain deferred.
 | `module` | Declare a module. |
 | `import` | Make a module available. |
 | `type` | Declare a record or discriminated union. |
-| `interface` | Declare a service contract. |
-| `service` | Currently executable historical syntax; #240 removes it in the actor cutover. |
+| `interface` | Declare a contract with required methods and optional defaults. |
 | Trigger declarations | Explicit HTTP, event and schedule bindings; syntax awaits review. |
 | Actor declaration | One Handle; exact keyword awaits #51. |
 | `fn` | Declare an ordinary function. |
-| `async` | Declare an asynchronous ordinary function or service method. |
+| `async` | Declare an asynchronous ordinary function or interface method. |
 | `await` | Await asynchronous completion. |
 | `let` | Bind an immutable value or destructure a tuple. |
 | `return` | Explicit early return. |
@@ -979,7 +972,7 @@ Generic brackets and type suffixes are parsed in type/generic contexts, not as a
 
 ## 20. Actor example
 
-The [handoff](DSharp_Actor_Runtime_Instructions.md) contains illustrative actor, specialization, subscription and resource examples. Their semantics are adopted; their spelling is not yet executable or finalized. The existing interface/default and resource examples remain compiler fixtures until #240 migrates their service-dependent portions.
+The [handoff](DSharp_Actor_Runtime_Instructions.md) contains illustrative actor, specialization, subscription and resource examples. Their semantics are adopted; their spelling is not yet executable or finalized. The executable interface and resource examples cover the compiler subset after the #240 cutover.
 
 ## 21. Diagnostics and open decisions
 
@@ -1001,7 +994,7 @@ The [handoff](DSharp_Actor_Runtime_Instructions.md) contains illustrative actor,
 | `Logger.log` template without a matching event field | Supply the named field explicitly; hidden scope fields do not satisfy placeholders. |
 | Duplicate logging fields or an interpolated structured template | Use unique named fields and a literal/constant placeholder template. |
 | Missing required interface method | Implement the method or provide an interface default body. |
-| Conflicting interface defaults | Resolve with an explicit service implementation. |
+| Conflicting interface defaults | Resolve with an explicit interface implementation. |
 | A mutable builder field, return value or capture | Builder cannot escape its creating method. |
 | A live connection in a queued message | Only immutable serializable data may be queued. |
 | `Queue<string>(...)` | Use a declared data type or Unit as the message contract. |
@@ -1013,7 +1006,7 @@ The [handoff](DSharp_Actor_Runtime_Instructions.md) contains illustrative actor,
 
 - Public-only declarations, without visibility keywords.
 - Native `T?` with direct present-value/null matching and `Success(value)` construction; explicit `Option<T>` with distinct `None` and `Some(T)` cases.
-- Default bodies for individual interface methods, not default service selection.
+- Default bodies for individual interface methods with explicit implementation selection.
 - Immutable data properties and method-local mutable collection builders with non-escape restrictions.
 - One actor model; Invoke waits for completion, while both Dispatch forms acknowledge acceptance.
 - Queue roots restricted to declared data types or Unit, with recursively immutable and serializable contents.

@@ -12,19 +12,20 @@ interface Store {
     async openAsync(input: Task<int>): Cursor
 }
 
-service MemoryStore: Store {
-    open(value) { Cursor(value) }
-    openAsync(input) { Cursor(await input) }
+resource MemoryStore: Store {
+    open(value: int): Cursor { Cursor(value) }
+    async openAsync(input: Task<int>): Cursor { Cursor(await input) }
+    release(): Unit { () }
 }
 
 fn answer(): int {
-    let store: Store = MemoryStore()
+    using store = MemoryStore()
     using cursor = store.openDefault(40)
     cursor.read() + 2
 }
 
 async fn asyncAnswer(input: Task<int>): int {
-    let store: Store = MemoryStore()
+    using store = MemoryStore()
     using cursor = await store.openAsync(input)
     cursor.read() + 2
 }

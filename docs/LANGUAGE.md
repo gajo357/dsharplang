@@ -27,7 +27,7 @@ infer that illustrative examples finalize other proposed syntax or APIs.
 | Resources | Scoped ownership for connections, streams, and transaction handles. | Compiler/runtime enforcement mechanism and syntax. |
 
 Application code has no implementation inheritance. Reuse comes through
-composition, service interfaces, and extension methods. Optional values,
+composition, interfaces, and extension methods. Optional values,
 generics, and explicit error propagation are proposed supporting features;
 their precise rules are not settled. No default-nullability, implicit-conversion,
 or generic-variance rule is established by the source.
@@ -96,7 +96,7 @@ and are not yet specified as exact status-code rules.
 
 ## Interfaces, actors, and dependencies
 
-Ordinary interfaces retain default methods and explicit implementations for resource providers and test substitutes. The currently executable D# service model is historical and will be removed by #240. Application work moves to actors, external access to resources, and pure calculation to functions. Actors declare resource dependencies; explicit host registration binds them without a service locator.
+Ordinary interfaces retain default methods and explicit implementations for resource providers and test substitutes. The old D# application service declaration was removed by #240. Named-field implementations supply explicit interface values, and a scoped resource can implement interfaces as a receiver within its scope. Application work moves to actors, external access to resources, and pure calculation to functions. Actors declare resource dependencies; explicit host registration binds them without a service locator.
 
 An actor has one checked Handle. Invoke returns that exact result after durable scheduling; targeted Dispatch and untargeted Dispatch return acceptance receipts. Registration, declaration spelling and runtime fault syntax are pending reviewed contracts; see the [actor handoff](features/DSharp_Actor_Runtime_Instructions.md).
 
@@ -143,7 +143,7 @@ remain open.
 | Value | Permitted use |
 | --- | --- |
 | Immutable data | Share without mutation. |
-| Service reference | Invoke contract operations, without accessing private state. |
+| Interface reference | Invoke contract operations, without accessing private state. |
 | Managed resource capability | Perform safe operations on runtime-managed infrastructure. |
 | Connection or stream | Exclusive use within its bounded scope. |
 | Transaction handle | Own one connection in scope; cannot escape or be sent to another actor. |
@@ -196,7 +196,7 @@ reference or support a parser:
 - Primitive types, collection types, records, construction, field access, and updates.
 - Union declarations, patterns, and exhaustive-match grammar.
 - Function declarations, calls, expressions, control flow, precedence, and associativity.
-- Interface, service, extension-method, and handler declarations.
+- Interface, resource, extension-method, and handler declarations.
 - Result, optional-value, generic, async, cancellation, and propagation rules.
 - Composition, context preservation, wrapping middleware, and evidence construction.
 - Dependency wiring, trigger metadata, scoped resources, and foreign API access.

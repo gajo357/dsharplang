@@ -117,7 +117,7 @@ public sealed class BareExtensionPipeInferenceTests
             "extend List<int> { fn get(self, value: string): int { 42 } }\nfn bad() { \"wrong\" |> [1].get }",
             // Capability, resource and mutable builder targets cannot be captured or inferred.
             "interface A { get(value: int): int }\nfn bad(value: A) { 2 |> value.get }",
-            "interface A { get(): int }\nservice S: A { get() { 42 } }\nextend int { fn add(self, value: int): int { self + value } }\nfn source(): int { S().get() }\nfn bad() { source() |> 40.add }",
+            "interface A { get(): int }\ntype S: A { fn get() { 42 } }\nextend int { fn add(self, value: int): int { self + value } }\nfn source(): int { S {}.get() }\nfn bad() { source() |> 40.add }",
             "resource Cursor { get(value: int): int { value }\n release(): Unit { () } }\nfn bad() { using cursor = Cursor() { 2 |> cursor.get } }",
             "extend MutableList<int> { fn addValue(self, value: int): int { value } }\nfn bad() { let items = MutableList<int>()\n 2 |> items.addValue }"
         ];

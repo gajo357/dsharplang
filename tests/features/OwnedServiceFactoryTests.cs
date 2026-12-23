@@ -26,85 +26,86 @@ public sealed class OwnedServiceFactoryTests
                 }
             }
             interface Store {
-                open(value: int): Cursor
-                openDefault(value: int): Cursor { open(value) }
-                async openAsync(input: Task<int>): Cursor
-                async openAgain(input: Task<int>): Cursor { await openAsync(input) }
+                open(value: int, tracker: Tracker): Cursor
+                openDefault(value: int, tracker: Tracker): Cursor { open(value, tracker) }
+                async openAsync(input: Task<int>, tracker: Tracker): Cursor
+                async openAgain(input: Task<int>, tracker: Tracker): Cursor { await openAsync(input, tracker) }
             }
-            interface StoreAlias { open(value: int): Cursor }
-            interface Forwarder { create(store: Store, value: int): Cursor }
-            service Relay: Forwarder {
-                create(store, value) { store.open(value) }
+            interface StoreAlias { open(value: int, tracker: Tracker): Cursor }
+            interface Forwarder { create(store: Store, value: int, tracker: Tracker): Cursor }
+            type Relay: Forwarder {
+                fn create(store, value, tracker) { store.open(value, tracker) }
             }
-            service Offset(amount: int, tracker: Tracker): Store, StoreAlias {
-                open(value) {
+            type Offset: Store, StoreAlias {
+                amount: int
+                fn open(value, tracker) {
                     let ignored = tracker.mark(3)
                     Cursor(value + amount, tracker)
                 }
-                openAsync(input) {
+                fn openAsync(input, tracker) {
                     let value = await input
                     Cursor(value + amount, tracker)
                 }
             }
-            service Override(tracker: Tracker): Store {
-                open(value) { Cursor(value, tracker) }
-                openDefault(value) { Cursor(value + 1, tracker) }
-                openAsync(input) { Cursor(await input, tracker) }
+            type Override: Store {
+                fn open(value, tracker) { Cursor(value, tracker) }
+                fn openDefault(value, tracker) { Cursor(value + 1, tracker) }
+                fn openAsync(input, tracker) { Cursor(await input, tracker) }
             }
-            fn forwarded(store: Store, value: int): Cursor { store.open(value) }
+            fn forwarded(store: Store, value: int, tracker: Tracker): Cursor { store.open(value, tracker) }
             fn getStore(tracker: Tracker): Store {
                 let ignored = tracker.mark(1)
-                Offset(0, tracker)
+                Offset { amount = 0 }
             }
             fn order(tracker: Tracker): int {
-                using cursor = getStore(tracker).open(tracker.mark(2) + 38)
+                using cursor = getStore(tracker).open(tracker.mark(2) + 38, tracker)
                 cursor.read() + 2
             }
             fn direct(tracker: Tracker): int {
-                using cursor = Offset(0, tracker).open(40) { cursor.read() + 2 }
+                using cursor = Offset { amount = 0 }.open(40, tracker) { cursor.read() + 2 }
             }
             fn inherited(tracker: Tracker): int {
-                let store: Store = Offset(0, tracker)
-                using cursor = store.openDefault(40)
+                let store: Store = Offset { amount = 0 }
+                using cursor = store.openDefault(40, tracker)
                 cursor.read() + 2
             }
             fn overridden(tracker: Tracker): int {
-                let store: Store = Override(tracker)
-                using cursor = store.openDefault(39)
+                let store: Store = Override {}
+                using cursor = store.openDefault(39, tracker)
                 cursor.read() + 2
             }
             fn forwardedFunction(tracker: Tracker): int {
-                let store: Store = Offset(0, tracker)
-                using cursor = forwarded(store, 40)
+                let store: Store = Offset { amount = 0 }
+                using cursor = forwarded(store, 40, tracker)
                 cursor.read() + 2
             }
             fn forwardedMethod(tracker: Tracker): int {
-                let store: Store = Offset(0, tracker)
-                let relay: Forwarder = Relay()
-                using cursor = relay.create(store, 40)
+                let store: Store = Offset { amount = 0 }
+                let relay: Forwarder = Relay {}
+                using cursor = relay.create(store, 40, tracker)
                 cursor.read() + 2
             }
             fn alias(tracker: Tracker): int {
-                let store: StoreAlias = Offset(0, tracker)
-                using cursor = store.open(40)
+                let store: StoreAlias = Offset { amount = 0 }
+                using cursor = store.open(40, tracker)
                 cursor.read() + 2
             }
             fn failArgument(tracker: Tracker): int {
-                using cursor = getStore(tracker).open(1 / 0)
+                using cursor = getStore(tracker).open(1 / 0, tracker)
                 cursor.read()
             }
             async fn asyncAnswer(input: Task<int>, tracker: Tracker): int {
-                let store: Store = Offset(0, tracker)
-                using cursor = await store.openAsync(input)
+                let store: Store = Offset { amount = 0 }
+                using cursor = await store.openAsync(input, tracker)
                 cursor.read() + 2
             }
             async fn asyncDefault(input: Task<int>, tracker: Tracker): int {
-                let store: Store = Offset(0, tracker)
-                using cursor = await store.openAgain(input)
+                let store: Store = Offset { amount = 0 }
+                using cursor = await store.openAgain(input, tracker)
                 cursor.read() + 2
             }
             async fn asyncConcrete(input: Task<int>, tracker: Tracker): int {
-                using cursor = await Offset(0, tracker).openAsync(input) { cursor.read() + 2 }
+                using cursor = await Offset { amount = 0 }.openAsync(input, tracker) { cursor.read() + 2 }
             }
             """;
         var compiled = DSharpCompiler.Compile(source, "owned-service-factories.ds");
@@ -166,14 +167,14 @@ public sealed class OwnedServiceFactoryTests
                     defaultOpen(value: int): Cursor { open(value) }
                     async later(input: Task<int>): Cursor
                 }
-                service First: Store {
-                    open(value) { Cursor(value) }
-                    later(input) { Cursor(await input) }
+                type First: Store {
+                    fn open(value) { Cursor(value) }
+                    fn later(input) { Cursor(await input) }
                 }
-                service Second: Store {
-                    open(value) { Cursor(value + 1) }
-                    defaultOpen(value) { Cursor(value + 2) }
-                    later(input) { Cursor(await input) }
+                type Second: Store {
+                    fn open(value) { Cursor(value + 1) }
+                    fn defaultOpen(value) { Cursor(value + 2) }
+                    fn later(input) { Cursor(await input) }
                 }
                 fn checked(store: Store, value: int): Cursor { store.open(value) }
                 """),
@@ -181,15 +182,15 @@ public sealed class OwnedServiceFactoryTests
                 module App
                 import Lib
                 fn answer(): int {
-                    let first: Store = First()
-                    let second: Store = Second()
+                    let first: Store = First {}
+                    let second: Store = Second {}
                     using one = first.defaultOpen(40)
                     using two = second.defaultOpen(38)
                     using three = Lib.checked(first, 40)
                     if one.read() == 40 && two.read() == 40 && three.read() == 40 { 42 } else { 0 }
                 }
                 async fn later(input: Task<int>): int {
-                    let first: Store = First()
+                    let first: Store = First {}
                     using item = await first.later(input) { item.read() + 2 }
                 }
                 """)
@@ -220,9 +221,9 @@ public sealed class OwnedServiceFactoryTests
                 open(value: int): Cursor
                 async later(input: Task<int>): Cursor
             }
-            service Good: Store {
-                open(value) { Cursor(value) }
-                later(input) { Cursor(await input) }
+            type Good: Store {
+                fn open(value) { Cursor(value) }
+                fn later(input) { Cursor(await input) }
             }
             fn id<T>(value: T): T { value }
             """;
@@ -248,8 +249,8 @@ public sealed class OwnedServiceFactoryTests
             "interface Bad { get(): Option<Cursor> }",
             "interface Bad { get(): Task<Cursor> }",
             "interface Bad { get(): Cursor? }",
-            "interface Bad { get(): Cursor }\nservice Wrong: Bad { get() { 42 } }",
-            "interface Bad { get(): Cursor }\nservice Wrong: Bad { get() { using other = Other()\n Cursor(40) } }",
+            "interface Bad { get(): Cursor }\ntype Wrong: Bad { fn get() { 42 } }",
+            "interface Bad { get(): Cursor }\ntype Wrong: Bad { fn get() { using other = Other()\n Cursor(40) } }",
             "interface Bad { get(): Cursor { using other = Other()\n Cursor(40) } }",
             "interface Bad { make(): Cursor\n get(): Cursor { let pending = make()\n Cursor(40) } }",
             "interface Bad { make(): Cursor\n get(): Cursor { let pending = make\n Cursor(40) } }",
@@ -311,7 +312,7 @@ public sealed class OwnedServiceFactoryTests
     private static MethodInfo Method(Type type, string name) => type.GetMethod(name, BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)!;
     private static T Invoke<T>(Type type, string name, params object?[] args) => (T)Method(type, name).Invoke(null, args)!;
 
-    private static async Task WithGenerated(string csharp, string module, Func<Type, Task> verify)
+    internal static async Task WithGenerated(string csharp, string module, Func<Type, Task> verify)
     {
         var assemblyName = "DSharpOwnedServices_" + Guid.NewGuid().ToString("N");
         var directory = Path.Combine(Path.GetTempPath(), "dsharp-owned-services-" + Guid.NewGuid());

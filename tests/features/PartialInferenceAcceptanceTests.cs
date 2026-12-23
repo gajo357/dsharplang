@@ -110,7 +110,7 @@ public sealed class PartialInferenceAcceptanceTests
             "extend List<int> { fn fold(self, text:string?, extra:int):int { bad() } }\nfn bad() { 2 |> [1].fold(null) }",
             "fn bad() { 2 |> [1].fold(null) }\nextend List<int> { fn fold(self, text:string?, extra:int):int { bad() } }",
             // A full extension returning a callback cannot hide a recursive service call.
-            "interface A { get(): int }\nservice S: A { get() { bad() } }\nextend List<int> { fn fold(self, text: string?): ((int,int)->int)->int { (step:(int,int)->int) => S().get() } }\nfn bad() { ([1].fold(null))((a:int,b:int)=>a+b) }",
+            "interface A { get(): int }\ntype S: A { fn get() { bad() } }\nextend List<int> { fn fold(self, text: string?): ((int,int)->int)->int { (step:(int,int)->int) => S {}.get() } }\nfn bad() { ([1].fold(null))((a:int,b:int)=>a+b) }",
             // A list-shaped local in an earlier lexical block cannot leak proof.
             "interface A { fold(step: (int)->int): int }\nfn bad(svc: A) { let unused = if true { let value: List<int> = [1]\n value.length() } else { 0 }\n let value: A = svc\n value.fold(x => x) }",
             // Recursion must be rejected regardless of declaration order, including callback bodies.

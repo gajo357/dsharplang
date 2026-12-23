@@ -60,8 +60,8 @@ internal static class MultiFileResolver
         {
             if (kind == "actor" && name == "Unit")
                 Fail(location, "DS2042", "Unit is reserved and cannot name an actor.");
-            static bool IsType(string symbolKind) => symbolKind is "record" or "union" or "interface" or "service" or "resource" or "actor";
-            static bool IsValue(string symbolKind) => symbolKind is "function" or "record" or "service" or "resource";
+            static bool IsType(string symbolKind) => symbolKind is "record" or "union" or "interface" or "provider" or "resource" or "actor";
+            static bool IsValue(string symbolKind) => symbolKind is "function" or "record" or "provider" or "resource";
             var same = symbols.FirstOrDefault(s => s.Module == module && s.Name == name &&
                 ((kind == "case" && s.Kind == "case" && s.Union == union) ||
                  (kind != "case" && s.Kind != "case" &&
@@ -78,7 +78,7 @@ internal static class MultiFileResolver
             foreach (var record in file.Records) Add(file.Name.Text, record.Name.Text, "record", record.Name);
             foreach (var union in file.Unions) Add(file.Name.Text, union.Name.Text, "union", union.Name);
             foreach (var contract in file.Interfaces) Add(file.Name.Text, contract.Name.Text, "interface", contract.Name);
-            foreach (var service in file.Services) Add(file.Name.Text, service.Name.Text, "service", service.Name);
+            foreach (var provider in file.Implementations) Add(file.Name.Text, provider.Name.Text, "provider", provider.Name);
             foreach (var resource in file.Resources) Add(file.Name.Text, resource.Name.Text, "resource", resource.Name);
             foreach (var actor in file.Actors) Add(file.Name.Text, actor.Name.Text, "actor", actor.Name);
         }
@@ -121,7 +121,7 @@ internal static class MultiFileResolver
         var records = new List<RecordDeclarationSyntax>();
         var unions = new List<UnionDeclarationSyntax>();
         var interfaces = new List<InterfaceDeclarationSyntax>();
-        var services = new List<ServiceDeclarationSyntax>();
+        var implementations = new List<ProviderTypeSyntax>();
         var resources = new List<ResourceDeclarationSyntax>();
         var actors = new List<ActorDeclarationSyntax>();
         var extensions = new List<ExtensionDeclarationSyntax>();
@@ -164,8 +164,8 @@ internal static class MultiFileResolver
                         ("sbyte" or "byte" or "short" or "ushort" or "int" or "uint" or "long" or "ulong" or "decimal" or "float32" or "float" or "bool" or "char" or "string" or "Unit"))
                     {
                         var dot = name.LastIndexOf('.');
-                        var found = dot < 0 ? Lookup(token, name, s => s.Kind is "record" or "union" or "interface" or "service" or "resource" or "actor") :
-                            Qualified(token, name[..dot], name[(dot + 1)..], s => s.Kind is "record" or "union" or "interface" or "service" or "resource" or "actor");
+                        var found = dot < 0 ? Lookup(token, name, s => s.Kind is "record" or "union" or "interface" or "provider" or "resource" or "actor") :
+                            Qualified(token, name[..dot], name[(dot + 1)..], s => s.Kind is "record" or "union" or "interface" or "provider" or "resource" or "actor");
                         if (found is not null) name = found.Internal;
                     }
                     return shape with { Name = name, Arguments = shape.Arguments.Select(Visit).ToArray() };
@@ -173,7 +173,7 @@ internal static class MultiFileResolver
                 return token with { Text = Visit(type).ToString() };
             }
             Token[] Types(IReadOnlyList<Token> values, IReadOnlySet<string> typeParameters) => values.Select(t => ResolveType(t, typeParameters)).ToArray();
-            Symbol? ValueName(Token location) => Lookup(location, location.Text, s => s.Kind is "function" or "record" or "case" or "service" or "resource");
+            Symbol? ValueName(Token location) => Lookup(location, location.Text, s => s.Kind is "function" or "record" or "case" or "provider" or "resource");
             ExpressionSyntax CaseValue(Symbol value, Token name) => new FieldAccessSyntax(new ValueSyntax(Rename(name, value.Union!)), Rename(name, value.Internal));
             ExpressionSyntax CaseCall(Symbol value, Token name, Token open, IReadOnlyList<ExpressionSyntax> args, IReadOnlyList<Token> typeArgs) =>
                 new MemberCallSyntax(new ValueSyntax(Rename(name, value.Union!)), Rename(name, value.Internal), open, args) { TypeArguments = typeArgs };
@@ -262,7 +262,7 @@ internal static class MultiFileResolver
                     case ValueSyntax value:
                         if (scope.Contains(value.Value.Text)) return value;
                         var foundValue = ValueName(value.Value);
-                        return foundValue?.Kind switch { "function" or "service" or "resource" => new ValueSyntax(Rename(value.Value, foundValue.Internal)), "case" => CaseValue(foundValue, value.Value), _ => value };
+                        return foundValue?.Kind switch { "function" or "provider" or "resource" => new ValueSyntax(Rename(value.Value, foundValue.Internal)), "case" => CaseValue(foundValue, value.Value), _ => value };
                     case CallSyntax call:
                         var callArguments = call.Arguments.Select(a => Expression(a, scope, typeParameters)).ToArray();
                         var callTypes = Types(call.TypeArguments, typeParameters);
@@ -279,10 +279,10 @@ internal static class MultiFileResolver
                             if (nominal is not null)
                                 return call with { Name = Rename(call.Name, nominal.Internal), Arguments = callArguments, TypeArguments = callTypes };
                         }
-                        // An unconstrained type parameter cannot name a service
+                        // An unconstrained type parameter cannot name a provider
                         // constructor; preserve the source spelling so binding
                         // applies the same rule as single-file compilation.
-                        if (foundCall?.Kind is "service" or "resource" && typeParameters.Contains(call.Name.Text))
+                        if (foundCall?.Kind is "provider" or "resource" && typeParameters.Contains(call.Name.Text))
                             return call with { Arguments = callArguments, TypeArguments = callTypes };
                         // A visible nominal type shadows a standard builder
                         // constructor. Preserve its identity so the binder
@@ -295,7 +295,7 @@ internal static class MultiFileResolver
                             if (builderType is not null)
                                 return call with { Name = Rename(call.Name, builderType.Internal), Arguments = callArguments, TypeArguments = callTypes };
                         }
-                        return foundCall?.Kind switch { "function" or "service" or "resource" => call with { Name = Rename(call.Name, foundCall.Internal), Arguments = callArguments, TypeArguments = callTypes }, "case" => CaseCall(foundCall, call.Name, call.OpenParen, callArguments, callTypes), _ => call with { Arguments = callArguments, TypeArguments = callTypes } };
+                        return foundCall?.Kind switch { "function" or "provider" or "resource" => call with { Name = Rename(call.Name, foundCall.Internal), Arguments = callArguments, TypeArguments = callTypes }, "case" => CaseCall(foundCall, call.Name, call.OpenParen, callArguments, callTypes), _ => call with { Arguments = callArguments, TypeArguments = callTypes } };
                     case ConditionalMemberCallSyntax conditionalMember:
                         // The receiver is a value expression, never a module or
                         // type qualifier. Apply the same file-scoped extension
@@ -318,7 +318,7 @@ internal static class MultiFileResolver
                         {
                             var path = prefix.Append(member.Member).ToArray();
                             // Module qualification selects a module function or
-                            // service constructor. A case uses its declaring
+                            // provider constructor. A case uses its declaring
                             // union as an additional qualifier.
                             if (numericByteSymbol is not null && prefix.Count == 1 && prefix[0].Text == "Numeric" &&
                                 !scope.Contains("Numeric") && typeParameters.Contains("Numeric"))
@@ -326,8 +326,8 @@ internal static class MultiFileResolver
                             var numericShadow = numericByteSymbol is not null && prefix.Count == 1 && prefix[0].Text == "Numeric" &&
                                 !scope.Contains("Numeric") && (ValueName(prefix[0]) is not null ||
                                  Lookup(prefix[0], "Numeric", s => s.Kind is "union" or "interface" or "actor") is not null);
-                            var qualified = numericShadow ? null : ResolvePath(path, scope, s => s.Kind is "function" or "service" or "resource");
-                            if (qualified?.Kind is "function" or "service" or "resource") return new CallSyntax(Rename(member.Member, qualified.Internal), member.OpenParen, memberArgs) { TypeArguments = memberTypes };
+                            var qualified = numericShadow ? null : ResolvePath(path, scope, s => s.Kind is "function" or "provider" or "resource");
+                            if (qualified?.Kind is "function" or "provider" or "resource") return new CallSyntax(Rename(member.Member, qualified.Internal), member.OpenParen, memberArgs) { TypeArguments = memberTypes };
                             if (prefix.Count >= 2 && !scope.Contains(prefix[0].Text))
                             {
                                 var module = string.Join(".", prefix.Take(prefix.Count - 1).Select(p => p.Text));
@@ -351,7 +351,7 @@ internal static class MultiFileResolver
                                 if ((prefix[0].Text is "Map" or "Set") && !typeParameters.Contains(prefix[0].Text))
                                 {
                                     var visible = ValueName(prefix[0]);
-                                    var nominal = visible?.Kind is "record" or "service" or "resource" ? visible :
+                                    var nominal = visible?.Kind is "record" or "provider" or "resource" ? visible :
                                         visible is null ? Lookup(prefix[0], prefix[0].Text, s => s.Kind is "interface" or "actor") : null;
                                     if (nominal is not null) return member with { Receiver = new ValueSyntax(Rename(prefix[0], nominal.Internal)), Arguments = memberArgs, TypeArguments = memberTypes };
                                 }
@@ -367,8 +367,8 @@ internal static class MultiFileResolver
                             var numericFieldShadow = numericByteSymbol is not null && fieldPath.Count == 2 && fieldPath[0].Text == "Numeric" &&
                                 !scope.Contains("Numeric") && (ValueName(fieldPath[0]) is not null ||
                                  Lookup(fieldPath[0], "Numeric", s => s.Kind is "union" or "interface" or "actor") is not null);
-                            var qualified = numericFieldShadow ? null : ResolvePath(fieldPath, scope, s => s.Kind is "function" or "service" or "resource");
-                            if (qualified?.Kind is "function" or "service" or "resource") return new ValueSyntax(Rename(field.Field, qualified.Internal));
+                            var qualified = numericFieldShadow ? null : ResolvePath(fieldPath, scope, s => s.Kind is "function" or "provider" or "resource");
+                            if (qualified?.Kind is "function" or "provider" or "resource") return new ValueSyntax(Rename(field.Field, qualified.Internal));
                             if (fieldPath.Count >= 3 && !scope.Contains(fieldPath[0].Text))
                             {
                                 var module = string.Join(".", fieldPath.Take(fieldPath.Count - 2).Select(p => p.Text));
@@ -394,13 +394,13 @@ internal static class MultiFileResolver
                             ExtensionCandidates = VisibleExtensions(field.Field.Text)
                         };
                     case RecordConstructionSyntax record:
-                        var recordType = Lookup(record.Name, record.Name.Text, s => s.Kind == "record");
+                        var recordType = Lookup(record.Name, record.Name.Text, s => s.Kind is "record" or "provider");
                         return record with { Name = recordType is null ? record.Name : Rename(record.Name, recordType.Internal), Fields = record.Fields.Select(f => f with { Value = Expression(f.Value, scope, typeParameters) }).ToArray() };
                     case QualifiedRecordConstructionSyntax record:
                         if (!PathParts(record.Receiver, out var recordPrefix) || scope.Contains(recordPrefix[0].Text))
                             Fail(record.Name, "DS2032", "Record construction requires a visible imported module.");
                         var recordModule = string.Join(".", recordPrefix.Select(p => p.Text));
-                        var qualifiedRecord = Qualified(record.Name, recordModule, record.Name.Text, s => s.Kind == "record");
+                        var qualifiedRecord = Qualified(record.Name, recordModule, record.Name.Text, s => s.Kind is "record" or "provider");
                         if (qualifiedRecord is null) Fail(record.Name, "DS2030", "Unknown record type in imported module.");
                         return new RecordConstructionSyntax(Rename(record.Name, qualifiedRecord!.Internal), record.Fields.Select(f => f with { Value = Expression(f.Value, scope, typeParameters) }).ToArray());
                     case GroupSyntax group: return group with { Inner = Expression(group.Inner, scope, typeParameters) };
@@ -472,18 +472,18 @@ internal static class MultiFileResolver
                     }).ToArray()
                 });
             }
-            foreach (var service in file.Services)
+            foreach (var provider in file.Implementations)
             {
-                var symbol = symbols.Single(s => s.Module == current && s.Kind == "service" && s.Name == service.Name.Text);
+                var symbol = symbols.Single(s => s.Module == current && s.Kind == "provider" && s.Name == provider.Name.Text);
                 var typeParameters = new HashSet<string>(StringComparer.Ordinal);
-                var dependencies = service.Dependencies.Select(dependency => dependency with
+                var dependencies = provider.Dependencies.Select(dependency => dependency with
                     { Type = ResolveType(dependency.Type, typeParameters) }).ToArray();
-                services.Add(service with
+                implementations.Add(provider with
                 {
-                    Name = Rename(service.Name, symbol.Internal),
+                    Name = Rename(provider.Name, symbol.Internal),
                     Dependencies = dependencies,
-                    Interfaces = Types(service.Interfaces, typeParameters),
-                    Methods = service.Methods.Select(method =>
+                    Interfaces = Types(provider.Interfaces, typeParameters),
+                    Methods = provider.Methods.Select(method =>
                     {
                         var scope = dependencies.Select(dependency => dependency.Name.Text).ToHashSet(StringComparer.Ordinal);
                         foreach (var parameter in method.Parameters) scope.Add(parameter.Name.Text);
@@ -507,6 +507,7 @@ internal static class MultiFileResolver
                 {
                     Name = Rename(resource.Name, symbol.Internal),
                     Dependencies = dependencies,
+                    Interfaces = Types(resource.Interfaces, typeParameters),
                     Methods = resource.Methods.Select(method =>
                     {
                         var scope = dependencies.Select(dependency => dependency.Name.Text).ToHashSet(StringComparer.Ordinal);
@@ -560,7 +561,7 @@ internal static class MultiFileResolver
                     var found = dot < 0
                         ? ValueName(name)
                         : Qualified(name, name.Text[..dot], name.Text[(dot + 1)..],
-                            item => item.Kind is "function" or "record" or "case" or "service" or "resource");
+                            item => item.Kind is "function" or "record" or "case" or "provider" or "resource");
                     // A nearer non-function value shadows an imported function;
                     // ambiguity across value kinds must be reported as usual.
                     return found?.Kind == "function" ? found.Internal : null;
@@ -641,13 +642,13 @@ internal static class MultiFileResolver
                 functions.Add(function with { Name = Rename(function.Name, symbol.Internal), ReturnType = ResolveType(function.ReturnType, parameters), Parameters = function.Parameters.Select(p => p with { Type = ResolveType(p.Type, parameters) }).ToArray(), Body = body, Expression = body?.Result ?? (function.Expression is null ? null : Expression(function.Expression, scope, parameters)), Bindings = body?.Bindings ?? function.Bindings });
             }
         }
-        var typeDisplayNames = symbols.Where(symbol => symbol.Kind is "interface" or "service" or "resource" or "actor")
+        var typeDisplayNames = symbols.Where(symbol => symbol.Kind is "interface" or "provider" or "resource" or "actor")
             .ToDictionary(symbol => symbol.Internal, symbol => symbol.Module + "." + symbol.Name, StringComparer.Ordinal);
         // Actor metadata exposes source names for all nominal types, without
         // changing the diagnostic display policy of existing declarations.
-        var actorTypeDisplayNames = symbols.Where(symbol => symbol.Kind is "record" or "union" or "interface" or "service" or "resource" or "actor")
+        var actorTypeDisplayNames = symbols.Where(symbol => symbol.Kind is "record" or "union" or "interface" or "provider" or "resource" or "actor")
             .ToDictionary(symbol => symbol.Internal, symbol => symbol.Module + "." + symbol.Name, StringComparer.Ordinal);
         return new ModuleResolution(new ModuleSyntax(files[0].Name, functions)
-            { Records = records, Unions = unions, Interfaces = interfaces, Services = services, Resources = resources, Actors = actors, Extensions = extensions, TypeDisplayNames = typeDisplayNames, ActorTypeDisplayNames = actorTypeDisplayNames, NumericByteSymbol = numericByteSymbol, NumericFloatSymbol = numericFloatSymbol, NumericFloat32Symbol = numericFloat32Symbol, NumericDecimalSymbol = numericDecimalSymbol }, exports);
+            { Records = records, Unions = unions, Interfaces = interfaces, Implementations = implementations, Resources = resources, Actors = actors, Extensions = extensions, TypeDisplayNames = typeDisplayNames, ActorTypeDisplayNames = actorTypeDisplayNames, NumericByteSymbol = numericByteSymbol, NumericFloatSymbol = numericFloatSymbol, NumericFloat32Symbol = numericFloat32Symbol, NumericDecimalSymbol = numericDecimalSymbol }, exports);
     }
 }

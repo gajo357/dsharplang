@@ -109,7 +109,7 @@ public sealed class UniqueBareExtensionValueTests
         var unsafeReceiver = DSharpCompiler.Compile("""
             module Invalid
             interface Provider { get(): int }
-            service S: Provider { get() { 42 } }
+            type S: Provider { fn get() { 42 } }
             extend Provider { fn add(self, value: int): int { self.get() + value } }
             fn bad(p: Provider): Unit { let f = p.add
                 () }
