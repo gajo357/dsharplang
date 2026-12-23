@@ -1,5 +1,21 @@
 # Issue #244: scoped database resource for actors
 
+## Materialize a bounded PostgreSQL query inside its owned transaction
+
+Base `854f6baa0770c3e48d944ed65b6a4f03573a1f44` on `main`. [#244](https://github.com/gajo357/dsharplang/issues/244) requires a complete provider transaction and scoped readers. [#768](https://github.com/gajo357/dsharplang/pull/768) supplies the private writer. The [resource decision](issue-77-decision.md#accepted-boundaries), [approved driver](issue-244-provider-decision.md), and [trusted provider setup](https://github.com/gajo357/dsharplang/pull/486) establish the ownership and test boundaries. The existing real reader fixtures exercise direct Npgsql use. The writer still has no operation that owns a query and publishes its bounded result after commit.
+
+1. Extend the internal `PostgresWriteTransaction` adapter in `src/DSharp.Business.Postgres/PostgresWriteTransaction.cs`. Execute the same preplanned writes and then one parameterized single-column query on the same borrowed connection and transaction. Use a private query description with a positive caller-selected maximum. Materialize non-null scalar values supported by Npgsql into an immutable array of unmanaged values. Reject incompatible shape and excessive rows without publishing a partial result.
+2. Dispose the reader and command before commit. Keep the existing cancellation boundary, driver-cause reporting and reverse transaction and connection cleanup. Return the materialized values only when commit and cleanup succeed. A query failure rolls back pending writes. A commit failure preserves its driver cause and never publishes the result or retries the operation.
+3. Add only `tests/postgres-business-features/PostgresTransactionReaderTests.cs` and update implementation status. Keep the existing provider pin, verifier, tests, and public contracts. Actor resource binding, durable dispatch and retry, general row mapping, and public D# spelling remain open. Leave #244 open.
+
+| Acceptance | Planned evidence |
+| --- | --- |
+| Own awaited reads with the same transaction as earlier writes | Read the ordered, parameterized query's own uncommitted writes. Receive immutable values after commit and reopen the same one-slot borrow. |
+| Release a partially consumed reader on an operation failure | Exceed the configured row limit with an unread row left. Receive no result, observe rollback of all earlier writes and open the same pool again. |
+| Distinguish the completed read from an acknowledged commit | Materialize a scalar query, have PostgreSQL reject a deferred constraint at commit, retain the driver cause, and prove the query ran once via a nontransactional sequence. Observe no committed business rows or successful result. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, `bash scripts/verify-postgres-business.sh` and `git diff --check`. Compare the exact-base and candidate provider test identities, repeat all new provider cases three times, and record the real deliberate failure and clean pass from the trusted verifier. Record any local isolation restriction alongside exact hosted evidence.
+
 ## Own one ordered PostgreSQL write transaction
 
 Base `468383f664576eca3ef52ada574bdb198572e0e3` on `main`. [#244](https://github.com/gajo357/dsharplang/issues/244) calls for a narrow adapter that can own a complete transaction. The [accepted resource rules](issue-77-decision.md#accepted-boundaries), [PostgreSQL driver decision](issue-244-provider-decision.md) and [merged setup](https://github.com/gajo357/dsharplang/pull/486) establish the ownership boundary, pinned Npgsql and the trusted real-provider test path. The current optional project only creates the shared pool for setup. [#767](https://github.com/gajo357/dsharplang/pull/767) separately demonstrates recovery after a lost driver acknowledgement.
