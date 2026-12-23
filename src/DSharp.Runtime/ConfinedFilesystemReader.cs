@@ -44,7 +44,7 @@ internal sealed class ConfinedFilesystemReader : IDisposable
             using var data = File.OpenHandle("/proc/self/fd/" + fd, FileMode.Open, FileAccess.Read, FileShare.ReadWrite,
                 FileOptions.Asynchronous);
             using var stream = new FileStream(data, FileAccess.Read, bufferSize: 1, isAsync: true);
-            count = await stream.ReadAtLeastAsync(bytes, bytes.Length, throwIfEndOfStream: false, cancellationToken)
+            count = await stream.ReadAtLeastAsync(bytes, bytes.Length, throwOnEndOfStream: false, cancellationToken)
                 .ConfigureAwait(false);
             tooLarge = count == bytes.Length &&
                 await stream.ReadAsync(new byte[1], cancellationToken).ConfigureAwait(false) != 0;
