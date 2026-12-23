@@ -17,6 +17,12 @@ Base `628afe275009d550adee7b1588318816a5ea1f91` on `main`. [#245](https://github
 Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check`. Run and repeat the focused cases on the pinned SDK, compare all prior runtime identities, and attempt trusted isolated runtime verification and its failure-and-clean pilot. Exact hosted checks and pilots gate merge. Files are limited to the internal runtime ownership code, additive runtime feature tests, this plan and implementation status.
 
 
+### Atomic replacement verification
+
+- On the pinned SDK 11.0.100, the first implementation passed all 2 runtime baseline and 525 feature cases in partitions of 290 and 235. The archived results retain all 521 prior case identities and add four replacement cases. The original 8 focused read and replacement cases passed in four runs.
+- The refined source `9f7eef11d34fa8e9180459de8ba5fb870de05451` reserves the private stage-name prefix independently of case. It ran all 8 focused cases successfully four times on real Linux x64, including denial of the reserved name. It also passed both runtime baseline tests. The first standalone JSON partition of that refined run observed the previously variable allocation check at 21,197,336 bytes against the original 17,800,000-byte limit. No JSON source, test, verifier or limit changed. The unchanged tests and exact hosted verification are still required.
+- The exact refined source archive verified all 999 source blobs and modes, bootstrap and documentation validation reported 260 files and 693 links. The default sandbox denied the test runner's private loopback communication. The managed rerun exercised the same test cases and guards. Full compiler and trusted verifier results, including host limitations and genuine hosted pilots, are recorded with the draft.
+
 ## Confine a read to an opened filesystem root
 
 Base `fae75e1f00306c36359f29fd65d2a91faec80af3` on `main`. [#245](https://github.com/gajo357/dsharplang/issues/245) owns operation-time filesystem confinement under the [accepted #77 resource contract](issue-77-decision.md#accepted-boundaries). The [merged runtime setup](https://github.com/gajo357/dsharplang/pull/253) already stages internal runtime C# and additive runtime feature tests in the isolated Linux verifier. Prior #245 fixtures prove ordinary filesystem and volatile attempt lifetimes. They do not give an invocation an operation-time confined reader.
