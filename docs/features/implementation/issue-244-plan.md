@@ -16,6 +16,12 @@ Base `854f6baa0770c3e48d944ed65b6a4f03573a1f44` on `main`. [#244](https://github
 
 Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, `bash scripts/verify-postgres-business.sh` and `git diff --check`. Compare the exact-base and candidate provider test identities, repeat all new provider cases three times, and record the real deliberate failure and clean pass from the trusted verifier. Record any local isolation restriction alongside exact hosted evidence.
 
+### Transaction reader verification
+
+- Exact base `854f6baa0770c3e48d944ed65b6a4f03573a1f44` passed 1 PostgreSQL baseline and 30 feature cases. Tested source `cdedc97d1d45565b58744d4c62e49b5ee63d37e0` passed 1 baseline and 35 feature cases using SDK 11.0.100 and PostgreSQL 17.12. Each of the five added cases passed three further runs.
+- The reader returned the transaction's own writes as unchanged immutable data after commit and released the same borrow. An exceeded row limit and both invalid shapes rolled back earlier writes and left the pool usable. A query observed through a nontransactional sequence ran once, then a real deferred commit rejection withheld the materialized result and preserved the original driver cause.
+- The direct failure run passed all 36 regular cases and rejected only `PostgresBusinessVerifierFailurePilot.DeliberateFailure`. The clean run passed all 36 regular cases and the private server and socket were released. Direct checks used the binary of the existing digest-verified image through a private Unix socket. The unchanged local isolated verifier and pilot reached the pinned SDK pull and got `Forbidden` before tests. The exact hosted checks provide the required separate isolation evidence.
+
 ## Own one ordered PostgreSQL write transaction
 
 Base `468383f664576eca3ef52ada574bdb198572e0e3` on `main`. [#244](https://github.com/gajo357/dsharplang/issues/244) calls for a narrow adapter that can own a complete transaction. The [accepted resource rules](issue-77-decision.md#accepted-boundaries), [PostgreSQL driver decision](issue-244-provider-decision.md) and [merged setup](https://github.com/gajo357/dsharplang/pull/486) establish the ownership boundary, pinned Npgsql and the trusted real-provider test path. The current optional project only creates the shared pool for setup. [#767](https://github.com/gajo357/dsharplang/pull/767) separately demonstrates recovery after a lost driver acknowledgement.
