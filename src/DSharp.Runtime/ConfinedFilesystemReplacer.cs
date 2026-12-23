@@ -8,10 +8,6 @@ namespace DSharp.Runtime;
 // Private atomic publication of one direct file name in a trusted Linux directory.
 internal sealed class ConfinedFilesystemReplacer : IDisposable
 {
-    private const string StagePrefix = ".dsharp-replacement-";
-    // Linux octal O_WRONLY, O_CREAT, O_EXCL and S_IRUSR | S_IWUSR.
-    private const ulong WriteOnly = 0x01, Create = 0x40, Exclusive = 0x80, OwnerReadWrite = 0x180;
-
     private readonly SafeFileHandle root;
     private readonly int maximumBytes;
 
@@ -28,8 +24,7 @@ internal sealed class ConfinedFilesystemReplacer : IDisposable
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (string.IsNullOrWhiteSpace(fileName) || fileName is "." or ".." || fileName.Contains('/') ||
-            fileName.StartsWith(StagePrefix, StringComparison.OrdinalIgnoreCase) || !ConfinedFilesystemPaths.IsPathText(fileName))
+        if (!ConfinedFilesystemPaths.IsDirectFileName(fileName))
             throw new ArgumentException("The replacement requires one direct file name.", nameof(fileName));
         if (contents.IsDefault)
             throw new ArgumentException("The replacement requires initialized bytes.", nameof(contents));
@@ -37,9 +32,8 @@ internal sealed class ConfinedFilesystemReplacer : IDisposable
 
         using var directory = ConfinedFilesystemPaths.OpenBeneath(root, ".",
             ConfinedFilesystemPaths.PathOnly | ConfinedFilesystemPaths.DirectoryOnly) ?? throw Denied();
-        var stageName = StagePrefix + Guid.NewGuid().ToString("N");
-        var stage = ConfinedFilesystemPaths.OpenBeneath(directory, stageName, WriteOnly | Create | Exclusive,
-            OwnerReadWrite) ?? throw Denied();
+        var stageName = ConfinedFilesystemPaths.ReplacementStagePrefix + Guid.NewGuid().ToString("N");
+        var stage = ConfinedFilesystemPaths.CreateNewFile(directory, stageName) ?? throw Denied();
 
         Exception failure;
         try
