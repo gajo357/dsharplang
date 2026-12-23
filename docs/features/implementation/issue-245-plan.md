@@ -16,6 +16,11 @@ Base `b606ce70966a82f6794a6701eae0727c1c33ea7d` on `main`. [#245](https://github
 
 Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check`. Repeat the new focused real-filesystem cases on the pinned SDK and compare all prior runtime case identities. Retain trusted isolated verification and failure/clean pilot evidence, and report any local limit accurately.
 
+### Direct write verification
+
+- The archived product source `08b5a53a10799b51ccbd9c78d7f13821d3e073f0` exercised all twelve focused reader, replacement and writer cases on pinned SDK 11.0.100. All twelve passed three further runs. Four new actual-filesystem cases cover independent results, ordinary denials, the prior visible bytes after a fault, cancellation or byte-limit refusal, and descriptor release. Each fixture removed its own directory.
+- The product archive verified all 1,001 source blobs and executable modes. Bootstrap and documentation validation passed. The draft records the broader compiler, runtime, trusted verification and pilot results with their execution context.
+
 ## Atomically replace one file within its opened directory
 
 Base `628afe275009d550adee7b1588318816a5ea1f91` on `main`. [#245](https://github.com/gajo357/dsharplang/issues/245) and the adopted [#77 resource boundary](issue-77-decision.md#accepted-boundaries) distinguish partial writes from explicit atomic replacement. Merged [#771](https://github.com/gajo357/dsharplang/pull/771) establishes a private Linux x64 directory authority for ordinary reads. The same guarded native directory operation supports a separate private replacement capability. Type-checked host binding, durable actor retry and restart are outside this slice.

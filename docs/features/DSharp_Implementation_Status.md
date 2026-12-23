@@ -414,12 +414,20 @@ rejection, cancellation before acquisition and cleanup after a real rename
 failure. This verifies atomic visibility for the destination entry. Platform
 support beyond Linux x64, production binding and restart durability remain open.
 
+An internal Linux x64 writer creates one new direct file within the opened
+directory and writes bounded immutable chunks. Existing entries are refused.
+The operation closes its file on completion, failure or cancellation. Tests
+verify that a later fault, cancellation or byte-limit refusal leaves the bytes
+already written and releases the descriptor. Independent writes retain their
+own files and counts. This create-only operation is separate from atomic
+replacement and production actor binding.
+
 Filesystem tests use an owned temporary directory to compare direct writes with
 staged replacement. A cancelled second write leaves the flushed prefix of a
 direct overwrite. Cancelling before the staged file is moved preserves the old
 destination and removes the stage. Repeating the replacement with identical bytes
-leaves one destination with the expected content. Production write confinement
-and generated actor integration remain open.
+leaves one destination with the expected content. In-place writes through a
+confined capability and generated actor integration remain open.
 
 With two overlapping staged replacements in a test-owned directory, cancelling
 one removes its stage and preserves the other stage and the old destination.
