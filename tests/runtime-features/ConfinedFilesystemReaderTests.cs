@@ -27,9 +27,10 @@ public sealed class ConfinedFilesystemReaderTests
         await File.WriteAllBytesAsync(report, [7, 8]);
         Directory.CreateDirectory(Path.Combine(root, "folder"));
         File.CreateSymbolicLink(Path.Combine(root, "shortcut"), "report.txt");
+        await File.WriteAllBytesAsync(Path.Combine(root, "..", "other-report.txt"), [9]);
 
         await Assert.ThrowsAsync<ArgumentException>(() => reader.ReadAsync(report));
-        foreach (var name in new[] { "missing.txt", "folder", "shortcut" })
+        foreach (var name in new[] { "missing.txt", "folder", "shortcut", "../other-report.txt" })
         {
             var error = await Assert.ThrowsAsync<IOException>(() => reader.ReadAsync(name));
             Assert.Equal("The filesystem capability could not read the file.", error.Message);
@@ -72,16 +73,17 @@ public sealed class ConfinedFilesystemReaderTests
             return;
         }
 
-        var root = Directory.CreateTempSubdirectory("dsharp-confined-read-").FullName;
+        var fixture = Directory.CreateTempSubdirectory("dsharp-confined-read-").FullName;
         try
         {
+            var root = Directory.CreateDirectory(Path.Combine(fixture, "allowed")).FullName;
             using var reader = new ConfinedFilesystemReader(root, limit);
             await test(root, reader);
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(fixture, recursive: true);
         }
-        Assert.False(Directory.Exists(root));
+        Assert.False(Directory.Exists(fixture));
     }
 }
