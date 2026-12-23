@@ -11,18 +11,19 @@ interface Store {
     async openAsync(input: Task<int>): Result<Cursor, string>
 }
 
-service MemoryStore: Store {
-    open(value) {
+resource MemoryStore: Store {
+    open(value: int): Result<Cursor, string> {
         if value >= 0 { Success(Cursor(value)) } else { Error("missing") }
     }
-    openAsync(input) {
+    async openAsync(input: Task<int>): Result<Cursor, string> {
         let value = await input
         if value >= 0 { Success(Cursor(value)) } else { Error("missing") }
     }
+    release(): Unit { () }
 }
 
 fn load(value: int): Result<int, string> {
-    let store: Store = MemoryStore()
+    using store = MemoryStore()
     using cursor = store.openDefault(value)?
     Success(cursor.read() + 2)
 }
@@ -35,7 +36,7 @@ fn answer(): int {
 }
 
 async fn asyncLoad(input: Task<int>): Result<int, string> {
-    let store: Store = MemoryStore()
+    using store = MemoryStore()
     using cursor = (await store.openAsync(input))?
     Success(cursor.read() + 2)
 }

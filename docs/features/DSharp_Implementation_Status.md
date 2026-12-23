@@ -1,6 +1,6 @@
 # Compiler implementation status
 
-> **Actor cutover:** The [21 November handoff](DSharp_Actor_Runtime_Instructions.md) is the target, not implemented behavior. The compiler currently executes interfaces/default methods, services and scoped resources. #240 owns removal and migration of the service-dependent fixtures after replacement actor/resource forms exist. Its [provider boundary proposal](implementation/issue-240-provider-boundary-proposal.md) is unadopted and does not authorize service removal. A typed dispatcher interface and bounded store components are tested as described below; a production dispatcher, end-to-end durable execution, registration and observer remain planned. Existing examples classify as follows: `interfaces-services.ds` and `multiline_declarations.ds` demonstrate historical service syntax; `default-interface-methods.ds` demonstrates interface defaults through a service; `owned-service-factories.ds` and `owned-result-resources.ds` demonstrate scoped resource ownership through service factories. Business work moves to actors, external adapters to resources, and pure calculations to functions. Preserve their assertions and interface/cleanup coverage in the migration.
+> **Actor cutover:** [#240](https://github.com/gajo357/dsharplang/issues/240) removes the prototype D# application service declaration and migrates the five affected examples and their compiler regressions. Checked named-field interface implementations cover ordinary provider substitution. Resources can implement interfaces while ownership remains in the acquiring scope. The [actor handoff](DSharp_Actor_Runtime_Instructions.md) specifies the separate target for production host registration and durable execution.
 
 The [#240 example migration map](implementation/issue-240-example-migration-map.md) records proposed preservation cases for those examples. The complete inline test inventory and replacement forms remain open; the map does not change compiler behavior or authorize removal.
 
@@ -766,7 +766,7 @@ conditionals with pure conditions and
 statement-free pure branches. Arithmetic and arbitrary calls remain outside the
 message proof. Before that Invoke, a local can also receive immutable data
 from a completed owned-resource scope acquired by direct construction or a
-direct checked owned function factory, or an inline-constructed service provider
+direct checked owned function factory, or an inline-constructed interface implementation
 method including an interface default, with immutable arguments. Sequential
 direct resource calls and immutable local results are supported. Owned Result
 factories may be propagated directly into that scope; a factory Error returns
@@ -1511,12 +1511,12 @@ external interoperability guarantee follows from this lowering. See the
 | Method-local mutable builders | `MutableList<T>()` and `MutableMap<K,V>()` with local aliases, Unit-valued `add`/`set`, and `freeze`; escape and lambda capture rejected | Frozen lists and structurally keyed maps remain unchanged by subsequent mutations; builders created inside a lambda belong to its invocation |
 | Async functions and await | Explicit `async fn` with logical return annotation; `Task<T>` calls and `await` in async functions | Tasks suspend and resume without blocking; nested expressions, early return, Result propagation and same-invocation builders preserve their behavior |
 | Async lambdas | Explicit `async` lambdas with typed or contextually inferred parameters, immutable captures and `Task<T>` results | Awaited closures suspend and resume; return and Result propagation remain local to the lambda |
-| Interfaces and services | Explicit interfaces, services implementing one or more interfaces, checked methods and constructor dependencies | Interface-typed calls dispatch to the supplied service instance; async methods and explicit dependencies retain their usual behavior |
-| Default interface methods | Checked method bodies alongside required signatures; explicit service methods resolve conflicts and take precedence | Default bodies call methods on the selected service instance, including async dispatch |
+| Interfaces and providers | Explicit interfaces, checked named-field implementations and scoped resources implementing interfaces | Interface-typed calls dispatch to the selected implementation. Owned receivers and cleanup stay in scope. |
+| Default interface methods | Checked method bodies alongside required signatures; explicit implementation methods resolve conflicts and take precedence | Default bodies call methods on the selected implementation, including async dispatch |
 | Statically resolved extensions | `extend Target` methods require `self` first and an explicit result type; exact static receiver and argument types select visible candidates | Calls evaluate the receiver once before arguments; applicable real members take precedence, with async and directly imported extension calls supported |
 | Directly constructed scoped resources | Fresh `resource` declarations, enclosing-block and braced `using`, receiver-only scoped handles | Sync/async release runs on tested exits with C#-style cleanup failure behavior |
 | Owned resource function factories | Explicit non-generic functions return a fresh resource directly to `using`; async factories must be immediately awaited | Factory forwarding, async acquisition and cleanup execute without exposing an owned value as ordinary data |
-| Owned resource service factories | Interface and service methods, including supported defaults, return fresh resources directly to `using` | Checked polymorphic dispatch, forwarding and immediate async acquisition preserve scoped ownership |
+| Owned interface and resource factories | Interface and resource methods, including supported defaults, return fresh resources directly to `using` | Checked polymorphic dispatch, forwarding and immediate async acquisition preserve scoped ownership |
 | Owned resources through Result | Checked factories return `Result<Resource,E>` only for direct forwarding or immediate `?` into `using` | Success transfers one scoped resource; Error propagates without acquiring it |
 | Typed if/else and lexical scopes | Bool conditions, matching int/bool branches and block-local bindings | Both branches and nested conditionals execute lazily |
 | Bool values and logic | Bool literals, types, int comparisons, int/bool equality, !, &&, || with type checks | Checked calls, precedence and short-circuit evaluation tested |
@@ -1773,7 +1773,7 @@ collection operations and visible extensions. The receiver evaluates once; when
 it is null, the arguments and method body are skipped. Results are nullable, with
 already-nullable results flattened; `Option` values retain their own cases. The
 normal member and extension resolution and lifetime restrictions apply. Conditional
-partials, Task results, and service, interface, resource or builder dispatch remain
+partials, Task results, and interface, resource or builder dispatch remain
 unsupported. Checked, acyclic calls with statically proven targets can infer an
 omitted enclosing return as described in #195; unproven targets still require an
 annotation. See the
@@ -1821,7 +1821,7 @@ from left to right, and an empty list returns the captured initial. Existing
 fully supplied `fold(initial, callback)` calls retain their behavior. Accumulator
 types can be inferred or supplied explicitly or by a compatible expected function
 type, including tested nullable, Option and generic values. Builder, resource
-and service/interface capability captures remain rejected, including through
+and interface capability captures remain rejected, including through
 generic substitution. Omitted returns can be inferred for tested immediate calls
 and pipes when the receiver and callback are statically known. Unknown callbacks
 and unproven targets remain conservative. Other collection partials and
@@ -1883,24 +1883,23 @@ the statically proven immediate and staged calls described in #191; unproven
 targets still require an annotation. Contextual empty extension calls are
 described in #197; contextual bare extension values are described in #199.
 Contextual bare collection method values are described in #201; other bare
-method values and service/interface method partials remain separate work under
+method values and interface method partials remain separate work under
 #129. See the
 [D# example](../../examples/generic_list_empty_partials.ds) and
 [implementation plan](implementation/issue-189-plan.md).
-[Issue #43](https://github.com/gajo357/dsharplang/issues/43) adds interfaces and
-explicitly constructed services, including multiple implemented interfaces,
-signature conformance and direct polymorphic dispatch. Dependencies are supplied
-at construction and remain private to each instance. Service/interface references
-are execution capabilities: they cannot be hidden in immutable data, captured by
-lambdas or retained by partial application. Application registration and
-service/interface method partial application remain separate work.
-See the [D# example](../../examples/interfaces-services.ds),
-[adopted contract](implementation/issue-43-contract.md) and
-[implementation plan](implementation/issue-43-plan.md).
+[Issue #43](https://github.com/gajo357/dsharplang/issues/43) introduced ordinary
+interfaces. The #240 cutover retains signature conformance, multiple interfaces,
+polymorphic dispatch, async results and explicit receiver evaluation. A named
+implementation stores immutable data fields initialized in source order.
+Interface references remain execution capabilities and cannot enter immutable
+data, closures or partially applied operations. A checked resource can implement
+the same interface with the handle restricted to receiver use within its scope.
+See the [D# example](../../examples/interfaces-services.ds) and
+[cutover plan](implementation/issue-240-plan.md).
 [Issue #44](https://github.com/gajo357/dsharplang/issues/44) adds default
 interface method bodies. A default can call another method on the same interface
-and dispatches through the selected service; a matching service method overrides
-it. Conflicting defaults require an explicit service method. A bodyless signature
+and dispatches through the selected implementation. A matching method overrides
+it. Conflicting defaults require an explicit implementation method. A bodyless signature
 also requires an explicit method, including when another implemented interface
 provides a same-named default. See the [D# example](../../examples/default-interface-methods.ds)
 and [implementation plan](implementation/issue-44-plan.md).
@@ -1917,7 +1916,7 @@ awaited before an early typed error or a propagated `Result` is observed; a
 propagated error skips later effects, successful propagation continues once,
 and a release fault replaces either typed error. Handles cannot escape; async
 operations are immediately awaited.
-Resource dependencies follow service dependency restrictions, and existing
+Resources can accept immutable data and ordinary interface dependencies. The existing
 conservative return-inference rules apply. Provider-returned resources require
 the factory rules described below; owned results have the restricted transfer
 rules described below. See the [D# example](../../examples/scoped-resources.ds)
@@ -1930,15 +1929,15 @@ if cleanup interrupts transfer. See the
 [D# example](../../examples/owned-resource-factories.ds) and
 [implementation plan](implementation/issue-170-plan.md).
 [Issue #172](https://github.com/gajo357/dsharplang/issues/172) extends owned
-resource factories to interface and service methods, including supported default
+resource factories to interface and resource methods, including supported default
 methods. Immediate calls and awaited async calls retain checked dispatch and
 receiver/argument evaluation order. Method values, ownership escapes and `using`
-inside an owned-return body remain rejected. See the
+inside an owned-return body remain rejected. A scoped provider factory can only transfer to a nested scope, which releases the child first. See the
 [D# example](../../examples/owned-service-factories.ds) and
 [implementation plan](implementation/issue-172-plan.md).
 [Issue #174](https://github.com/gajo357/dsharplang/issues/174) supports immediate
 transfer through the standard `Result<Resource,E>` from checked sync and async
-function or service factories. `Success` transfers ownership to `using` through
+function or interface factories. `Success` transfers ownership to `using` through
 `?`; `Error` propagates without acquiring a resource. These results cannot be
 stored, copied, matched or passed as ordinary data. See the
 [D# example](../../examples/owned-result-resources.ds) and
@@ -2044,7 +2043,7 @@ return inference to checked, acyclic grouped calls and pipes through provably
 intrinsic empty-prefix immutable List, Map and Set partials, including supported
 generic `List.map` and `List.fold` and staged application. A callback supplied
 to a completed operation must be a statically known function or lambda; unknown
-callbacks, recursive or unresolved dependencies, and indirect service, interface
+callbacks, recursive or unresolved dependencies, and indirect interface
 or resource dispatch still require an annotation. A possible full zero-argument
 extension can also prevent inference, preserving normal extension precedence.
 This does not make insufficiently typed generic empty prefixes valid or expand
@@ -2065,7 +2064,7 @@ The conditional-call restrictions in #193 remain unchanged. See the
 return inference to checked, acyclic pipes through provably intrinsic bare List,
 Map and Set methods, including supported staged calls. Invoked callbacks must be
 statically known where their dependencies are needed. Unknown callbacks or method
-values, ambiguous or unproven targets, service/interface or resource dispatch,
+values, ambiguous or unproven targets, interface or resource dispatch,
 and recursive dependencies remain conservative. The existing collection method
 and lifetime restrictions remain unchanged. See the
 [D# example](../../examples/bare_collection_pipe_inference.ds) and
@@ -2076,7 +2075,7 @@ and dynamic receivers are evaluated once when a partial is formed; calls run
 only when saturated. Pipes can supply the first remaining parameter. A generated-code
 test observes one captured argument evaluation and independent suspended calls for
 an ordinary async partial, including fault propagation. Further async
-and service/interface/extension integrations remain tracked by #129. See the
+and interface/extension integrations remain tracked by #129. See the
 [implementation plan](implementation/issue-135-plan.md).
 [Issue #136](https://github.com/gajo357/dsharplang/issues/136) adds synchronous
 callback-first Result helpers through the standard prelude. They use ordinary
@@ -2165,7 +2164,7 @@ preserved, and async calls return tasks without starting the body early.
 Capabilities, resources and builders cannot be captured. Contextual empty-prefix
 extension calls are described in #197, and contextual bare extension values in
 #199, and contextual bare collection method values in #201. Other method
-values and service/interface method partials remain separate work. Tested pipes into statically resolved
+values and interface method partials remain separate work. Tested pipes into statically resolved
 extension partials can infer their enclosing return type, including names
 overlapping built-in members;
 unproven targets still require an annotation. See the
@@ -2200,7 +2199,7 @@ selecting an extension on the non-nullable type still require explicit matching.
 Bare extension-method pipes are described in #211. A later #129 slice also permits
 an uncontextualized bare value when exactly one visible extension matches the
 immutable receiver; overloads remain ambiguous and intrinsic collection methods
-retain precedence. Other uncontextualized bare methods and service/interface
+retain precedence. Other uncontextualized bare methods and interface
 method values remain unsupported; omitted enclosing returns may still require an
 annotation. See the
 [D# example](../../examples/extension_method_values.ds) and

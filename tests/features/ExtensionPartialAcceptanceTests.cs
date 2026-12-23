@@ -289,8 +289,8 @@ public sealed class ExtensionPartialAcceptanceTests
             "extend List<int> { fn append(self, first: int, second: int): int { first + second } }\nfn bad(): Unit { let values: List<int> = [1, 2]\n let p: (int) -> int = values.append(1)\n () }",
             "extend Invoice { fn choose(self, x: int?, y: int): int { y }\n fn choose(self, x: string?, y: int): int { y } }\nfn bad(): int { let p = Invoice { value = 40 }.choose(null)\n 42 }",
             "extend Invoice { fn choose(self, x: int, y: int): int { x }\n fn choose(self, x: int, y: string): int { x } }\nfn bad(): int { let p = Invoice { value = 40 }.choose(1)\n 42 }",
-            "interface A { get(): int }\nservice S: A { get() { 42 } }\nextend A { fn add(self, x: int, y: int): int { self.get() + x + y } }\nfn bad(s: A): Unit { let p = s.add(1)\n () }",
-            "interface A { get(): int }\nservice S: A { get() { 42 } }\nextend int { fn use(self, s: A, x: int): int { self + s.get() + x } }\nfn bad(s: A): Unit { let p = 1.use(s)\n () }",
+            "interface A { get(): int }\ntype S: A { fn get() { 42 } }\nextend A { fn add(self, x: int, y: int): int { self.get() + x + y } }\nfn bad(s: A): Unit { let p = s.add(1)\n () }",
+            "interface A { get(): int }\ntype S: A { fn get() { 42 } }\nextend int { fn use(self, s: A, x: int): int { self + s.get() + x } }\nfn bad(s: A): Unit { let p = 1.use(s)\n () }",
             "resource Cursor { read(): int { 42 }\n release(): Unit { () } }\nextend Cursor { fn add(self, x: int, y: int): int { self.read() + x + y } }\nfn bad(): Unit { using c = Cursor() { let p = c.add(1)\n () } }",
             "extend MutableList<int> { fn addSome(self, x: int, y: int): int { x + y } }\nfn bad(): Unit { let b = MutableList<int>()\n let p = b.addSome(1)\n () }"
         };

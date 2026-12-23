@@ -55,13 +55,13 @@ public sealed class MultilineDeclarationBoundaryTests
                 >>?
                 text(): string
             }
-            service Values: Source {
-                pair() { (20, 22) }
-                callback() { (x: int) => x + 1 }
-                apply(value) { value + 1 }
+            type Values: Source {
+                fn pair() { (20, 22) }
+                fn callback() { (x: int) => x + 1 }
+                fn apply(value) { value + 1 }
             }
             fn answer(): int {
-                let value: Source = Values()
+                let value: Source = Values {}
                 let (left, right) = value.pair()
                 let entry = Entry {
                     pair = (left, right)

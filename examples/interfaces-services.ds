@@ -8,27 +8,30 @@ interface CanQuote {
     eligible(value: int): bool
 }
 
-service Fixed(amount: int): Price, CanQuote {
-    calculate(value) { amount }
-    eligible(value) { value > 0 }
+type Fixed: Price, CanQuote {
+    amount: int
+    fn calculate(value) { amount }
+    fn eligible(value) { value > 0 }
 }
 
-service Doubled(amount: int): Price {
-    calculate(value) { amount * 2 }
+type Doubled: Price {
+    amount: int
+    fn calculate(value) { amount * 2 }
 }
 
-service WithFee(underlying: Price, fee: int): Price {
-    calculate(value) { underlying.calculate(value) + fee }
+resource WithFee(underlying: Price, fee: int): Price {
+    calculate(value: int): int { underlying.calculate(value) + fee }
+    release(): Unit { () }
 }
 
 fn use(pricer: Price): int { pricer.calculate(0) }
 
 fn answer(): int {
-    let first: Price = Fixed(20)
-    let second: Price = Doubled(11)
-    let quote: CanQuote = Fixed(20)
-    let decorated: Price = WithFee(first, 2)
-    if quote.eligible(1) && use(decorated) == 22 {
+    let first: Price = Fixed { amount = 20 }
+    let second: Price = Doubled { amount = 11 }
+    let quote: CanQuote = Fixed { amount = 20 }
+    let decorated = using priced = WithFee(first, 2) { priced.calculate(0) }
+    if quote.eligible(1) && decorated == 22 {
         use(first) + use(second)
     } else { 0 }
 }

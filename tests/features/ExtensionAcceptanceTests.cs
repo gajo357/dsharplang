@@ -17,7 +17,9 @@ public sealed class ExtensionAcceptanceTests
 
             type Invoice { value: int }
             interface Number { score(value: int): int }
-            service Fixed(amount: int): Number { score(value) { amount + value } }
+            type Fixed: Number {
+                amount: int
+                 fn score(value) { amount + value } }
 
             extend Invoice {
                 fn add(self, value: int): int { self.value + value }
@@ -54,16 +56,16 @@ public sealed class ExtensionAcceptanceTests
                 if invoice.add(2) == 42 && invoice.add("fee") == 42 && ordinary(42) == 42 { 42 } else { 0 }
             }
             fn memberPrecedence(): int {
-                let number: Number = Fixed(40)
+                let number: Number = Fixed { amount = 40 }
                 number.score(2)
             }
             fn memberFallback(): int {
-                let number: Number = Fixed(999)
+                let number: Number = Fixed { amount = 999 }
                 number.score("fallback")
             }
-            fn staticReceiver(): int { Fixed(40).concreteOnly() }
+            fn staticReceiver(): int { Fixed { amount = 40 }.concreteOnly() }
             fn arityFallback(): int {
-                let number: Number = Fixed(0)
+                let number: Number = Fixed { amount = 0 }
                 number.score(20, 22)
             }
             fn primitiveAndNullable(): int {
@@ -261,7 +263,7 @@ public sealed class ExtensionAcceptanceTests
             "extend Invoice { fn add(self, value: int): int { self.value + value } }\nfn bad(): Unit { let f = __dsharp_extension_0\n () }",
             "extend Invoice { fn add(self, value: int): int { self.value + value } }\nfn bad(): Unit { let f = __dsharp_extension_0(Invoice { value = 40 })\n () }",
             // Static receiver type decides applicability and capabilities cannot be captured.
-            "interface Number { score(value: int): int }\nservice Fixed: Number { score(value) { value } }\nextend Fixed { fn only(self): int { 42 } }\nfn bad(n: Number): int { n.only() }",
+            "interface Number { score(value: int): int }\ntype Fixed: Number { fn score(value) { value } }\nextend Fixed { fn only(self): int { 42 } }\nfn bad(n: Number): int { n.only() }",
             "interface Number { score(value: int): int }\nextend Number { fn leak(self): () -> int { () => self.score(1) } }",
             // A matching real factory must not fall back to an extension based on result context.
             "resource Cursor { read(): int { 42 }\n release(): Unit { () } }\ninterface Store { open(): Cursor }\nextend Store { fn open(self): int { 42 } }\nfn bad(s: Store): int { s.open() }",

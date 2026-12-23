@@ -17,7 +17,7 @@ public sealed class GenericListEmptyPartialAcceptanceTests
             type Failure { | Failed }
             type Item { value: int }
             interface Box { get(): int }
-            service Fixed: Box { get() { 42 } }
+            type Fixed: Box { fn get() { 42 } }
             fn values(mark: (int) -> int): List<int> {
                 let ignored = mark(1)
                 [1, 2, 3]
@@ -76,7 +76,7 @@ public sealed class GenericListEmptyPartialAcceptanceTests
                 nullableString.get(0) == Some(null) && nullableString.get(1) == Some("hi") &&
                 optionResult.get(0) == Some(None) && optionResult.get(1) == Some(Some(null)) && optionResult.get(2) == Some(Some(42)) &&
                 fNullable(null, (acc, value) => acc) == null && fNullableAgain(42, (acc, value) => acc) == 42 &&
-                pipeNull((acc, value) => acc) == null && fullService(Fixed()) == 42 && groupedMap == fullMap && groupedFold == 16 && inferredMap(plusOne) == fullMap && fullFold == 16
+                pipeNull((acc, value) => acc) == null && fullService(Fixed {}) == 42 && groupedMap == fullMap && groupedFold == 16 && inferredMap(plusOne) == fullMap && fullFold == 16
             }
             fn fullService(value: Box): int { [1].fold(value, (acc, item) => acc).get() }
             fn groupedEffects(mark: (int) -> int): int {

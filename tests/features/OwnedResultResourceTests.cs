@@ -56,31 +56,31 @@ public sealed class OwnedResultResourceTests
                 Success(Cursor(checked, tracker))
             }
             interface Store {
-                open(value: int): Result<Cursor, string>
-                openDefault(value: int): Result<Cursor, string> { open(value) }
-                async openAsync(input: Task<int>): Result<Cursor, string>
-                async openAgain(input: Task<int>): Result<Cursor, string> { await openAsync(input) }
+                open(value: int, tracker: Tracker): Result<Cursor, string>
+                openDefault(value: int, tracker: Tracker): Result<Cursor, string> { open(value, tracker) }
+                async openAsync(input: Task<int>, tracker: Tracker): Result<Cursor, string>
+                async openAgain(input: Task<int>, tracker: Tracker): Result<Cursor, string> { await openAsync(input, tracker) }
             }
-            service MemoryStore(tracker: Tracker): Store {
-                open(value) {
+            type MemoryStore: Store {
+                fn open(value, tracker) {
                     let ignored = tracker.mark(3)
                     if value >= 0 { Success(Cursor(value, tracker)) }
                     else { Error("missing") }
                 }
-                openAsync(input) {
+                fn openAsync(input, tracker) {
                     let value = await input
                     if value >= 0 { Success(Cursor(value, tracker)) }
                     else { Error("missing") }
                 }
             }
-            service Override(tracker: Tracker): Store {
-                open(value) { Error("not selected") }
-                openDefault(value) { Success(Cursor(value + 1, tracker)) }
-                openAsync(input) { Success(Cursor(await input, tracker)) }
+            type Override: Store {
+                fn open(value, tracker) { Error("not selected") }
+                fn openDefault(value, tracker) { Success(Cursor(value + 1, tracker)) }
+                fn openAsync(input, tracker) { Success(Cursor(await input, tracker)) }
             }
             fn getStore(tracker: Tracker): Store {
                 let ignored = tracker.mark(1)
-                MemoryStore(tracker)
+                MemoryStore {}
             }
             fn fromFunction(value: int, tracker: Tracker): Result<int, string> {
                 using cursor = forward(value, tracker)?
@@ -94,18 +94,18 @@ public sealed class OwnedResultResourceTests
                 Success(cursor.read() + 2)
             }
             fn fromService(value: int, tracker: Tracker): Result<int, string> {
-                using cursor = getStore(tracker).openDefault(tracker.mark(2) + value)?
+                using cursor = getStore(tracker).openDefault(tracker.mark(2) + value, tracker)?
                 Success(cursor.read() + 2)
             }
             fn fromOverride(tracker: Tracker): Result<int, string> {
-                let store: Store = Override(tracker)
-                using cursor = store.openDefault(39)?
+                let store: Store = Override {}
+                using cursor = store.openDefault(39, tracker)?
                 Success(cursor.read() + 2)
             }
             fn outerError(tracker: Tracker, fail: bool): Result<int, string> {
                 using outer = Guard(tracker, fail)
-                let store: Store = MemoryStore(tracker)
-                using cursor = store.open(-1)?
+                let store: Store = MemoryStore {}
+                using cursor = store.open(-1, tracker)?
                 Success(cursor.read())
             }
             fn resultCode(value: Result<int, string>): int {
@@ -121,8 +121,8 @@ public sealed class OwnedResultResourceTests
             fn overrideCode(tracker: Tracker): int { resultCode(fromOverride(tracker)) }
             fn outerCode(tracker: Tracker, fail: bool): int { resultCode(outerError(tracker, fail)) }
             async fn asyncService(input: Task<int>, tracker: Tracker): Result<int, string> {
-                let store: Store = MemoryStore(tracker)
-                using cursor = (await store.openAgain(input))?
+                let store: Store = MemoryStore {}
+                using cursor = (await store.openAgain(input, tracker))?
                 Success(cursor.read() + 2)
             }
             async fn asyncCode(input: Task<int>, tracker: Tracker): int {
@@ -137,8 +137,8 @@ public sealed class OwnedResultResourceTests
             }
             async fn asyncOuter(input: Task<int>, tracker: Tracker, fail: bool): Result<int, string> {
                 using outer = Guard(tracker, fail)
-                let store: Store = MemoryStore(tracker)
-                using cursor = (await store.openAsync(input))?
+                let store: Store = MemoryStore {}
+                using cursor = (await store.openAsync(input, tracker))?
                 Success(cursor.read() + 2)
             }
             async fn asyncOuterCode(input: Task<int>, tracker: Tracker, fail: bool): int {
@@ -223,9 +223,9 @@ public sealed class OwnedResultResourceTests
                     openDefault(value: int): Result<Cursor, string> { open(value) }
                     async openAsync(input: Task<int>): Result<Cursor, string>
                 }
-                service MemoryStore: Store {
-                    open(value) { if value >= 0 { Success(Cursor(value)) } else { Error("missing") } }
-                    openAsync(input) {
+                type MemoryStore: Store {
+                    fn open(value) { if value >= 0 { Success(Cursor(value)) } else { Error("missing") } }
+                    fn openAsync(input) {
                         let value = await input
                         if value >= 0 { Success(Cursor(value)) } else { Error("missing") }
                     }
@@ -239,7 +239,7 @@ public sealed class OwnedResultResourceTests
                 import Lib
                 fn open(value: int): int { 999 }
                 fn fromDefault(): Result<int, string> {
-                    let store: Lib.Store = Lib.MemoryStore()
+                    let store: Lib.Store = Lib.MemoryStore {}
                     using cursor = store.openDefault(40)?
                     Success(cursor.read() + 2)
                 }
@@ -259,7 +259,7 @@ public sealed class OwnedResultResourceTests
                     }
                 }
                 async fn laterResult(input: Task<int>): Result<int, string> {
-                    let store: Lib.Store = Lib.MemoryStore()
+                    let store: Lib.Store = Lib.MemoryStore {}
                     using cursor = (await store.openAsync(input))?
                     Success(cursor.read() + 2)
                 }
@@ -311,11 +311,11 @@ public sealed class OwnedResultResourceTests
                     Success(): Result<Cursor, string>
                     open(): Result<Cursor, string> { Success() }
                 }
-                service Memory: Store {
-                    Success() { Result.Success<Cursor, string>(Cursor()) }
+                type Memory: Store {
+                    fn Success() { Result.Success<Cursor, string>(Cursor()) }
                 }
                 fn load(): Result<int, string> {
-                    let store: Store = Memory()
+                    let store: Store = Memory {}
                     using cursor = store.open()?
                     Result.Success<int, string>(cursor.read() + 2)
                 }
@@ -361,9 +361,9 @@ public sealed class OwnedResultResourceTests
                 open(): Result<Cursor, string>
                 async later(input: Task<int>): Result<Cursor, string>
             }
-            service Good: Store {
-                open() { Success(Cursor()) }
-                later(input) { let ignored = await input
+            type Good: Store {
+                fn open() { Success(Cursor()) }
+                fn later(input) { let ignored = await input
                     Success(Cursor()) }
             }
             fn id<T>(value: T): T { value }
@@ -413,7 +413,7 @@ public sealed class OwnedResultResourceTests
             "fn bad(): Result<Cursor, string> { using other = Other()\n Success(Cursor()) }",
             "fn bad(): Result<Cursor, string> { using other = Other() { Success(Cursor()) } }",
             "fn bad(flag: bool): Result<Cursor, string> { if flag { using other = Other()\n return Success(Cursor()) } else { Error(\"missing\") } }",
-            "interface Bad { open(): Result<Cursor, string> }\nservice Invalid: Bad { open() { using other = Other()\n Success(Cursor()) } }",
+            "interface Bad { open(): Result<Cursor, string> }\ntype Invalid: Bad { fn open() { using other = Other()\n Success(Cursor()) } }",
             "interface Bad { open(): Result<Cursor, string> { using other = Other()\n Success(Cursor()) } }"
         };
         var accepted = new List<string>();

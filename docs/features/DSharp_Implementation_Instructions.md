@@ -105,7 +105,7 @@ Treat these as requirements once incorporated into the approved repository desig
 4. **Results:** use `Result<T, E>`, `Success(value)`, `Success(null)`, `Success()` for Unit and `Error(error)`. There is no nested present-value wrapper in ordinary syntax.
 5. **Error propagation:** postfix `?` applies to a compatible `Result`, not an unchecked nullable unwrap. `?.` and `??` handle nullable access/fallback.
 6. **Public declarations:** no visibility modifiers. Public visibility does not defeat lexical scope, immutable fields, resource lifetimes or runtime dispatch restrictions.
-7. **Interface defaults:** interface methods may have bodies; methods without bodies require implementation. Explicit service implementations take precedence. No `default service` selection feature.
+7. **Interface defaults:** interface methods may have bodies; methods without bodies require implementation. Explicit implementation methods take precedence. Interface values and owned scopes select their implementation explicitly.
 8. **Actor dispatch:** Invoke uses durable scheduling and awaits the exact Handle result; targeted Dispatch acknowledges one durable invocation and untargeted Dispatch acknowledges publication to explicit subscriptions. See the [actor handoff](DSharp_Actor_Runtime_Instructions.md).
 9. **Actor isolation:** do not construct actors or call Handle directly. Selection is pinned at acceptance; retries retain the selection.
 10. **Queue contracts:** a queue message root is a declared data `type` or Unit. Nested fields must be immutable and serializable; runtime capabilities, tasks, functions and connections are not payloads.

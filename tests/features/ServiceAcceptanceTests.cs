@@ -40,47 +40,55 @@ public sealed class ServiceAcceptanceTests
                 GetType(): int
             }
 
-            service Fixed(amount: int): Price, Quote, Mirror {
+            type Fixed: Price, Quote, Mirror {
+                amount: int
                 /// Return the explicitly supplied amount.
-                calculate(value) { amount }
-                eligible(value: int): bool { value > 0 }
+                fn calculate(value) { amount }
+                fn eligible(value: int): bool { value > 0 }
             }
-            service Doubled(amount: int): Price {
-                calculate(value) { amount * 2 }
+            type Doubled: Price {
+                amount: int
+                fn calculate(value) { amount * 2 }
             }
-            service WithFee(underlying: Price, fee: int): Price {
-                calculate(value) { underlying.calculate(value) + fee }
+            resource WithFee(underlying: Price, fee: int): Price {
+                calculate(value: int): int { underlying.calculate(value) + fee }
+                release(): Unit { () }
             }
-            service AsyncFixed(offset: int): AsyncPrice {
+            type AsyncFixed: AsyncPrice {
+                offset: int
                 /// The async marker and types come from the interface.
-                calculate(input) {
+                fn calculate(input) {
                     let value = await input
                     value + offset
                 }
             }
-            service Reader: ReadBox {
-                read(item) { item.value }
+            type Reader: ReadBox {
+                fn read(item) { item.value }
             }
-            service Unused(amount: int): Empty { }
-            service ReadOne: Getter { get() { 42 }
-                                      count() { 1 } }
-            service Checked: AsyncBoundary {
-                decide(input) {
+            type Unused: Empty {
+                amount: int
+            }
+            type ReadOne: Getter { fn get() { 42 }
+                                      fn count() { 1 } }
+            type Checked: AsyncBoundary {
+                fn decide(input) {
                     let value = (await readResult(input))?
                     if value == 40 { return Success(value + 2) }
                     Success(value)
                 }
             }
-            service Transformer: Transform {
-                apply(value, callback) { Success(callback(value)) }
+            type Transformer: Transform {
+                fn apply(value, callback) { Success(callback(value)) }
             }
-            service Names: ObjectCalls {
-                Equals(value) { value + 1 }
-                ToString() { "name" }
-                GetType() { 42 }
+            type Names: ObjectCalls {
+                fn Equals(value) { value + 1 }
+                fn ToString() { "name" }
+                fn GetType() { 42 }
             }
-            service Pair(first: int, second: int): Price {
-                calculate(value) { first * 10 + second }
+            type Pair: Price {
+                first: int
+                second: int
+                fn calculate(value) { first * 10 + second }
             }
             fn use(pricer: Price): int { pricer.calculate(0) }
             fn identity<T>(value: T): T { value }
@@ -88,21 +96,21 @@ public sealed class ServiceAcceptanceTests
             fn safeFunctionPartial(): int {
                 let callback: (Price) -> int = use
                 let later: (Price) -> int = applyPrice(callback)
-                later(Fixed(42))
+                later(Fixed { amount = 42 })
             }
             fn choose(flag: bool): Price {
-                if flag { Fixed(20) } else { Doubled(11) }
+                if flag { Fixed { amount = 20 } } else { Doubled { amount = 11 } }
             }
             fn chooseMatch(flag: bool): Price {
-                match flag { true => Fixed(20)
-                             false => Doubled(11) }
+                match flag { true => Fixed { amount = 20 }
+                             false => Doubled { amount = 11 } }
             }
             fn inferredFirst(items: List<int>) { items.get(0) }
             fn inferredLocal() { let items = [1]
                 items.get(0) }
             fn inferredCount(items: Map<int, int>) { items.count() }
             fn listAndService(): int {
-                let getter: Getter = ReadOne()
+                let getter: Getter = ReadOne {}
                 let local = match inferredLocal() { Some(value) => value
                                                     None => 0 }
                 match inferredFirst([1]) {
@@ -111,18 +119,18 @@ public sealed class ServiceAcceptanceTests
                 }
             }
             fn answer(): int {
-                let first: Price = Fixed(20)
-                let second: Price = Doubled(11)
-                let quote: Quote = Fixed(20)
-                let mirror: Mirror = Fixed(20)
-                let concrete = Fixed(20)
-                let forwarded: Price = identity<Price>(Fixed(20))
-                let decorated: Price = WithFee(first, 2)
+                let first: Price = Fixed { amount = 20 }
+                let second: Price = Doubled { amount = 11 }
+                let quote: Quote = Fixed { amount = 20 }
+                let mirror: Mirror = Fixed { amount = 20 }
+                let concrete = Fixed { amount = 20 }
+                let forwarded: Price = identity<Price>(Fixed { amount = 20 })
+                let decorated = using priced = WithFee(first, 2) { priced.calculate(0) }
                 let boxed: Box<int?> = Box { value = 42 }
-                let reader: ReadBox = Reader()
-                let names: ObjectCalls = Names()
-                let empty: Empty = Unused(1)
-                let transform: Transform = Transformer()
+                let reader: ReadBox = Reader {}
+                let names: ObjectCalls = Names {}
+                let empty: Empty = Unused { amount = 1 }
+                let transform: Transform = Transformer {}
                 let transformed = match transform.apply(41, value => value + 1) {
                     Success(null) => false
                     Success(value) => value == 42
@@ -130,7 +138,7 @@ public sealed class ServiceAcceptanceTests
                 }
                 if quote.eligible(1) && mirror.calculate(0) == 20 &&
                    concrete.calculate(0) == 20 && use(forwarded) == 20 &&
-                   use(decorated) == 22 && reader.read(boxed) == 42 &&
+                   decorated == 22 && reader.read(boxed) == 42 &&
                    names.Equals(41) == 42 && names.ToString() == "name" && names.GetType() == 42 &&
                    use(choose(true)) == 20 && use(choose(false)) == 22 &&
                    use(chooseMatch(true)) == 20 && use(chooseMatch(false)) == 22 && listAndService() == 42 &&
@@ -139,23 +147,33 @@ public sealed class ServiceAcceptanceTests
                 } else { 0 }
             }
             fn dependencies(mark: (int) -> int): int {
-                let item: Price = Pair(mark(4), mark(2))
+                let item: Price = Pair {
+                    first = mark(4)
+                    second = mark(2)
+                }
+                item.calculate(0)
+            }
+            fn reversedFields(mark: (int) -> int): int {
+                let item: Price = Pair {
+                    second = mark(2)
+                    first = mark(4)
+                }
                 item.calculate(0)
             }
             fn receiver(mark: (int) -> int): Price {
                 let ignored = mark(1)
-                Fixed(40)
+                Fixed { amount = 40 }
             }
             fn receiverOrder(mark: (int) -> int): int {
                 receiver(mark).calculate(mark(2)) + 2
             }
-            async fn makeService(): Price { Fixed(40) }
+            async fn makeService(): Price { Fixed { amount = 40 } }
             async fn readResult(input: Task<int>): Result<int, string> {
                 let value = await input
                 if value < 0 { Error("negative") } else { Success(value) }
             }
             async fn delayedBoundary(input: Task<int>): int {
-                let value: AsyncBoundary = Checked()
+                let value: AsyncBoundary = Checked {}
                 match (await value.decide(input)) { Success(number) => number
                                                    Error(_) => 42 }
             }
@@ -164,7 +182,7 @@ public sealed class ServiceAcceptanceTests
                 use(value) + 2
             }
             async fn asyncDispatch(input: Task<int>): int {
-                let value: AsyncPrice = AsyncFixed(2)
+                let value: AsyncPrice = AsyncFixed { offset = 2 }
                 await value.calculate(input)
             }
             """;
@@ -172,8 +190,8 @@ public sealed class ServiceAcceptanceTests
         var parsed = new Parser(Lexer.Lex(source, "services-acceptance.ds"), "services-acceptance.ds").Parse();
         Assert.Contains("Produce a checked price", Assert.Single(parsed.Interfaces.Single(item => item.Name.Text == "Price").Methods.Single().DocumentationComments).Text);
         Assert.Contains("Complete the calculation", Assert.Single(parsed.Interfaces.Single(item => item.Name.Text == "AsyncPrice").Methods.Single().DocumentationComments).Text);
-        Assert.Contains("Return the explicitly", Assert.Single(parsed.Services.Single(item => item.Name.Text == "Fixed").Methods.Single(item => item.Name.Text == "calculate").DocumentationComments).Text);
-        Assert.Contains("async marker", Assert.Single(parsed.Services.Single(item => item.Name.Text == "AsyncFixed").Methods.Single().DocumentationComments).Text);
+        Assert.Contains("Return the explicitly", Assert.Single(parsed.Implementations.Single(item => item.Name.Text == "Fixed").Methods.Single(item => item.Name.Text == "calculate").DocumentationComments).Text);
+        Assert.Contains("async marker", Assert.Single(parsed.Implementations.Single(item => item.Name.Text == "AsyncFixed").Methods.Single().DocumentationComments).Text);
 
         var compiled = DSharpCompiler.Compile(source, "services-acceptance.ds");
         Assert.Empty(compiled.Diagnostics);
@@ -188,6 +206,9 @@ public sealed class ServiceAcceptanceTests
             var marker = Adapt(method.GetParameters()[0].ParameterType, value => { seen.Add(value); return value; });
             Assert.Equal(42, method.Invoke(null, new object[] { marker }));
             Assert.Equal(new[] { 4, 2 }, seen);
+            seen.Clear();
+            Assert.Equal(42, Method(type, "reversedFields").Invoke(null, new object[] { marker }));
+            Assert.Equal(new[] { 2, 4 }, seen);
             seen.Clear();
             Assert.Equal(42, Method(type, "receiverOrder").Invoke(null, new object[] { marker }));
             Assert.Equal(new[] { 1, 2 }, seen);
@@ -224,58 +245,58 @@ public sealed class ServiceAcceptanceTests
         var invalid = new[]
         {
             // Contract and implementation mismatches, including sync/async.
-            "interface A { get(): int }\nservice S: A { }",
-            "interface A { get(): int\n get(): int }\nservice S: A { get() { 1 } }",
-            "interface A { get(): int }\nservice S: A { get() { 1 }\n get() { 2 } }",
-            "interface A { get(value: int): int }\nservice S: A { get(value: bool): int { 1 } }",
-            "interface A { get(): int }\nservice S: A { get(): bool { true } }",
-            "interface A { async get(): int }\nservice S: A { get(): bool { true } }",
-            "interface A { get(): int }\nservice S: A { async get() { 1 } }",
-            "interface A { get(): int }\ninterface B { get(): bool }\nservice S: A, B { get() { 1 } }",
-            "interface A { get(): int }\nservice S: A, A { get() { 1 } }",
-            "interface A { get(): int }\nservice S: A { get() { 1 }\n extra() { 2 } }",
-            "interface A { get(): int }\nservice S: A { get() { 1 } }\nservice Child: S { }",
+            "interface A { get(): int }\ntype S: A { }",
+            "interface A { get(): int\n get(): int }\ntype S: A { fn get() { 1 } }",
+            "interface A { get(): int }\ntype S: A { fn get() { 1 }\n fn get() { 2 } }",
+            "interface A { get(value: int): int }\ntype S: A { fn get(value: bool): int { 1 } }",
+            "interface A { get(): int }\ntype S: A { fn get(): bool { true } }",
+            "interface A { async get(): int }\ntype S: A { fn get(): bool { true } }",
+            "interface A { get(): int }\ntype S: A { async fn get() { 1 } }",
+            "interface A { get(): int }\ninterface B { get(): bool }\ntype S: A, B { fn get() { 1 } }",
+            "interface A { get(): int }\ntype S: A, A { fn get() { 1 } }",
+            "interface A { get(): int }\ntype S: A { fn get() { 1 }\n fn extra() { 2 } }",
+            "interface A { get(): int }\ntype S: A { fn get() { 1 } }\ntype Child: S { }",
             // Explicit constructor dependencies are checked and immutable.
-            "interface A { get(): int }\nservice S(value: int): A { get() { value } }\nfn f(): A { S(true) }",
-            "interface A { get(): int }\nservice S(value: int): A { get() { value } }\nfn f(): A { S() }",
-            "interface A { get(value: int): int }\nservice S(value: int): A { get(value) { value } }",
-            "interface A { get(): int }\nservice S(value: int): A { get() { let value = 1\n value } }",
-            "interface A { get(): int }\nservice S(work: Task<int>): A { get() { 1 } }",
-            "interface A { get(): int }\nservice S(work: () -> int): A { get() { 1 } }",
+            "interface A { get(): int }\ntype S: A {\n    value: int\n     fn get() { value } }\nfn f(): A { S { value = true } }",
+            "interface A { get(): int }\ntype S: A {\n    value: int\n     fn get() { value } }\nfn f(): A { S {} }",
+            "interface A { get(value: int): int }\ntype S: A {\n    value: int\n     fn get(value) { value } }",
+            "interface A { get(): int }\ntype S: A {\n    value: int\n     fn get() { let value = 1\n value } }",
+            "interface A { get(): int }\ntype S: A {\n    work: Task<int>\n     fn get() { 1 } }",
+            "interface A { get(): int }\ntype S: A {\n    work: () -> int\n     fn get() { 1 } }",
             // Capabilities are not immutable data and cannot be captured.
             "interface A { get(): int }\ntype Box { value: A }",
-            "interface A { get(): int }\ntype Box<T> { value: T }\nservice S: A { get() { 1 } }\nfn f(): Box<A> { Box { value = S() } }",
-            "interface A { get(): int }\nservice S: A { get() { 1 } }\nfn wrap<T>(value: T): Option<T> { Some(value) }\nfn f(): Unit { let x = wrap(S())\n () }",
-            "interface A { get(): int }\nservice S: A { get() { 1 } }\nfn wrap<T>(value: T): Option<T> { Some(value) }\nfn forward<T>(value: T): Option<T> { wrap<T>(value) }\nfn f(): Unit { let x = forward(S())\n () }",
-            "interface A { get(): int }\nservice S: A { get() { 1 } }\nfn f(): Unit { let value: A = S()\n let callback: () -> int = () => value.get()\n () }",
-            "interface A { get(): int }\nservice S: A { get() { 1 } }\nfn f(): Unit { let values = [S()]\n () }",
-            "interface A { get(): int }\nservice S: A { get() { 1 } }\nfn f(): Unit { let builder = MutableList<A>()\n () }",
+            "interface A { get(): int }\ntype Box<T> { value: T }\ntype S: A { fn get() { 1 } }\nfn f(): Box<A> { Box { value = S {} } }",
+            "interface A { get(): int }\ntype S: A { fn get() { 1 } }\nfn wrap<T>(value: T): Option<T> { Some(value) }\nfn f(): Unit { let x = wrap(S {})\n () }",
+            "interface A { get(): int }\ntype S: A { fn get() { 1 } }\nfn wrap<T>(value: T): Option<T> { Some(value) }\nfn forward<T>(value: T): Option<T> { wrap<T>(value) }\nfn f(): Unit { let x = forward(S {})\n () }",
+            "interface A { get(): int }\ntype S: A { fn get() { 1 } }\nfn f(): Unit { let value: A = S {}\n let callback: () -> int = () => value.get()\n () }",
+            "interface A { get(): int }\ntype S: A { fn get() { 1 } }\nfn f(): Unit { let values = [S {}]\n () }",
+            "interface A { get(): int }\ntype S: A { fn get() { 1 } }\nfn f(): Unit { let builder = MutableList<A>()\n () }",
             "interface A { get(): int }\nfn f(value: A?): Unit { () }",
             "interface A { get(): int }\nfn f(): Unit { let values = Map.empty<A, int>()\n () }",
             "interface A { get(): int }\nfn f(): Unit { let values = Map.empty<string, A>()\n () }",
             // A partial application stores supplied values in its closure.
             // This is forbidden for capabilities even when immediately invoked
             // or hidden by generic inference and pipe lowering.
-            "interface A { get(): int }\nservice S: A { get() { 42 } }\nfn use(value: A, extra: int): int { value.get() + extra }\nfn f(): (int) -> int { use(S()) }",
-            "interface A { get(): int }\nservice S: A { get() { 42 } }\nfn use(value: A, extra: int): int { value.get() + extra }\nfn f(): Unit { let callback = use(S())\n () }",
-            "interface A { get(): int }\nservice S: A { get() { 42 } }\nfn use(value: A, extra: int): int { value.get() + extra }\nfn f(): int { (use(S()))(0) }",
-            "interface A { get(): int }\nservice S: A { get() { 42 } }\nfn use(value: A, extra: int): int { value.get() + extra }\nfn f(): Unit { let callback = S() |> use\n () }",
-            "interface A { get(): int }\nservice S: A { get() { 42 } }\nfn keep<T>(value: T, extra: int): int { extra }\nfn f(): Unit { let callback = keep(S())\n () }",
-            "interface A { get(): int }\nservice S: A { get() { 42 } }\nfn use(value: A, extra: int): int { value.get() + extra }\nfn consume(callback: (int) -> int): int { callback(0) }\nfn f(): int { consume(use(S())) }",
-            "interface A { get(): int }\nservice S: A { get() { 42 } }\nfn use(value: A, extra: int): int { value.get() + extra }\nfn f(): Unit { let operation: (A, int) -> int = use\n let callback = operation(S())\n () }",
-            "interface A { get(): int }\nservice S: A { get() { 42 } }\nfn pair<T>(value: T, extra: int): T { value }\nfn make<T>(value: T): (int) -> T { pair<T>(value) }\nfn f(): Unit { let callback = make<A>(S())\n () }",
-            "interface A { get(): int }\nservice S: A { get() { 42 } }\nfn pair<T>(value: T, extra: int): T { value }\nfn make<T>(value: T): (int) -> T { pair<T>(value) }\nfn forward<T>(value: T): (int) -> T { make<T>(value) }\nfn f(): Unit { let callback = forward<A>(S())\n () }",
+            "interface A { get(): int }\ntype S: A { fn get() { 42 } }\nfn use(value: A, extra: int): int { value.get() + extra }\nfn f(): (int) -> int { use(S {}) }",
+            "interface A { get(): int }\ntype S: A { fn get() { 42 } }\nfn use(value: A, extra: int): int { value.get() + extra }\nfn f(): Unit { let callback = use(S {})\n () }",
+            "interface A { get(): int }\ntype S: A { fn get() { 42 } }\nfn use(value: A, extra: int): int { value.get() + extra }\nfn f(): int { (use(S {}))(0) }",
+            "interface A { get(): int }\ntype S: A { fn get() { 42 } }\nfn use(value: A, extra: int): int { value.get() + extra }\nfn f(): Unit { let callback = S {} |> use\n () }",
+            "interface A { get(): int }\ntype S: A { fn get() { 42 } }\nfn keep<T>(value: T, extra: int): int { extra }\nfn f(): Unit { let callback = keep(S {})\n () }",
+            "interface A { get(): int }\ntype S: A { fn get() { 42 } }\nfn use(value: A, extra: int): int { value.get() + extra }\nfn consume(callback: (int) -> int): int { callback(0) }\nfn f(): int { consume(use(S {})) }",
+            "interface A { get(): int }\ntype S: A { fn get() { 42 } }\nfn use(value: A, extra: int): int { value.get() + extra }\nfn f(): Unit { let operation: (A, int) -> int = use\n let callback = operation(S {})\n () }",
+            "interface A { get(): int }\ntype S: A { fn get() { 42 } }\nfn pair<T>(value: T, extra: int): T { value }\nfn make<T>(value: T): (int) -> T { pair<T>(value) }\nfn f(): Unit { let callback = make<A>(S {})\n () }",
+            "interface A { get(): int }\ntype S: A { fn get() { 42 } }\nfn pair<T>(value: T, extra: int): T { value }\nfn make<T>(value: T): (int) -> T { pair<T>(value) }\nfn forward<T>(value: T): (int) -> T { make<T>(value) }\nfn f(): Unit { let callback = forward<A>(S {})\n () }",
             // A function reference whose generic body stores T in Option must
             // not bypass the same capability-in-data restriction as a call.
             "interface A { get(): int }\nfn save<T>(value: T): int { let boxed: Option<T> = Some(value)\n 1 }\nfn f(): Unit { let callback: (A) -> int = save<A>()\n () }",
-            "interface A { get(): int }\nservice S: A { get() { 1 } }\nfn f(): bool { S() == S() }",
+            "interface A { get(): int }\ntype S: A { fn get() { 1 } }\nfn f(): bool { S {} == S {} }",
             "interface A { get(): int }\nfn f(left: A, right: A): bool { left == right }",
-            "interface A { get(): int }\ninterface B { get(): int }\nservice S: A { get() { 1 } }\nfn f(): B { S() }",
-            "interface A { get(): int }\nservice S: A { get() { 1 } }\nfn f(value: A): int { value.missing() }",
+            "interface A { get(): int }\ninterface B { get(): int }\ntype S: A { fn get() { 1 } }\nfn f(): B { S {} }",
+            "interface A { get(): int }\ntype S: A { fn get() { 1 } }\nfn f(value: A): int { value.missing() }",
             // Interface dispatch is indirect: names also used by collections
             // must not let omitted-return inference guess through a call cycle.
             "interface A { get(): int }\nfn inferred(value: A) { value.get() }",
-            "interface A { get(): int }\nservice S: A { get() { inferred(S()) } }\nfn inferred(value: A) { value.get() }",
+            "interface A { get(): int }\ntype S: A { fn get() { inferred(S {}) } }\nfn inferred(value: A) { value.get() }",
             "interface A { count(): int }\nfn inferred(value: A) { value.count() }",
         };
         foreach (var body in invalid)
@@ -303,18 +324,22 @@ public sealed class ServiceAcceptanceTests
             new SourceFile("services.ds", """
                 module Pricing
                 import Contracts
-                service Fixed(amount: int): Price { calculate(value) { amount } }
-                service Doubled(amount: int): Price { calculate(value) { amount * 2 } }
+                type Fixed: Price {
+                    amount: int
+                     fn calculate(value) { amount } }
+                type Doubled: Price {
+                    amount: int
+                     fn calculate(value) { amount * 2 } }
                 """),
             new SourceFile("main.ds", """
                 module App
                 import Contracts
                 import Pricing
                 fn use(value: Price): int { value.calculate(0) }
-                fn answer(): int { use(Fixed(20)) + use(Doubled(11)) }
-                fn qualified(): int { use(Pricing.Fixed(20)) + use(Pricing.Doubled(11)) }
+                fn answer(): int { use(Fixed { amount = 20 }) + use(Doubled { amount = 11 }) }
+                fn qualified(): int { use(Pricing.Fixed { amount = 20 }) + use(Pricing.Doubled { amount = 11 }) }
                 fn lexicalShadow(): int {
-                    let Pricing: Price = Fixed(42)
+                    let Pricing: Price = Fixed { amount = 42 }
                     Pricing.calculate(0)
                 }
                 """)
@@ -341,24 +366,32 @@ public sealed class ServiceAcceptanceTests
 
         var typeParameterShadow = DSharpCompiler.Compile(new[]
         {
-            new SourceFile("lib.ds", "module Lib\ninterface I { get(): int }\nservice S: I { get() { 42 } }"),
-            new SourceFile("app.ds", "module App\nimport Lib\nfn f<S>(): int { S().get() }")
+            new SourceFile("lib.ds", "module Lib\ninterface I { get(): int }\ntype S: I { fn get() { 42 } }"),
+            new SourceFile("app.ds", "module App\nimport Lib\nfn f<S>(): int { S {}.get() }")
         });
         Assert.Null(typeParameterShadow.CSharp);
         Assert.NotEmpty(typeParameterShadow.Diagnostics);
         Assert.All(typeParameterShadow.Diagnostics, diagnostic => Assert.Equal("app.ds", diagnostic.Path));
 
-        const string conversionSource = "module App\nimport Lib\nimport Other\nfn f(): I { S() }";
+        var localShadow = DSharpCompiler.Compile(new[]
+        {
+            new SourceFile("lib.ds", "module Lib\ninterface I { get(): int }\ntype S: I { fn get() { 42 } }"),
+            new SourceFile("app.ds", "module App\nimport Lib\nfn f(): int { let S = 1\n S {}.get() }")
+        });
+        Assert.Null(localShadow.CSharp);
+        Assert.Contains(localShadow.Diagnostics, diagnostic => diagnostic.Code == "DS2016" && diagnostic.Path == "app.ds");
+
+        const string conversionSource = "module App\nimport Lib\nimport Other\nfn f(): I { S {} }";
         var mismatch = DSharpCompiler.Compile(new[]
         {
-            new SourceFile("lib.ds", "module Lib\ninterface Own { get(): int }\nservice S: Own { get() { 42 } }"),
+            new SourceFile("lib.ds", "module Lib\ninterface Own { get(): int }\ntype S: Own { fn get() { 42 } }"),
             new SourceFile("other.ds", "module Other\ninterface I { get(): int }"),
             new SourceFile("app.ds", conversionSource)
         });
         Assert.Null(mismatch.CSharp);
         var error = Assert.Single(mismatch.Diagnostics);
         Assert.Equal("app.ds", error.Path);
-        Assert.Equal(conversionSource.IndexOf("S()", StringComparison.Ordinal), error.Span.Start);
+        Assert.Equal(conversionSource.IndexOf("S {}", StringComparison.Ordinal), error.Span.Start);
         Assert.Contains("Lib.S", error.Message);
         Assert.Contains("Other.I", error.Message);
         Assert.DoesNotContain("__dsharp_module_symbol_", error.Message);
@@ -382,9 +415,9 @@ public sealed class ServiceAcceptanceTests
         const string source = """
             module Demo
             interface Map { count(): int }
-            service MutableList: Map { count() { 42 } }
+            type MutableList: Map { fn count() { 42 } }
             fn answer(): int {
-                let value: Map = MutableList()
+                let value: Map = MutableList {}
                 value.count()
             }
             """;
@@ -400,12 +433,12 @@ public sealed class ServiceAcceptanceTests
         const string preludeCases = """
             module Demo
             interface Amount { value(): int }
-            service Some: Amount { value() { 10 } }
-            service None: Amount { value() { 11 } }
-            service Success: Amount { value() { 10 } }
-            service Error: Amount { value() { 11 } }
+            type Some: Amount { fn value() { 10 } }
+            type None: Amount { fn value() { 11 } }
+            type Success: Amount { fn value() { 10 } }
+            type Error: Amount { fn value() { 11 } }
             fn answer(): int {
-                Some().value() + None().value() + Success().value() + Error().value()
+                Some {}.value() + None {}.value() + Success {}.value() + Error {}.value()
             }
             """;
         var preludeShadow = DSharpCompiler.Compile(preludeCases, "service-prelude-shadow.ds");
@@ -419,8 +452,8 @@ public sealed class ServiceAcceptanceTests
 
         var modules = DSharpCompiler.Compile(new[]
         {
-            new SourceFile("domain.ds", "module Domain\ninterface List { count(): int }\ninterface Task { get(): int }\nservice MutableMap: List { count() { 42 } }\nservice Current: Task { get() { 1 } }"),
-            new SourceFile("app.ds", "module App\nimport Domain\nfn answer(): int { let value: List = MutableMap()\n let other: Task = Current()\n value.count() + other.get() - 1 }\nasync fn later(): int { 42 }\nasync fn asyncAnswer(): int { await later() }")
+            new SourceFile("domain.ds", "module Domain\ninterface List { count(): int }\ninterface Task { get(): int }\ntype MutableMap: List { fn count() { 42 } }\ntype Current: Task { fn get() { 1 } }"),
+            new SourceFile("app.ds", "module App\nimport Domain\nfn answer(): int { let value: List = MutableMap {}\n let other: Task = Current {}\n value.count() + other.get() - 1 }\nasync fn later(): int { 42 }\nasync fn asyncAnswer(): int { await later() }")
         });
         Assert.Empty(modules.Diagnostics);
         Assert.NotNull(modules.CSharp);
@@ -438,7 +471,7 @@ public sealed class ServiceAcceptanceTests
             "interface Set { count(): int }\nfn f(): Unit { let value = Set.empty<int>()\n () }",
             "interface MutableList { count(): int }\nfn f(): Unit { let value = MutableList<int>()\n () }",
             "interface MutableMap { count(): int }\nfn f(): Unit { let value = MutableMap<int, int>()\n () }",
-            "interface A { get(): int }\nservice Map: A { get() { 1 } }\nfn f(): Unit { let value = Map.empty<int, int>()\n () }"
+            "interface A { get(): int }\ntype Map: A { fn get() { 1 } }\nfn f(): Unit { let value = Map.empty<int, int>()\n () }"
         };
         foreach (var body in invalid)
         {

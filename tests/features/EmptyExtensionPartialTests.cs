@@ -146,7 +146,7 @@ public sealed class E197
             "extend int { fn add(self, value: int): int { self + value } }\nfn bad(): int { (1.add())(2,3) }",
             "extend int { fn choose(self, value: string?): int { 1 }\n fn choose(self, value: int?): int { 2 } }\nfn bad(): int { null |> 1.choose() }",
             "extend int { fn apply(self, f: (int)->int): int { f(self) }\n fn apply(self, f: (bool)->int): int { f(true) } }\nfn bad(): int { ((40.apply())(x => 42)) }",
-            "interface A { get(): int }\nservice S: A { get() { 42 } }\nextend A { fn add(self, value: int): int { self.get() + value } }\nfn bad(s: A): Unit { let p: (int)->int = s.add()\n () }",
+            "interface A { get(): int }\ntype S: A { fn get() { 42 } }\nextend A { fn add(self, value: int): int { self.get() + value } }\nfn bad(s: A): Unit { let p: (int)->int = s.add()\n () }",
             "resource Cursor { read(): int { 42 }\n release(): Unit { () } }\nextend Cursor { fn add(self, value: int): int { self.read() + value } }\nfn bad(): Unit { using c = Cursor() { let p: (int)->int = c.add()\n () } }",
             "extend MutableList<int> { fn addSome(self, value: int): int { value } }\nfn bad(): Unit { let b = MutableList<int>()\n let p: (int)->int = b.addSome()\n () }"
         ];

@@ -164,7 +164,7 @@ public sealed class E199
             "type Item { value: int }\nextend Item { fn add(self, value:int): int { self.value + value } }\nfn bad(item: Item?): Unit { let p: (int)->int = item.add\n () }",
             "extend List<int> { fn get(self, name:string): int { 42 } }\nfn bad(items: List<int>): Unit { let p: (string)->int = items.get\n () }",
             "type Item { add: int }\nextend Item { fn add(self, value:int): int { self.add + value } }\nfn bad(item: Item): Unit { let p: (int)->int = item.add\n () }",
-            "interface A { get(): int }\nservice S: A { get() { 42 } }\nextend A { fn add(self, value:int): int { self.get() + value } }\nfn bad(s:A): Unit { let p: (int)->int = s.add\n () }",
+            "interface A { get(): int }\ntype S: A { fn get() { 42 } }\nextend A { fn add(self, value:int): int { self.get() + value } }\nfn bad(s:A): Unit { let p: (int)->int = s.add\n () }",
             "resource Cursor { read(): int { 42 }\n release(): Unit { () } }\nextend Cursor { fn add(self, value:int): int { self.read() + value } }\nfn bad(): Unit { using c = Cursor() { let p: (int)->int = c.add\n () } }",
             "extend MutableList<int> { fn addSome(self, value:int): int { value } }\nfn bad(): Unit { let b = MutableList<int>()\n let p: (int)->int = b.addSome\n () }",
             "extend int { fn add(self, value:int): int { self + value } }\nfn bad(): int { true |> 40.add }"

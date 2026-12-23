@@ -138,7 +138,7 @@ public sealed class CollectionMethodPipeTests
             "fn bad(values: List<int>): Unit { let f = values.get\n () }",
             "extend int { fn add(self, value:int): int { self + value } }\nfn bad(): int { true |> 40.add }",
             "fn bad(): Unit { let builder = MutableList<int>()\n let f = 1 |> builder.add\n () }",
-            "interface A { get(value: int): int }\nservice S: A { get(value) { value } }\nfn bad(s:A): int { 1 |> s.get }",
+            "interface A { get(value: int): int }\ntype S: A { fn get(value) { value } }\nfn bad(s:A): int { 1 |> s.get }",
             "resource Cursor { get(value:int): int { value }\n release(): Unit { () } }\nfn bad(): Unit { using c = Cursor() { let f = 1 |> c.get\n () } }",
             "interface A { get(): int }\nfn bad(value:A): Unit { let f = value |> [1].fold\n () }",
             "interface A { get(): int }\nfn make<T>(value:T): ((T,int)->T)->T { value |> [1].fold }\nfn bad(value:A): Unit { let f = make<A>(value)\n () }",
