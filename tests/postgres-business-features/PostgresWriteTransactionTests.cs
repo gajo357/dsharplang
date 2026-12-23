@@ -135,7 +135,7 @@ public sealed class PostgresWriteTransactionTests
         int blockerId, CancellationToken token)
     {
         await using var query = new NpgsqlCommand(
-            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE @blocker = ANY(pg_blocking_pids(pid)))",
+            "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted AND @blocker = ANY(pg_blocking_pids(pid)))",
             observer, blocker);
         query.Parameters.AddWithValue("blocker", blockerId);
         while (!Assert.IsType<bool>(await query.ExecuteScalarAsync(token)))
