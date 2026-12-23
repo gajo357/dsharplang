@@ -1,5 +1,21 @@
 # Issue #245: scoped filesystem resource
 
+## Confine a read to an opened filesystem root
+
+Base `fae75e1f00306c36359f29fd65d2a91faec80af3` on `main`. [#245](https://github.com/gajo357/dsharplang/issues/245) owns operation-time filesystem confinement under the [accepted #77 resource contract](issue-77-decision.md#accepted-boundaries). The [merged runtime setup](https://github.com/gajo357/dsharplang/pull/253) already stages internal runtime C# and additive runtime feature tests in the isolated Linux verifier. Prior #245 fixtures prove ordinary filesystem and volatile attempt lifetimes. They do not give an invocation an operation-time confined reader.
+
+1. Add internal `src/DSharp.Runtime/ConfinedFilesystemReader.cs`. Select Linux x64 with the operating system's directory-relative `openat2` operation for this private read capability. Open the trusted configured directory once. Open requested paths beneath that directory handle with symbolic links and mount crossings disabled. Keep each opened entry scoped to one operation and accept only regular files before opening a data stream from the verified descriptor. Use the host's normal procfs descriptor path. An unavailable authority or unsupported platform fails closed. No fallback to ordinary path reopening is permitted.
+2. Return only copied immutable bytes, with a positive caller-selected limit and cancellation. Reject invalid input and oversized data without returning a partial result. Read-only access is inherent to this adapter. Shared root ownership and independent per-operation handles preserve concurrent use. Dispose the entry and stream before returning. Redact the physical path in operation errors.
+3. Add only `tests/runtime-features/ConfinedFilesystemReaderTests.cs` and update implementation status with the verified behavior. Use ordinary private files, input rejection and capability denial controls. Leave generated actor binding, durable retry, writes, replacements and other platform backends open. Do not change any public API, dependency, test, project or verifier setup.
+
+| Acceptance | Planned evidence |
+| --- | --- |
+| Confine an actual regular-file read | Open an ordinary nested Unicode file and return the expected bytes. An absolute path, unknown file, directory or ordinary in-root symbolic link is denied. |
+| Scope handles and return only immutable data | Overlapping reads return their own bytes. Changing a test-owned file after a completed read leaves that result unchanged. A canceled or over-limit read leaves the capability usable. |
+| Keep unsupported systems outside the authority | Guard the native operating system and architecture. The verified Linux path must run real reads; an unsupported platform must reject construction instead of entering a fallback. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check`. Repeat the new real-filesystem cases, compare prior test identities and retain the hosted exact-head isolated runtime and failure and clean pilot evidence. Record any local verifier limitation separately.
+
 ## Repeat a completed filesystem replacement after a volatile actor fault
 
 Base `56cbb17f059032a804a48cc460d47995a3626fef` on `main`. [#245](https://github.com/gajo357/dsharplang/issues/245) calls for repeat-safe writes under actor retry. [#586](https://github.com/gajo357/dsharplang/pull/586) checks standalone staged replacement, and [#592](https://github.com/gajo357/dsharplang/pull/592) uses a fresh claim after setup fails. This slice retries the same invocation through the merged [volatile fault rescheduling](https://github.com/gajo357/dsharplang/commit/8b3ab3c9a2d7b2ec977f710658275512ac40f711), [normal completion](https://github.com/gajo357/dsharplang/commit/f4348a595317fed99f6e5b49b4da50f91126b5eb), and [owned execution](https://github.com/gajo357/dsharplang/pull/409). The [#77 resource boundary](issue-77-decision.md#accepted-boundaries) and [#253 test setup](https://github.com/gajo357/dsharplang/pull/253) cover this disposable filesystem fixture.
