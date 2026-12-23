@@ -18,6 +18,13 @@ Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/v
 
 This is an internal write-only transaction boundary. Reader APIs, public D# spelling, host binding, durable actor retries, normalized fault envelopes and a stable operation protocol retain their existing owners. Leave #244 open.
 
+### Write transaction verification
+
+- Locked restore and Release build passed without warnings on `f16f164ce3ebc2d350b62d62138d6147c4541842` using SDK `11.0.100`. The exact base passed 1 PostgreSQL baseline and 26 features. The adapter passed 1 baseline and 30 features. The four adapter cases each passed three more runs.
+- The tests exercised a committed dependent update through one reusable borrow, a later write failure, cancellation while the second write waited on a real row lock, and a server-rejected commit with its original driver cause. The commit test's nontransactional sequence recorded one execution.
+- Docker VFS ran out of space before the local server could start. Direct paired checks instead ran the PostgreSQL 17.12 binary from the existing digest-verified server image through a private Unix socket with a disposable unprivileged test role. The unchanged trusted PostgreSQL verifier and its official pilot reached the pinned SDK pull and received `Forbidden` before their tests ran. Exact-head hosted checks supply the required isolation evidence.
+- The direct PostgreSQL failure run passed all 31 regular cases and reported only the injected `PostgresBusinessVerifierFailurePilot.DeliberateFailure`. Removing that test restored the same 31 passing cases. The direct run verified the previous test identities, then removed its private server and socket.
+
 ## Reconcile a lost PostgreSQL commit acknowledgement
 
 Base `a546b87d0bd651f224ec24b3b6ae2f5abcd27e36` on `main`. [#244](https://github.com/gajo357/dsharplang/issues/244) requires real-driver transaction completion and a repeat-safe write using stable operation identity. [#582](https://github.com/gajo357/dsharplang/pull/582) covers server rejection and a connection lost while a commit is still blocked. [#583](https://github.com/gajo357/dsharplang/pull/583) simulates an application reply lost after the driver finishes. Neither scenario shows a client whose driver receives no acknowledgement for a transaction that actually commits. The [#77 decision](issue-77-decision.md#accepted-boundaries) requires explicit reconciliation of an unknown commit. The locked [#486 setup](https://github.com/gajo357/dsharplang/pull/486) already runs additive driver fixtures through a private PostgreSQL socket.
