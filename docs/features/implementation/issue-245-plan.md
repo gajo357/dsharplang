@@ -1,5 +1,28 @@
 # Issue #245: scoped filesystem resource
 
+## Atomically replace one file within its opened directory
+
+Base `628afe275009d550adee7b1588318816a5ea1f91` on `main`. [#245](https://github.com/gajo357/dsharplang/issues/245) and the adopted [#77 resource boundary](issue-77-decision.md#accepted-boundaries) distinguish partial writes from explicit atomic replacement. Merged [#771](https://github.com/gajo357/dsharplang/pull/771) establishes a private Linux x64 directory authority for ordinary reads. The same guarded native directory operation supports a separate private replacement capability. Type-checked host binding, durable actor retry and restart are outside this slice.
+
+1. Share the checked directory acquisition and rooted lookup with the private reader without expanding its permissions. The replacement owner accepts one direct file name and a bounded immutable payload. It creates one exclusive owner-only stage relative to the opened directory, writes and closes it, and publishes with one atomic directory-relative rename. No destination data is opened for in-place writing.
+2. Reserve the stage name namespace for the replacement implementation. Use one directory borrow throughout the operation. Errors hide physical paths. Cancellation before publication and errors close the stage and remove only that operation's acquired name. Cancellation after the final pre-publication check does not invalidate a successful replacement. Atomic visibility is scoped to the destination entry; this is not a durability guarantee. Host-supplied directory ownership and Linux x64 are the same boundary as the reader.
+3. Add real private runtime tests for a completed repeat on the same file, old and new readers, independent destinations, actual failed publication and stage cleanup, and rejected names, size and cancellation. Preserve existing tests, public API, project inputs and trusted verification.
+
+| #245 behavior | Verification |
+| --- | --- |
+| Confine real writes to the opened authority | Accepted file replacements affect one direct entry. Non-leaf and invalid names are rejected before acquisition. |
+| Release every owned stage | A failed atomic publication leaves the destination directory intact and removes the stage. Invalid input and cancellation leave no stage. |
+| Atomic replacement and a repeat-safe example | The old opened reader retains its original full bytes and a later reader gets the full replacement. Reapplying identical bytes leaves one file. Distinct concurrent destinations retain each complete value. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check`. Run and repeat the focused cases on the pinned SDK, compare all prior runtime identities, and attempt trusted isolated runtime verification and its failure-and-clean pilot. Exact hosted checks and pilots gate merge. Files are limited to the internal runtime ownership code, additive runtime feature tests, this plan and implementation status.
+
+
+### Atomic replacement verification
+
+- On the pinned SDK 11.0.100, the first implementation passed all 2 runtime baseline and 525 feature cases in partitions of 290 and 235. The archived results retain all 521 prior case identities and add four replacement cases. The original 8 focused read and replacement cases passed in four runs.
+- The refined source `9f7eef11d34fa8e9180459de8ba5fb870de05451` reserves the private stage-name prefix independently of case. It ran all 8 focused cases successfully four times on real Linux x64, including denial of the reserved name. It also passed both runtime baseline tests. The first standalone JSON partition of that refined run observed the previously variable allocation check at 21,197,336 bytes against the original 17,800,000-byte limit. No JSON source, test, verifier or limit changed. The unchanged tests and exact hosted verification are still required.
+- The exact refined source archive verified all 999 source blobs and modes, bootstrap and documentation validation reported 260 files and 693 links. The default sandbox denied the test runner's private loopback communication. The managed rerun exercised the same test cases and guards. Full compiler and trusted verifier results, including host limitations and genuine hosted pilots, are recorded with the draft.
+
 ## Confine a read to an opened filesystem root
 
 Base `fae75e1f00306c36359f29fd65d2a91faec80af3` on `main`. [#245](https://github.com/gajo357/dsharplang/issues/245) owns operation-time filesystem confinement under the [accepted #77 resource contract](issue-77-decision.md#accepted-boundaries). The [merged runtime setup](https://github.com/gajo357/dsharplang/pull/253) already stages internal runtime C# and additive runtime feature tests in the isolated Linux verifier. Prior #245 fixtures prove ordinary filesystem and volatile attempt lifetimes. They do not give an invocation an operation-time confined reader.

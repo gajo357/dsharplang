@@ -403,7 +403,16 @@ constrains each later path lookup to that directory handle. It reads regular
 file entries without following symbolic links and returns bounded immutable
 bytes after closing each read. Real private-directory tests cover nested names,
 denied paths, cancellation, concurrent calls and disposal. Production actor
-resource binding, confined writes and durable retries remain #245 work.
+resource binding and durable retries remain #245 work.
+
+A separate internal replacement capability uses the same opened directory
+authority on Linux x64. It accepts one file name and immutable payload, writes
+and closes an exclusive same-directory stage and publishes it with one atomic
+rename. The destination is left intact if publication fails. Tests exercise
+repeat replacement, independent destinations, old and new readers, input
+rejection, cancellation before acquisition and cleanup after a real rename
+failure. This verifies atomic visibility for the destination entry. Platform
+support beyond Linux x64, production binding and restart durability remain open.
 
 Filesystem tests use an owned temporary directory to compare direct writes with
 staged replacement. A cancelled second write leaves the flushed prefix of a
