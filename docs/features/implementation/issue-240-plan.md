@@ -1,4 +1,90 @@
-# Issue #240: service fixture cutover
+# Issue #240: remove the prototype service model
+
+## Cutover plan
+
+Base: `468383f664576eca3ef52ada574bdb198572e0e3`. The user reopened
+[#240](https://github.com/gajo357/dsharplang/issues/240) and authorized the
+breaking cutover and migration of affected feature expectations. The covered
+scope also includes the fixture migration named by
+[#45](https://github.com/gajo357/dsharplang/issues/45). #45 is assessed after
+the compiler and executable cutover checks pass and the change lands.
+
+The actor handoff places application operations in actors, external work in
+resources or explicit providers, and pure calculations in functions. It retains
+ordinary interface contracts, defaults and substitution. The public application
+`service` declaration, positional construction, and any compatibility alias
+are removed. .NET service APIs, actor registration syntax, durable execution,
+and provider setup are outside this cutover.
+
+### Replacement boundaries
+
+1. Keep ordinary functions, actors and existing owned factories where they
+   express the example directly. For a source-declared scoped resource that
+   supplies an ordinary interface, use the resource signature's explicit
+   interface list. Interface lookup, method signatures, defaults and overrides
+   are checked. Calls on a live handle remain receiver-only, cleanup remains
+   owned by `using`, and conversion of a scoped handle into an ordinary
+   interface value remains prohibited.
+2. Ordinary interface substitutions that carry no owned scope can be supplied
+   by the host. For executable D# examples which need independent data-backed
+   implementations, use a limited interface implementation on a named-field
+   type, initialized with braces. Keep its fields immutable and data-only,
+   keep method implementations explicit, and keep the result a checked
+   interface capability. It cannot be persisted, captured or used to retain
+   a live or borrowed capability. Use a scoped resource for dependency
+   composition when it must retain an ordinary interface during its scope.
+   This does not finalize a host registration form or a general provider API.
+3. Preserve the independent #45 policy checks on compiler-checked direct
+   factory acquisition and complete release before actor operations. Where a
+   fixture exercises an interface default or override, retain both the method
+   dispatch observation and the scoped ownership observation. Verify an active
+   handle cannot cross an actor wait or escape through an interface alias.
+
+### Implementation steps and evidence
+
+- Inventory the actual base examples, raw and escaped C# fixture sources,
+  custom harness entry points and existing diagnostic assertions. Use the
+  [example](issue-240-example-migration-map.md),
+  [interface and default](issue-240-interface-test-map.md),
+  [owned factory](issue-240-owned-test-map.md), and
+  [indirect inference and extension](issue-240-indirect-test-map.md) case maps.
+  Extend them for any additional case discovered on this base.
+- Change the compiler parser, resolver, checking and lowering in
+  `src/DSharp.Compiler/Compiler.cs` and `MultiFileResolver.cs`. Keep the
+  internal interface-call and deterministic argument evaluation machinery
+  where it applies. Establish negative CLI/compiler evidence for old syntax
+  and former construction at the source locations. Reject missing/duplicate
+  fields, mismatched or ambiguous implementations and ownership escapes.
+- Migrate the five `examples/*.ds` cases and the affected `tests/features/`
+  entry points to the corresponding replacement. Keep the executable values,
+  defaults, overrides, independent selected implementations, fault and cleanup
+  event ordering and the unrelated inference/extension diagnostics. Preserve
+  retained test identities and trusted harness entry points. Add focused
+  cutover coverage for source rejection, cross-module dispatch, default
+  forwarding, fresh owned return, typed error, and release on each exit.
+- Record current public grammar in the language/compiler documentation and
+  implementation status. Keep historical plans and fixture maps available as
+  provenance. Record the exact verification results below before requesting
+  merge readiness.
+
+### Verification
+
+Run the pinned compiler and feature test suite with
+`bash scripts/verify-compiler.sh`, all five migrated example paths with the
+CLI and their generated-code behavioral checks, the targeted ownership and
+actor-boundary regressions, `bash .github/ai/bootstrap.sh` and
+`bash .github/ai/verify.sh`. Record exact base/candidate contrasts and require
+the exact reviewed head's trusted hosted base/candidate runs, reported test
+inventory and injected failure/clean recovery pilots. Preserve the trusted
+verification, workflow permissions and safety invariants. If the existing
+unchanged-baseline comparison cannot exercise the intentionally removed
+surface, establish the smallest reviewed differential check that still
+executes the original baseline independently and proves the retained and
+migrated goals. Keep #45 open until its evidence is complete on landed main.
+
+---
+
+## Historical planning and proposals
 
 ## Provider replacement boundary, before implementation
 
