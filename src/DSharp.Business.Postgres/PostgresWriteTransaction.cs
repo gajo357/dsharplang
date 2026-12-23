@@ -101,21 +101,38 @@ internal static class PostgresWriteTransaction
         NpgsqlTransaction transaction, PostgresScalarQuery<T> query, CancellationToken cancellationToken)
         where T : unmanaged
     {
-        await using var command = new NpgsqlCommand(query.Sql, connection, transaction);
-        BindParameters(command, query.Parameters);
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        if (reader.FieldCount != 1)
-            throw new InvalidOperationException("The PostgreSQL query must return one column.");
-
         var values = ImmutableArray.CreateBuilder<T>();
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        var command = new NpgsqlCommand(query.Sql, connection, transaction);
+        NpgsqlDataReader? reader = null;
+        Exception? failure = null;
+        try
         {
-            if (values.Count == query.MaximumRows)
-                throw new InvalidOperationException("The PostgreSQL query exceeded its row limit.");
-            values.Add(await reader.GetFieldValueAsync<T>(0, cancellationToken).ConfigureAwait(false));
+            BindParameters(command, query.Parameters);
+            reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (reader.FieldCount != 1)
+                throw new InvalidOperationException("The PostgreSQL query must return one column.");
+
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                if (values.Count == query.MaximumRows)
+                    throw new InvalidOperationException("The PostgreSQL query exceeded its row limit.");
+                values.Add(await reader.GetFieldValueAsync<T>(0, cancellationToken).ConfigureAwait(false));
+            }
+            if (await reader.NextResultAsync(cancellationToken).ConfigureAwait(false))
+                throw new InvalidOperationException("The PostgreSQL query must return one result set.");
         }
-        if (await reader.NextResultAsync(cancellationToken).ConfigureAwait(false))
-            throw new InvalidOperationException("The PostgreSQL query must return one result set.");
+        catch (Exception error)
+        {
+            failure = error;
+        }
+        finally
+        {
+            failure = await DisposeAsync(reader, failure).ConfigureAwait(false);
+            failure = await DisposeAsync(command, failure).ConfigureAwait(false);
+        }
+
+        if (failure is not null)
+            ExceptionDispatchInfo.Throw(failure);
         return values.ToImmutable();
     }
 
