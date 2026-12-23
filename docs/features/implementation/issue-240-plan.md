@@ -107,6 +107,21 @@ surface, establish the smallest reviewed differential check that still
 executes the original baseline independently and proves the retained and
 migrated goals. Keep #45 open until its evidence is complete on landed main.
 
+### Recorded verification
+
+- A byte-verified archive of the base and a separate archive of
+  [the tested implementation](https://github.com/gajo357/dsharplang/commit/a5b19293b50ba298112f5e5b5aa92994302a6061)
+  each built with SDK 11.0.100. The base accepted the original service example
+  and rejected both replacement declarations. The cutover accepted both
+  replacement forms and rejected the old declaration with located `DS1002`.
+- The implementation archive passed bootstrap, documentation (260 files and
+  687 local links), five focused compiler fixtures including generated actor
+  dispatch and nested cleanup, and the 18 compiler acceptance tests.
+- An earlier implementation build executed all five migrated examples and
+  returned 42 in each. The two async resource examples waited for a controlled
+  input before returning 42. Exact-head example replay, the full partitions,
+  trusted CI and verifier pilot receipts are tracked on the [cutover PR](https://github.com/gajo357/dsharplang/pull/769).
+
 ---
 
 ## Historical planning and proposals
