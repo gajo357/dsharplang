@@ -378,13 +378,16 @@ amount and leaves one row. This checks reconciliation of an ambiguous driver
 outcome against the selected provider. Production actor binding and retry
 remain outstanding under #244.
 
-The optional PostgreSQL provider also has an internal write transaction
-adapter. It runs ordered parameterized statements through one borrowed
-connection and one transaction. It observes the commit result once commit
-starts, preserves the driver cause when commit fails, and retains cleanup
-faults alongside an earlier failure. Reconciliation still belongs to the
-caller. The adapter scope is private PostgreSQL write operations. Generated
-D# actor resource binding and durable retries remain separate #244 work.
+The optional PostgreSQL provider also has an internal transaction adapter. It
+runs ordered parameterized writes through one borrowed connection and can
+materialize one bounded single-column query in the same transaction. It closes
+the reader and command before committing and returns immutable scalar values
+after commit and cleanup succeed. Real PostgreSQL tests exercise reads of the
+transaction's own writes, rollback when the row limit or query shape is
+rejected, and withholding the read result when PostgreSQL rejects commit.
+The adapter retains driver and cleanup errors. Reconciliation remains with the
+caller. Generated D# actor resource binding and durable retries remain open
+under #244.
 
 The optional #484 PostgreSQL business setup has a separate, locked Npgsql test
 project. Controlled local tests use a disposable PostgreSQL server and an
