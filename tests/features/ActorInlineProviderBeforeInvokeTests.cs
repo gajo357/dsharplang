@@ -27,12 +27,13 @@ public sealed class ActorInlineProviderBeforeInvokeTests
             async tryAgain(value: int): Result<Reader, string> { await tryAsync(value) }
             wrong(value: int): Result<Reader, bool>
         }
-        service Provider(seed: int): Source {
-            open(value) { Reader(value) }
-            openAsync(value) { Reader(value) }
-            tryOpen(value) { if value >= 0 { Success(Reader(value)) } else { Error("missing") } }
-            tryAsync(value) { if value >= 0 { Success(Reader(value)) } else { Error("missing") } }
-            wrong(value) { Success(Reader(value)) }
+        type Provider: Source {
+            seed: int
+            fn open(value) { Reader(value) }
+            fn openAsync(value) { Reader(value) }
+            fn tryOpen(value) { if value >= 0 { Success(Reader(value)) } else { Error("missing") } }
+            fn tryAsync(value) { if value >= 0 { Success(Reader(value)) } else { Error("missing") } }
+            fn wrong(value) { Success(Reader(value)) }
         }
         fn targetSuccess(): Result<int, string> { Success(42) }
         fn isSuccess(value: Result<int, string>): bool {
@@ -52,12 +53,12 @@ public sealed class ActorInlineProviderBeforeInvokeTests
     {
         string[] invalid =
         [
-            "let value = using item = Provider(identity(7)).openDefault(7) { item.read() }\n await Invoke<Worker>(Request { value = value })",
-            "let value = using item = Provider(7).openDefault(identity(7)) { item.read() }\n await Invoke<Worker>(Request { value = value })",
-            "let provider = Provider(7)\n let value = using item = provider.openDefault(7) { item.read() }\n await Invoke<Worker>(Request { value = value })",
-            "let value = using item = Provider(7).openAgain(7) { item.read() }\n await Invoke<Worker>(Request { value = value })",
-            "let item = Provider(7).openDefault(7)\n await Invoke<Worker>(message)",
-            "using item = Provider(7).openDefault(7) { await Invoke<Worker>(message) }"
+            "let value = using item = Provider { seed = identity(7) }.openDefault(7) { item.read() }\n await Invoke<Worker>(Request { value = value })",
+            "let value = using item = Provider { seed = 7 }.openDefault(identity(7)) { item.read() }\n await Invoke<Worker>(Request { value = value })",
+            "let provider = Provider { seed = 7 }\n let value = using item = provider.openDefault(7) { item.read() }\n await Invoke<Worker>(Request { value = value })",
+            "let value = using item = Provider { seed = 7 }.openAgain(7) { item.read() }\n await Invoke<Worker>(Request { value = value })",
+            "let item = Provider { seed = 7 }.openDefault(7)\n await Invoke<Worker>(message)",
+            "using item = Provider { seed = 7 }.openDefault(7) { await Invoke<Worker>(message) }"
         ];
         string[] expected = ["DS2047", "DS2047", "DS2047", "DS2041", "DS2041", "DS2047"];
         foreach (var (body, code) in invalid.Zip(expected))
@@ -68,24 +69,24 @@ public sealed class ActorInlineProviderBeforeInvokeTests
                 $"Expected {code} for {body}: {string.Join("; ", result.Diagnostics)}");
             Assert.All(result.Diagnostics, d => Assert.Equal("invalid-inline-provider.ds", d.Path));
         }
-        var wrong = DSharpCompiler.Compile(Common + "\nactor Caller { Handle(message: Request): Result<int, string> { let value = using item = Provider(7).wrong(7)? { item.read() }\n await Invoke<ResultWorker>(Request { value = value }) } }", "wrong-provider-error.ds");
+        var wrong = DSharpCompiler.Compile(Common + "\nactor Caller { Handle(message: Request): Result<int, string> { let value = using item = Provider { seed = 7 }.wrong(7)? { item.read() }\n await Invoke<ResultWorker>(Request { value = value }) } }", "wrong-provider-error.ds");
         Assert.Null(wrong.CSharp);
         Assert.Contains(wrong.Diagnostics, d => d.Code == "DS2025");
         const string actors = """
             actor Caller { Handle(message: Request): int {
-                let value = using item = Provider(message.value).openDefault(message.value) { item.read() }
+                let value = using item = Provider { seed = message.value }.openDefault(message.value) { item.read() }
                 await Invoke<Worker>(Request { value = value })
             } }
             actor AsyncCaller { Handle(message: Request): int {
-                let value = using item = await Provider(message.value).openAgain(message.value) { item.read() }
+                let value = using item = await Provider { seed = message.value }.openAgain(message.value) { item.read() }
                 await Invoke<Worker>(Request { value = value })
             } }
             actor ResultCaller { Handle(message: Request): Result<int, string> {
-                let value = using item = Provider(message.value).tryDefault(message.value)? { item.read() }
+                let value = using item = Provider { seed = message.value }.tryDefault(message.value)? { item.read() }
                 await Invoke<ResultWorker>(Request { value = value })
             } }
             actor AsyncResultCaller { Handle(message: Request): Result<int, string> {
-                let value = using item = (await Provider(message.value).tryAgain(message.value))? { item.read() }
+                let value = using item = (await Provider { seed = message.value }.tryAgain(message.value))? { item.read() }
                 await Invoke<ResultWorker>(Request { value = value })
             } }
             """;

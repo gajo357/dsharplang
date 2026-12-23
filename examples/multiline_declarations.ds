@@ -18,13 +18,13 @@ interface Reader {
     label(): string
 }
 
-service Fixed: Reader {
-    range() { (20, 22) }
-    label() { "example" }
+type Fixed: Reader {
+    fn range() { (20, 22) }
+    fn label() { "example" }
 }
 
 fn answer(): int {
-    let reader: Reader = Fixed()
+    let reader: Reader = Fixed {}
     let reading = Reading {
         range = reader.range()
         labels = [reader.label()]

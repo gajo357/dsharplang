@@ -20,36 +20,37 @@ public sealed class DefaultInterfaceMethodTests
                 next(): int { read() + 1 }
                 final(): int { next() + 1 }
             }
-            service Ordinary(amount: int): Counter {
-                read() { amount }
+            type Ordinary: Counter {
+                amount: int
+                fn read() { amount }
             }
-            service Replace: Counter {
-                read() { 999 }
-                next() { 40 }
+            type Replace: Counter {
+                fn read() { 999 }
+                fn next() { 40 }
             }
             interface NullableEcho { echo(value: int?): int? { value } }
-            service Echo: NullableEcho { }
+            type Echo: NullableEcho { }
             interface Called { run(value: int): int { value + 2 } }
-            service Caller: Called { }
+            type Caller: Called { }
             interface Factorial {
                 calculate(value: int): int {
                     if value == 0 { 1 } else { value * calculate(value - 1) }
                 }
             }
-            service Factor: Factorial { }
+            type Factor: Factorial { }
             interface Left { value(): int { 11 } }
             interface Right { value(): int { 22 } }
-            service Resolved: Left, Right { value() { 42 } }
+            type Resolved: Left, Right { fn value() { 42 } }
             interface Optional { shared(): int { 7 } }
             interface Required { shared(): int }
-            service Explicit: Optional, Required { shared() { 42 } }
+            type Explicit: Optional, Required { fn shared() { 42 } }
             interface Shadows {
                 count(): int { 1 }
                 parameter(count: int): int { count + 2 }
                 local(): int { let count = 40
                     count + 2 }
             }
-            service Shadowed: Shadows { }
+            type Shadowed: Shadows { }
             interface Pending {
                 async readValue(input: Task<int>): int
                 async constant(): int { 42 }
@@ -58,47 +59,47 @@ public sealed class DefaultInterfaceMethodTests
                     value + 2
                 }
             }
-            service Awaiter: Pending {
-                readValue(input) { await input }
+            type Awaiter: Pending {
+                fn readValue(input) { await input }
             }
-            service AsyncOverride: Pending {
-                readValue(input) { await input }
-                answerValue(input) { await input }
+            type AsyncOverride: Pending {
+                fn readValue(input) { await input }
+                fn answerValue(input) { await input }
             }
             fn answer(): int {
-                let first: Counter = Ordinary(40)
-                let second: Counter = Replace()
-                let factor: Factorial = Factor()
-                let left: Left = Resolved()
-                let right: Right = Resolved()
-                let optional: Optional = Explicit()
-                let required: Required = Explicit()
-                let shadow: Shadows = Shadowed()
-                let echo: NullableEcho = Echo()
+                let first: Counter = Ordinary { amount = 40 }
+                let second: Counter = Replace {}
+                let factor: Factorial = Factor {}
+                let left: Left = Resolved {}
+                let right: Right = Resolved {}
+                let optional: Optional = Explicit {}
+                let required: Required = Explicit {}
+                let shadow: Shadows = Shadowed {}
+                let echo: NullableEcho = Echo {}
                 if first.final() == 42 && second.final() == 41 && factor.calculate(5) == 120 &&
                    left.value() == 42 && right.value() == 42 && optional.shared() == 42 &&
                    required.shared() == 42 && shadow.parameter(40) == 42 && shadow.local() == 42 &&
-                   echo.echo(null) == null && echo.echo(42) == 42 && Ordinary(40).final() == 42 {
+                   echo.echo(null) == null && echo.echo(42) == 42 && Ordinary { amount = 40 }.final() == 42 {
                     42
                 } else { 0 }
             }
             fn make(mark: (int) -> int): Called {
                 let ignored = mark(1)
-                Caller()
+                Caller {}
             }
             fn order(mark: (int) -> int): int {
                 make(mark).run(mark(2)) + 38
             }
             async fn delayed(input: Task<int>): int {
-                let value: Pending = Awaiter()
+                let value: Pending = Awaiter {}
                 await value.answerValue(input)
             }
             async fn constantDefault(): int {
-                let value: Pending = Awaiter()
+                let value: Pending = Awaiter {}
                 await value.constant()
             }
             async fn overrideAsync(input: Task<int>): int {
-                let value: Pending = AsyncOverride()
+                let value: Pending = AsyncOverride {}
                 await value.answerValue(input)
             }
             """;
@@ -157,14 +158,16 @@ public sealed class DefaultInterfaceMethodTests
                 module Services
                 import Contracts
                 fn increment(value: int): int { 1000 }
-                service Fixed(amount: int): Calculation { read(value) { amount + value } }
+                type Fixed: Calculation {
+                    amount: int
+                     fn read(value) { amount + value } }
                 """),
             new SourceFile("app.ds", """
                 module App
                 import Contracts
                 import Services
                 fn answer(): int {
-                    let item: Calculation = Fixed(40)
+                    let item: Calculation = Fixed { amount = 40 }
                     if item.result(1) == 42 && item.fromParameter(value => value + 1) == 42 && item.fromLocal() == 42 { 42 } else { 0 }
                 }
                 """)
@@ -184,7 +187,7 @@ public sealed class DefaultInterfaceMethodTests
         var invalid = new[]
         {
             // Defaults do not satisfy a missing required method on the same interface.
-            "interface A { required(): int\n provided(): int { 42 } }\nservice S: A { }",
+            "interface A { required(): int\n provided(): int { 42 } }\ntype S: A { }",
             // Check default bodies even when no service implements the interface.
             "interface A { provided(): int { true } }",
             "interface A { provided(): int { missing() } }",
@@ -192,17 +195,17 @@ public sealed class DefaultInterfaceMethodTests
             "interface A { required(value: int): int\n provided(): int { required(true) } }",
             "interface A { provided(): int { 1 }\n provided(): int { 2 } }",
             // Neither declaration order nor interface view silently selects a default.
-            "interface A { value(): int { 1 } }\ninterface B { value(): int { 2 } }\nservice S: A, B { }",
-            "interface A { value(): int { 1 } }\ninterface B { value(): int }\nservice S: A, B { }",
-            "interface A { value(): int { 1 } }\ninterface B { value(): bool { true } }\nservice S: A, B { value() { 1 } }",
+            "interface A { value(): int { 1 } }\ninterface B { value(): int { 2 } }\ntype S: A, B { }",
+            "interface A { value(): int { 1 } }\ninterface B { value(): int }\ntype S: A, B { }",
+            "interface A { value(): int { 1 } }\ninterface B { value(): bool { true } }\ntype S: A, B { fn value() { 1 } }",
             // Interface state and service inheritance remain unsupported.
             "interface A { amount: int\n value(): int { amount } }",
-            "interface A { value(): int { 1 } }\nservice S: A { }\nservice Child: S { }",
+            "interface A { value(): int { 1 } }\ntype S: A { }\ntype Child: S { }",
             // An implicit receiver is a capability and cannot escape in a closure.
-            "interface A { get(): int\n closure(): () -> int { () => get() } }\nservice S: A { get() { 42 } }",
-            "interface A { get(): int\n closure(): () -> () -> int { () => () => get() } }\nservice S: A { get() { 42 } }",
+            "interface A { get(): int\n closure(): () -> int { () => get() } }\ntype S: A { fn get() { 42 } }",
+            "interface A { get(): int\n closure(): () -> () -> int { () => () => get() } }\ntype S: A { fn get() { 42 } }",
             // Method values and partial application of methods are not part of #44.
-            "interface A { add(x: int, y: int): int { x + y }\n capture(): (int) -> int { add(1) } }\nservice S: A { }",
+            "interface A { add(x: int, y: int): int { x + y }\n capture(): (int) -> int { add(1) } }\ntype S: A { }",
         };
         foreach (var body in invalid)
         {

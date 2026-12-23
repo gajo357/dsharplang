@@ -16,7 +16,7 @@ public sealed class ListFoldPartialAcceptanceTests
             module Demo
             type Failure { | Failed }
             interface Box { get(): int }
-            service Fixed: Box { get() { 42 } }
+            type Fixed: Box { fn get() { 42 } }
             fn make(mark: (int) -> int): List<int> {
                 let ignored = mark(1)
                 [2, 3]
@@ -64,7 +64,7 @@ public sealed class ListFoldPartialAcceptanceTests
                 contextual((acc, value) => acc) == null &&
                 liftLiteral((acc, value) => acc) == 1 && liftVariable((acc, value) => acc) == 1 &&
                 stringNull((acc, value) => acc) == null && explicitStringNull((acc, value) => acc) == null && contextualPipe() == null &&
-                fullService(Fixed()) == 42 && safeFunction() == 42 &&
+                fullService(Fixed {}) == 42 && safeFunction() == 42 &&
                 noneFold((acc, value) => acc) == None &&
                 generic<int>(42) == 42 && generic<string?>(null) == null &&
                 genericNullable<int>(42) == 42 && genericNullable<int>(null) == null &&

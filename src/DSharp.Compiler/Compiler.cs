@@ -107,17 +107,18 @@ public sealed record InterfaceDeclarationSyntax(Token Name, IReadOnlyList<Interf
 {
     public IReadOnlyList<Token> DocumentationComments { get; init; } = Array.Empty<Token>();
 }
-public sealed record ServiceMethodSyntax(Token Name, IReadOnlyList<LambdaParameterSyntax> Parameters, Token? ReturnType, bool IsAsync, BlockSyntax Body)
+public sealed record ImplementationMethodSyntax(Token Name, IReadOnlyList<LambdaParameterSyntax> Parameters, Token? ReturnType, bool IsAsync, BlockSyntax Body)
 {
     public IReadOnlyList<Token> DocumentationComments { get; init; } = Array.Empty<Token>();
 }
-public sealed record ServiceDeclarationSyntax(Token Name, IReadOnlyList<ParameterSyntax> Dependencies, IReadOnlyList<Token> Interfaces, IReadOnlyList<ServiceMethodSyntax> Methods)
+public sealed record ProviderTypeSyntax(Token Name, IReadOnlyList<ParameterSyntax> Dependencies, IReadOnlyList<Token> Interfaces, IReadOnlyList<ImplementationMethodSyntax> Methods)
 {
     public IReadOnlyList<Token> DocumentationComments { get; init; } = Array.Empty<Token>();
 }
-public sealed record ResourceDeclarationSyntax(Token Name, IReadOnlyList<ParameterSyntax> Dependencies, IReadOnlyList<ServiceMethodSyntax> Methods)
+public sealed record ResourceDeclarationSyntax(Token Name, IReadOnlyList<ParameterSyntax> Dependencies, IReadOnlyList<ImplementationMethodSyntax> Methods)
 {
     public IReadOnlyList<Token> DocumentationComments { get; init; } = Array.Empty<Token>();
+    public IReadOnlyList<Token> Interfaces { get; init; } = Array.Empty<Token>();
 }
 public sealed record ActorMethodSyntax(Token Name, IReadOnlyList<ParameterSyntax> Parameters, Token ReturnType, bool IsAsync, BlockSyntax Body)
 {
@@ -212,9 +213,12 @@ public sealed record BoundMapSetOperation(BoundExpression Receiver, string Recei
 public sealed record BoundMapSetPartial(BoundExpression Receiver, string ReceiverType, BoundExpression Key, string KeyType, string ValueType, string Type) : BoundExpression;
 public sealed record BoundBuilderFactory(string Type, string CollectionType) : BoundExpression;
 public sealed record BoundBuilderOperation(BoundExpression Receiver, string ReceiverType, string Operation, IReadOnlyList<BoundExpression> Arguments, string Type) : BoundExpression;
-public sealed record BoundServiceConstruction(string Type, IReadOnlyList<BoundExpression> Arguments) : BoundExpression;
-public sealed record BoundServiceCall(BoundExpression Receiver, string ReceiverType, string Method, IReadOnlyList<BoundExpression> Arguments, string Type) : BoundExpression;
-public sealed record BoundServiceConversion(BoundExpression Expression, string Type) : BoundExpression;
+public sealed record BoundCapabilityConstruction(string Type, IReadOnlyList<BoundExpression> Arguments) : BoundExpression
+{
+    internal IReadOnlyList<int>? NamedArgumentIndices { get; init; }
+}
+public sealed record BoundCapabilityCall(BoundExpression Receiver, string ReceiverType, string Method, IReadOnlyList<BoundExpression> Arguments, string Type) : BoundExpression;
+public sealed record BoundInterfaceConversion(BoundExpression Expression, string Type) : BoundExpression;
 public sealed record BoundNull(string Type) : BoundExpression;
 public sealed record BoundAwait(BoundExpression Operand, string Type) : BoundExpression;
 public sealed record BoundActorInvocation(string ActorIdentity, BoundExpression Message, string InputType, string ResultType) : BoundExpression;
@@ -336,7 +340,7 @@ public sealed record ModuleSyntax(Token Name, IReadOnlyList<FunctionSyntax> Func
     public IReadOnlyList<RecordDeclarationSyntax> Records { get; init; } = Array.Empty<RecordDeclarationSyntax>();
     public IReadOnlyList<UnionDeclarationSyntax> Unions { get; init; } = Array.Empty<UnionDeclarationSyntax>();
     public IReadOnlyList<InterfaceDeclarationSyntax> Interfaces { get; init; } = Array.Empty<InterfaceDeclarationSyntax>();
-    public IReadOnlyList<ServiceDeclarationSyntax> Services { get; init; } = Array.Empty<ServiceDeclarationSyntax>();
+    public IReadOnlyList<ProviderTypeSyntax> Implementations { get; init; } = Array.Empty<ProviderTypeSyntax>();
     public IReadOnlyList<ResourceDeclarationSyntax> Resources { get; init; } = Array.Empty<ResourceDeclarationSyntax>();
     public IReadOnlyList<ActorDeclarationSyntax> Actors { get; init; } = Array.Empty<ActorDeclarationSyntax>();
     public IReadOnlyList<ExtensionDeclarationSyntax> Extensions { get; init; } = Array.Empty<ExtensionDeclarationSyntax>();
@@ -378,12 +382,12 @@ public sealed record BoundInterfaceMethod(string Name, IReadOnlyList<string> Par
     public bool IsOwnedFactory { get; init; }
 }
 public sealed record BoundInterfaceDeclaration(string Name, IReadOnlyList<BoundInterfaceMethod> Methods);
-public sealed record BoundServiceMethod(string Name, string FunctionName, IReadOnlyList<string> ParameterTypes, string ReturnType, bool IsAsync)
+public sealed record BoundImplementationMethod(string Name, string FunctionName, IReadOnlyList<string> ParameterTypes, string ReturnType, bool IsAsync)
 {
     public string? DefaultInterface { get; init; }
     public bool IsOwnedFactory { get; init; }
 }
-public sealed record BoundServiceDeclaration(string Name, IReadOnlyList<string> DependencyTypes, IReadOnlyList<string> Interfaces, IReadOnlyList<BoundServiceMethod> Methods);
+public sealed record BoundInterfaceImplementation(string Name, IReadOnlyList<string> DependencyTypes, IReadOnlyList<string> Interfaces, IReadOnlyList<BoundImplementationMethod> Methods);
 public sealed record BoundActorDependency(string Name, string Type);
 public sealed record BoundQueueBinding(string QueueName, string MessageType, string SourcePath,
     SourceSpan TriggerSpan, SourceSpan TypeSpan, SourceSpan QueueNameSpan)
@@ -449,7 +453,7 @@ public sealed record BoundModule(string Name, IReadOnlyList<BoundFunction> Funct
     public string? MutableMapSymbol { get; init; }
     public string? TaskSymbol { get; init; }
     public IReadOnlyList<BoundInterfaceDeclaration> Interfaces { get; init; } = Array.Empty<BoundInterfaceDeclaration>();
-    public IReadOnlyList<BoundServiceDeclaration> Services { get; init; } = Array.Empty<BoundServiceDeclaration>();
+    public IReadOnlyList<BoundInterfaceImplementation> Implementations { get; init; } = Array.Empty<BoundInterfaceImplementation>();
     public IReadOnlyList<BoundActorDeclaration> Actors { get; init; } = Array.Empty<BoundActorDeclaration>();
 }
 public sealed record BoundActorRoute(string ActorIdentity, string Key, string InputType, string ResultType);
@@ -1028,7 +1032,7 @@ public sealed class Parser(IReadOnlyList<Token> tokens, string path = "<source>"
         return arguments;
     }
     // Draft language words cannot accidentally become identifiers in this subset.
-    private static readonly HashSet<string> Reserved = new("module import type interface service actor agent worker fn async await let return if else match when for in with extend using app true false null int bool string char public private protected internal".Split(' '));
+    private static readonly HashSet<string> Reserved = new("module import type interface actor agent worker fn async await let return if else match when for in with extend using app true false null int bool string char public private protected internal".Split(' '));
     private bool ConditionRecordConstruction()
     {
         // A condition and its body may begin `name {`. Recognize a record only
@@ -1540,7 +1544,7 @@ public sealed class Parser(IReadOnlyList<Token> tokens, string path = "<source>"
         var records = new List<RecordDeclarationSyntax>();
         var unions = new List<UnionDeclarationSyntax>();
         var interfaces = new List<InterfaceDeclarationSyntax>();
-        var services = new List<ServiceDeclarationSyntax>();
+        var implementations = new List<ProviderTypeSyntax>();
         var resources = new List<ResourceDeclarationSyntax>();
         var actors = new List<ActorDeclarationSyntax>();
         var extensions = new List<ExtensionDeclarationSyntax>();
@@ -1562,7 +1566,7 @@ public sealed class Parser(IReadOnlyList<Token> tokens, string path = "<source>"
             Expect(")");
             return parameters;
         }
-        IReadOnlyList<LambdaParameterSyntax> ServiceParameters()
+        IReadOnlyList<LambdaParameterSyntax> ImplementationParameters()
         {
             Expect("(");
             var parameters = new List<LambdaParameterSyntax>();
@@ -1581,9 +1585,20 @@ public sealed class Parser(IReadOnlyList<Token> tokens, string path = "<source>"
             Expect(")");
             return parameters;
         }
+        IReadOnlyList<Token> ImplementedInterfaces()
+        {
+            Expect(":");
+            var contracts = new List<Token> { TypeToken() };
+            while (Current.Text == ",")
+            {
+                Take();
+                contracts.Add(TypeToken());
+            }
+            return contracts;
+        }
         while (Current.Text != "")
         {
-            var declarationDocs = Documentation("fn", "async", "type", "interface", "service", "resource", "actor", "extend");
+            var declarationDocs = Documentation("fn", "async", "type", "interface", "resource", "actor", "extend");
             if (Current.Text == "actor")
             {
                 Take();
@@ -1708,21 +1723,23 @@ public sealed class Parser(IReadOnlyList<Token> tokens, string path = "<source>"
                 Take();
                 var resourceName = DeclaredTypeIdentifier();
                 var dependencies = Current.Text == "(" ? TypedParameters() : Array.Empty<ParameterSyntax>();
+                var resourceInterfaces = Current.Text == ":" ? ImplementedInterfaces() : Array.Empty<Token>();
                 Expect("{");
-                var methods = new List<ServiceMethodSyntax>();
+                var methods = new List<ImplementationMethodSyntax>();
                 while (Current.Text is not ("}" or ""))
                 {
                     var methodDocs = Documentation("async", "<method>");
                     var isAsyncMethod = Current.Text == "async";
                     if (isAsyncMethod) Take();
                     var methodName = Identifier();
-                    var resourceParameters = ServiceParameters();
+                    var resourceParameters = ImplementationParameters();
                     Expect(":");
                     var returnType = TypeToken();
                     methods.Add(new(methodName, resourceParameters, returnType, isAsyncMethod, Block()) { DocumentationComments = methodDocs });
                 }
                 Expect("}");
-                resources.Add(new(resourceName, dependencies, methods) { DocumentationComments = declarationDocs });
+                resources.Add(new(resourceName, dependencies, methods)
+                    { DocumentationComments = declarationDocs, Interfaces = resourceInterfaces });
                 continue;
             }
             if (Current.Text == "interface")
@@ -1750,39 +1767,45 @@ public sealed class Parser(IReadOnlyList<Token> tokens, string path = "<source>"
                 interfaces.Add(new(interfaceName, methods) { DocumentationComments = declarationDocs });
                 continue;
             }
-            if (Current.Text == "service")
-            {
-                Take();
-                var serviceName = DeclaredTypeIdentifier();
-                var dependencies = Current.Text == "(" ? TypedParameters() : Array.Empty<ParameterSyntax>();
-                Expect(":");
-                var contracts = new List<Token>();
-                do
-                {
-                    contracts.Add(TypeToken());
-                    if (Current.Text != ",") break;
-                    Take();
-                } while (true);
-                Expect("{");
-                var methods = new List<ServiceMethodSyntax>();
-                while (Current.Text is not ("}" or ""))
-                {
-                    var methodDocs = Documentation("async", "<method>");
-                    var isAsyncMethod = Current.Text == "async";
-                    if (isAsyncMethod) Take();
-                    var methodName = Identifier();
-                    var methodParameters = ServiceParameters();
-                    Token? returnType = null;
-                    if (Current.Text == ":") { Take(); returnType = TypeToken(); }
-                    methods.Add(new(methodName, methodParameters, returnType, isAsyncMethod, Block()) { DocumentationComments = methodDocs });
-                }
-                Expect("}");
-                services.Add(new(serviceName, dependencies, contracts, methods) { DocumentationComments = declarationDocs });
-                continue;
-            }
             if (Current.Text == "type")
             {
-                Take(); var recordName = DeclaredTypeIdentifier(); var typeParameters = TypeParameters(); Expect("{");
+                Take(); var recordName = DeclaredTypeIdentifier(); var typeParameters = TypeParameters();
+                if (Current.Text == ":")
+                {
+                    if (typeParameters.Count != 0) throw Error("Interface implementation types cannot be generic.");
+                    var contracts = ImplementedInterfaces();
+                    Expect("{");
+                    var providerFields = new List<ParameterSyntax>();
+                    var methods = new List<ImplementationMethodSyntax>();
+                    while (Current.Text is not ("}" or ""))
+                    {
+                        var memberDocs = Documentation("fn", "async", "<method>");
+                        if (Current.Text is "fn" or "async")
+                        {
+                            var isAsyncMethod = Current.Text == "async";
+                            if (isAsyncMethod) Take();
+                            Expect("fn");
+                            var methodName = Identifier();
+                            var methodParameters = ImplementationParameters();
+                            Token? returnType = null;
+                            if (Current.Text == ":") { Take(); returnType = TypeToken(); }
+                            methods.Add(new(methodName, methodParameters, returnType, isAsyncMethod, Block())
+                                { DocumentationComments = memberDocs });
+                            continue;
+                        }
+                        var fieldName = Identifier();
+                        Expect(":");
+                        var fieldType = TypeToken();
+                        var fieldEnd = tokens[position - 1];
+                        providerFields.Add(new(fieldName, fieldType));
+                        if (Current.Text != "}" && Current.Span.Line == fieldEnd.Span.Line)
+                            throw Error("Expected a newline after an interface implementation field.");
+                    }
+                    Expect("}");
+                    implementations.Add(new(recordName, providerFields, contracts, methods) { DocumentationComments = declarationDocs });
+                    continue;
+                }
+                Expect("{");
                 if (Current.Text == "|")
                 {
                     var cases = new List<UnionCaseSyntax>();
@@ -1854,8 +1877,8 @@ public sealed class Parser(IReadOnlyList<Token> tokens, string path = "<source>"
                 throw new SourceError(new("DS2002", path, missing.Token.Span, "A reachable int result is required."));
             functions.Add(new(function, type, body.Result.Token) { Expression = body.Result, Body = body, DocumentationComments = declarationDocs, TypeParameters = functionTypeParameters, Parameters = parameters.Count == 0 ? Array.Empty<ParameterSyntax>() : parameters, Bindings = body.Bindings, InferReturnType = inferReturnType, IsAsync = isAsync });
         }
-        if (functions.Count == 0 && records.Count == 0 && unions.Count == 0 && interfaces.Count == 0 && services.Count == 0 && resources.Count == 0 && actors.Count == 0 && extensions.Count == 0) throw Error("Expected at least one declaration.");
-        return new(name, functions) { DocumentationComments = moduleDocs, Records = records, Unions = unions, Interfaces = interfaces, Services = services, Resources = resources, Actors = actors, Extensions = extensions, Imports = imports };
+        if (functions.Count == 0 && records.Count == 0 && unions.Count == 0 && interfaces.Count == 0 && implementations.Count == 0 && resources.Count == 0 && actors.Count == 0 && extensions.Count == 0) throw Error("Expected at least one declaration.");
+        return new(name, functions) { DocumentationComments = moduleDocs, Records = records, Unions = unions, Interfaces = interfaces, Implementations = implementations, Resources = resources, Actors = actors, Extensions = extensions, Imports = imports };
     }
 }
 
@@ -1900,17 +1923,17 @@ public static class Binder
     public static BoundModule Bind(ModuleSyntax syntax, string path = "<source>")
     {
         void Fail(string code, Token token, string message) => throw new SourceError(new(code, token.OriginPath ?? path, token.Span, message));
-        // Resource declarations are private nominal capabilities, lowered to
-        // service machinery only after their source-level ownership is checked.
+        // A resource's private contract records its own operations. Explicit
+        // interfaces add checked dispatch without exposing the owned handle.
         var resourceNames = new HashSet<string>(StringComparer.Ordinal);
         var resourceDeclarations = syntax.Resources.GroupBy(item => item.Name.Text, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
         var resourceInterfaces = new List<InterfaceDeclarationSyntax>();
         var resourceContracts = new Dictionary<string, string>(StringComparer.Ordinal);
         var privateResourceContracts = new HashSet<string>(StringComparer.Ordinal);
-        var resourceServices = new List<ServiceDeclarationSyntax>();
+        var scopedResourceImplementations = new List<ProviderTypeSyntax>();
         var occupiedTypes = syntax.Records.Select(item => item.Name.Text).Concat(syntax.Unions.Select(item => item.Name.Text))
-            .Concat(syntax.Interfaces.Select(item => item.Name.Text)).Concat(syntax.Services.Select(item => item.Name.Text))
+            .Concat(syntax.Interfaces.Select(item => item.Name.Text)).Concat(syntax.Implementations.Select(item => item.Name.Text))
             .Concat(syntax.Resources.Select(item => item.Name.Text)).Concat(syntax.Actors.Select(item => item.Name.Text)).ToHashSet(StringComparer.Ordinal);
         var resourceIndex = 0;
         foreach (var resource in syntax.Resources)
@@ -1936,10 +1959,11 @@ public static class Binder
                 method.Parameters.Select(parameter => new ParameterSyntax(parameter.Name, parameter.Type!)).ToArray(),
                 method.ReturnType!, method.IsAsync)).ToArray();
             resourceInterfaces.Add(new(contractToken, methods));
-            resourceServices.Add(new(resource.Name, resource.Dependencies, new[] { contractToken }, resource.Methods));
+            scopedResourceImplementations.Add(new(resource.Name, resource.Dependencies,
+                resource.Interfaces.Append(contractToken).ToArray(), resource.Methods));
         }
         syntax = syntax with { Interfaces = syntax.Interfaces.Concat(resourceInterfaces).ToArray(),
-            Services = syntax.Services.Concat(resourceServices).ToArray() };
+            Implementations = syntax.Implementations.Concat(scopedResourceImplementations).ToArray() };
         // Give every declared type parameter a distinct internal identity. The
         // lexer cannot produce '$', so these symbols cannot capture a source
         // type, even when a type parameter shadows a nominal type or Unit.
@@ -1968,7 +1992,7 @@ public static class Binder
         var taskUsed = syntax.Functions.Any(function => function.IsAsync) || syntax.Actors.Count > 0;
         bool UserType(string name) => syntax.Records.Any(record => record.Name.Text == name) ||
             syntax.Unions.Any(union => union.Name.Text == name) || syntax.Interfaces.Any(item => item.Name.Text == name) ||
-            syntax.Services.Any(item => item.Name.Text == name) || syntax.Actors.Any(item => item.Name.Text == name);
+            syntax.Implementations.Any(item => item.Name.Text == name) || syntax.Actors.Any(item => item.Name.Text == name);
         var userResultType = UserType("Result");
         var userOptionType = UserType("Option");
         var userValueErrorType = UserType("ValueError");
@@ -2097,7 +2121,7 @@ public static class Binder
                 ReturnType = ScopedType(method.ReturnType, noTypeScope)
             }).ToArray()
         }).ToArray();
-        var scopedServices = syntax.Services.Select(item => item with
+        var scopedImplementations = syntax.Implementations.Select(item => item with
         {
             Dependencies = item.Dependencies.Select(parameter => parameter with { Type = ScopedType(parameter.Type, noTypeScope) }).ToArray(),
             Methods = item.Methods.Select(method => method with
@@ -2173,7 +2197,7 @@ public static class Binder
             !scopedFunctions.Any(other => other.Name.Text == "Dispatch") &&
             !scopedRecords.Any(item => item.Name.Text == "Dispatch") && !scopedUnions.Any(item => item.Name.Text == "Dispatch") &&
             !scopedUnions.Any(item => item.Cases.Any(unionCase => unionCase.Name.Text == "Dispatch")) &&
-            !scopedInterfaces.Any(item => item.Name.Text == "Dispatch") && !scopedServices.Any(item => item.Name.Text == "Dispatch") &&
+            !scopedInterfaces.Any(item => item.Name.Text == "Dispatch") && !scopedImplementations.Any(item => item.Name.Text == "Dispatch") &&
             !scopedActors.Any(item => item.Name.Text == "Dispatch")
                 ? function with { ReturnType = function.ReturnType with { Text = dispatchSite.TypeArguments.Count == 0 ? publicationReceiptSymbol : invocationReceiptSymbol }, InferReturnType = false }
                 : function).ToArray();
@@ -2206,7 +2230,7 @@ public static class Binder
                 relayChanged = true;
             }
         } while (relayChanged);
-        syntax = syntax with { Records = scopedRecords, Unions = scopedUnions, Functions = normalizedFunctions, Interfaces = scopedInterfaces, Services = scopedServices, Actors = scopedActors };
+        syntax = syntax with { Records = scopedRecords, Unions = scopedUnions, Functions = normalizedFunctions, Interfaces = scopedInterfaces, Implementations = scopedImplementations, Actors = scopedActors };
         string DisplayType(string type, bool labelParameters = false)
         {
             if (!GenericTypes.TryParse(type, out var shape)) return type;
@@ -2253,14 +2277,14 @@ public static class Binder
         foreach (var item in syntax.Interfaces)
             if (!interfaces.TryAdd(item.Name.Text, item) || records.ContainsKey(item.Name.Text) || unions.ContainsKey(item.Name.Text))
                 Fail("DS2015", item.Name, "Duplicate interface or type declaration.");
-        var services = new Dictionary<string, ServiceDeclarationSyntax>(StringComparer.Ordinal);
-        foreach (var item in syntax.Services)
-            if (!services.TryAdd(item.Name.Text, item) || interfaces.ContainsKey(item.Name.Text) || records.ContainsKey(item.Name.Text) || unions.ContainsKey(item.Name.Text))
-                Fail("DS2015", item.Name, "Duplicate service or type declaration.");
+        var implementations = new Dictionary<string, ProviderTypeSyntax>(StringComparer.Ordinal);
+        foreach (var item in syntax.Implementations)
+            if (!implementations.TryAdd(item.Name.Text, item) || interfaces.ContainsKey(item.Name.Text) || records.ContainsKey(item.Name.Text) || unions.ContainsKey(item.Name.Text))
+                Fail("DS2015", item.Name, "Duplicate provider or type declaration.");
         var actors = new Dictionary<string, ActorDeclarationSyntax>(StringComparer.Ordinal);
         foreach (var actor in syntax.Actors)
             if (actor.Name.Text == "Unit" || !actors.TryAdd(actor.Name.Text, actor) || records.ContainsKey(actor.Name.Text) || unions.ContainsKey(actor.Name.Text) ||
-                interfaces.ContainsKey(actor.Name.Text) || services.ContainsKey(actor.Name.Text) ||
+                interfaces.ContainsKey(actor.Name.Text) || implementations.ContainsKey(actor.Name.Text) ||
                 syntax.Functions.Any(function => function.Name.Text == actor.Name.Text))
                 Fail("DS2042", actor.Name, "Duplicate actor or conflicting declaration.");
         bool IsNullable(string type) => type.EndsWith("?", StringComparison.Ordinal);
@@ -2275,8 +2299,8 @@ public static class Binder
         foreach (var union in syntax.Unions) arities.Add(union.Name.Text, union.TypeParameters.Count);
         foreach (var item in interfaces.Values)
             if (!arities.TryAdd(item.Name.Text, 0)) Fail("DS2015", item.Name, "Reserved interface type name.");
-        foreach (var item in services.Values)
-            if (!arities.TryAdd(item.Name.Text, 0)) Fail("DS2015", item.Name, "Reserved service type name.");
+        foreach (var item in implementations.Values)
+            if (!arities.TryAdd(item.Name.Text, 0)) Fail("DS2015", item.Name, "Reserved provider type name.");
         var emptyParameters = new HashSet<string>(StringComparer.Ordinal);
         HashSet<string> Parameters(IReadOnlyList<Token> parameters)
         {
@@ -2321,9 +2345,9 @@ public static class Binder
             bool ExecutionTypesOnly(TypeShape value)
             {
                 bool ContainsTask(TypeShape item) => item.Name == taskSymbol || item.Arguments.Any(ContainsTask);
-                bool ContainsCapability(TypeShape item) => interfaces.ContainsKey(item.Name) || services.ContainsKey(item.Name) || item.Arguments.Any(ContainsCapability);
+                bool ContainsCapability(TypeShape item) => interfaces.ContainsKey(item.Name) || implementations.ContainsKey(item.Name) || item.Arguments.Any(ContainsCapability);
                 if (resourceNames.Contains(value.Name) || privateResourceContracts.Contains(value.Name)) return false;
-                if ((interfaces.ContainsKey(value.Name) || services.ContainsKey(value.Name)) && value.IsNullable) return false;
+                if ((interfaces.ContainsKey(value.Name) || implementations.ContainsKey(value.Name)) && value.IsNullable) return false;
                 if (!value.IsFunction && value.Name != taskSymbol &&
                     value.Arguments.Any(argument => argument.ContainsFunction || ContainsTask(argument) || ContainsCapability(argument))) return false;
                 if ((value.Name == mapSymbol || value.Name == setSymbol) &&
@@ -2335,7 +2359,7 @@ public static class Binder
         bool IsBuilder(TypeShape shape) => shape.Name == mutableListSymbol || shape.Name == mutableMapSymbol;
         bool ContainsBuilder(TypeShape shape) => IsBuilder(shape) || shape.Arguments.Any(ContainsBuilder);
         bool ContainsTask(TypeShape shape) => shape.Name == taskSymbol || shape.Arguments.Any(ContainsTask);
-        bool ContainsCapability(TypeShape shape) => interfaces.ContainsKey(shape.Name) || services.ContainsKey(shape.Name) || shape.Arguments.Any(ContainsCapability);
+        bool ContainsCapability(TypeShape shape) => interfaces.ContainsKey(shape.Name) || implementations.ContainsKey(shape.Name) || shape.Arguments.Any(ContainsCapability);
         bool ContainsReceipt(TypeShape shape) => shape.Name == invocationReceiptSymbol || shape.Name == publicationReceiptSymbol || shape.Arguments.Any(ContainsReceipt);
         bool DataType(string type) => GenericTypes.TryParse(type, out var shape) && !shape.ContainsFunction && !ContainsBuilder(shape) && !ContainsTask(shape) && !ContainsCapability(shape) && !ContainsReceipt(shape);
         // Resource-bearing Results are affine transfer envelopes, never normal
@@ -2360,7 +2384,7 @@ public static class Binder
         // A callable's signature can mention an interface without holding an
         // interface value. Its own captures/partials are checked separately.
         bool RetainsCapability(TypeShape shape) => !shape.IsFunction &&
-            (interfaces.ContainsKey(shape.Name) || services.ContainsKey(shape.Name) || shape.Arguments.Any(RetainsCapability));
+            (interfaces.ContainsKey(shape.Name) || implementations.ContainsKey(shape.Name) || shape.Arguments.Any(RetainsCapability));
         bool CapabilityType(string type) => GenericTypes.TryParse(type, out var shape) && RetainsCapability(shape);
         string CallableResult(FunctionSyntax function) => function.IsAsync ? taskSymbol + "<" + function.ReturnType.Text + ">" : function.ReturnType.Text;
         foreach (var record in syntax.Records)
@@ -2393,7 +2417,7 @@ public static class Binder
         }
         // Methods are checked by the same function binder as ordinary bodies.
         // Explicit dependencies become leading synthetic parameters; the
-        // emitter's service wrappers supply each instance's own values.
+        // emitter's provider wrappers supply each instance's own values.
         var interfaceMethods = new Dictionary<string, Dictionary<string, InterfaceMethodSyntax>>(StringComparer.Ordinal);
         foreach (var item in syntax.Interfaces)
         {
@@ -2413,8 +2437,8 @@ public static class Binder
             }
             interfaceMethods.Add(item.Name.Text, methods);
         }
-        var serviceMethods = new Dictionary<string, Dictionary<string, InterfaceMethodSyntax>>(StringComparer.Ordinal);
-        var boundServiceDeclarations = new List<BoundServiceDeclaration>();
+        var implementationMethods = new Dictionary<string, Dictionary<string, InterfaceMethodSyntax>>(StringComparer.Ordinal);
+        var boundImplementations = new List<BoundInterfaceImplementation>();
         var syntheticFunctions = new List<FunctionSyntax>();
         var occupiedNames = new HashSet<string>(StringComparer.Ordinal);
         void CollectOccupied(object? node)
@@ -2436,7 +2460,7 @@ public static class Binder
             while (!occupiedNames.Add(name));
             return name;
         }
-        // Check every default body even when no service selects it. The
+        // Check every default body even when no provider selects it. The
         // implicit receiver is a capability, so the ordinary closure and
         // partial-application escape checks also apply to calls through it.
         var defaultBodies = new Dictionary<(string Interface, string Method), string>();
@@ -2459,24 +2483,31 @@ public static class Binder
             defaultBodies.Add((item.Name.Text, method.Name.Text), syntheticName);
             defaultReceivers.Add(syntheticName, (receiver, item.Name.Text));
         }
-        foreach (var service in syntax.Services)
+        foreach (var provider in syntax.Implementations)
         {
-            if (service.Interfaces.Count == 0) Fail("DS2040", service.Name, "A service must implement an interface.");
-            if (!resourceNames.Contains(service.Name.Text) && service.Interfaces.Any(item => privateResourceContracts.Contains(item.Text)))
-                Fail("DS2041", service.Name, "Resource contracts are not source-visible.");
-            if (resourceNames.Contains(service.Name.Text))
-                foreach (var operation in service.Methods)
-                    if (operation.ReturnType is null || !DataType(operation.ReturnType.Text))
-                        Fail("DS2041", operation.Name, "A resource operation must return immutable data.");
+            if (provider.Interfaces.Count == 0) Fail("DS2040", provider.Name, "A provider must implement an interface.");
+            var isResource = resourceNames.Contains(provider.Name.Text);
+            // Only the lowering step may add a resource's own private contract.
+            if (provider.Interfaces.Any(item => privateResourceContracts.Contains(item.Text) &&
+                (!isResource || item.Text != resourceContracts[provider.Name.Text])) ||
+                isResource && provider.Interfaces.Count(item => item.Text == resourceContracts[provider.Name.Text]) != 1)
+                Fail("DS2041", provider.Name, "Resource contracts are not source-visible.");
             var implemented = new HashSet<string>(StringComparer.Ordinal);
             var required = new Dictionary<string, InterfaceMethodSyntax>(StringComparer.Ordinal);
             var declarations = new Dictionary<string, List<(string Interface, InterfaceMethodSyntax Method)>>(StringComparer.Ordinal);
-            foreach (var iface in service.Interfaces)
+            foreach (var iface in provider.Interfaces)
             {
                 if (!implemented.Add(iface.Text)) Fail("DS2040", iface, "Duplicate implemented interface.");
                 if (!interfaceMethods.TryGetValue(iface.Text, out var methods)) Fail("DS2040", iface, "Unknown implemented interface.");
                 foreach (var method in methods!.Values)
                 {
+                    if (isResource && !privateResourceContracts.Contains(iface.Text))
+                    {
+                        if (method.Name.Text == "release")
+                            Fail("DS2041", iface, "An interface cannot supply a resource's cleanup operation.");
+                        if (!DataType(method.ReturnType.Text) && !OwnedTransfer(method.ReturnType.Text))
+                            Fail("DS2041", iface, "A scoped interface method must return immutable data or transfer an owned resource.");
+                    }
                     if (required.TryGetValue(method.Name.Text, out var prior) &&
                         (prior.IsAsync != method.IsAsync || prior.ReturnType.Text != method.ReturnType.Text ||
                          !prior.Parameters.Select(p => p.Type.Text).SequenceEqual(method.Parameters.Select(p => p.Type.Text))))
@@ -2487,20 +2518,28 @@ public static class Binder
                     candidates.Add((iface.Text, method));
                 }
             }
+            if (isResource)
+                foreach (var operation in provider.Methods)
+                    if (operation.ReturnType is null || !DataType(operation.ReturnType.Text) &&
+                        (!OwnedTransfer(operation.ReturnType.Text) ||
+                         !declarations[operation.Name.Text].Any(candidate => !privateResourceContracts.Contains(candidate.Interface))))
+                        Fail("DS2041", operation.Name, "Resource operations must return immutable data or implement a checked owned factory contract.");
             var dependencyNames = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var dependency in service.Dependencies)
+            foreach (var dependency in provider.Dependencies)
             {
-                if (!dependencyNames.Add(dependency.Name.Text)) Fail("DS2040", dependency.Name, "Duplicate service dependency.");
-                if (required.ContainsKey(dependency.Name.Text)) Fail("DS2040", dependency.Name, "A dependency cannot share a service method name.");
-                if (!SupportedType(dependency.Type.Text) || (!DataType(dependency.Type.Text) &&
-                    !interfaces.ContainsKey(dependency.Type.Text) && !services.ContainsKey(dependency.Type.Text)))
-                    Fail("DS2040", dependency.Type, "Dependencies require immutable data or a service or interface reference.");
+                if (!dependencyNames.Add(dependency.Name.Text)) Fail("DS2040", dependency.Name, "Duplicate provider dependency.");
+                if (required.ContainsKey(dependency.Name.Text)) Fail("DS2040", dependency.Name, "A dependency cannot share a provider method name.");
+                if (!SupportedType(dependency.Type.Text) || !DataType(dependency.Type.Text) &&
+                    (!isResource || !interfaces.ContainsKey(dependency.Type.Text) && !implementations.ContainsKey(dependency.Type.Text)))
+                    Fail("DS2040", dependency.Type, isResource
+                        ? "Resource dependencies require immutable data or an ordinary interface implementation."
+                        : "Interface implementation fields require immutable data.");
             }
-            var implementations = new HashSet<string>(StringComparer.Ordinal);
-            var boundMethods = new List<BoundServiceMethod>();
-            foreach (var method in service.Methods)
+            var implementedMethods = new HashSet<string>(StringComparer.Ordinal);
+            var boundMethods = new List<BoundImplementationMethod>();
+            foreach (var method in provider.Methods)
             {
-                if (!implementations.Add(method.Name.Text)) Fail("DS2040", method.Name, "Duplicate service method.");
+                if (!implementedMethods.Add(method.Name.Text)) Fail("DS2040", method.Name, "Duplicate provider method.");
                 if (!required.TryGetValue(method.Name.Text, out var contract)) Fail("DS2040", method.Name, "Service method does not implement an interface method.");
                 if (method.Parameters.Count != contract!.Parameters.Count) Fail("DS2040", method.Name, "Service method parameter count does not match the interface.");
                 if (method.IsAsync && !contract.IsAsync) Fail("DS2040", method.Name, "Service method async marker does not match the interface.");
@@ -2511,40 +2550,40 @@ public static class Binder
                 for (var i = 0; i < method.Parameters.Count; i++)
                 {
                     var parameter = method.Parameters[i];
-                    if (!names.Add(parameter.Name.Text)) Fail("DS2040", parameter.Name, "Duplicate or shadowed service method parameter.");
+                    if (!names.Add(parameter.Name.Text)) Fail("DS2040", parameter.Name, "Duplicate or shadowed provider method parameter.");
                     if (parameter.Type is not null && parameter.Type.Text != contract.Parameters[i].Type.Text)
                         Fail("DS2040", parameter.Type, "Service parameter type does not match the interface.");
                     methodParameters.Add(new ParameterSyntax(parameter.Name, contract.Parameters[i].Type));
                 }
-                var syntheticName = FreshSynthetic("__dsharp_service_body_");
+                var syntheticName = FreshSynthetic("__dsharp_implementation_body_");
                 var synthetic = new FunctionSyntax(method.Name with { Text = syntheticName }, contract.ReturnType, method.Body.Result.Token)
                 {
-                    Parameters = service.Dependencies.Concat(methodParameters).ToArray(),
+                    Parameters = provider.Dependencies.Concat(methodParameters).ToArray(),
                     Body = method.Body, Expression = method.Body.Result, Bindings = method.Body.Bindings,
                     IsAsync = contract.IsAsync
                 };
                 functionTypeScopes.Add(syntheticName, noTypeScope);
                 syntheticFunctions.Add(synthetic);
-                boundMethods.Add(new BoundServiceMethod(method.Name.Text, syntheticName,
+                boundMethods.Add(new BoundImplementationMethod(method.Name.Text, syntheticName,
                     contract.Parameters.Select(parameter => parameter.Type.Text).ToArray(), contract.ReturnType.Text, contract.IsAsync)
                     { IsOwnedFactory = OwnedTransfer(contract.ReturnType.Text) });
             }
             foreach (var (name, candidates) in declarations)
             {
-                if (implementations.Contains(name)) continue;
+                if (implementedMethods.Contains(name)) continue;
                 if (candidates.Count(candidate => candidate.Method.Body is not null) > 1)
-                    Fail("DS2040", service.Name, "Conflicting interface defaults require an explicit service implementation.");
+                    Fail("DS2040", provider.Name, "Conflicting interface defaults require an explicit provider implementation.");
                 if (candidates.Any(candidate => candidate.Method.Body is null))
-                    Fail("DS2040", service.Name, "A required interface method is missing.");
+                    Fail("DS2040", provider.Name, "A required interface method is missing.");
                 var selected = candidates[0];
                 var method = selected.Method;
-                boundMethods.Add(new BoundServiceMethod(name, defaultBodies[(selected.Interface, name)],
+                boundMethods.Add(new BoundImplementationMethod(name, defaultBodies[(selected.Interface, name)],
                     method.Parameters.Select(parameter => parameter.Type.Text).ToArray(), method.ReturnType.Text, method.IsAsync)
                     { DefaultInterface = selected.Interface, IsOwnedFactory = OwnedTransfer(method.ReturnType.Text) });
             }
-            serviceMethods.Add(service.Name.Text, required);
-            boundServiceDeclarations.Add(new BoundServiceDeclaration(service.Name.Text,
-                service.Dependencies.Select(parameter => parameter.Type.Text).ToArray(), service.Interfaces.Select(iface => iface.Text).ToArray(), boundMethods));
+            implementationMethods.Add(provider.Name.Text, required);
+            boundImplementations.Add(new BoundInterfaceImplementation(provider.Name.Text,
+                provider.Dependencies.Select(parameter => parameter.Type.Text).ToArray(), provider.Interfaces.Select(iface => iface.Text).ToArray(), boundMethods));
         }
         // Trigger contracts intentionally admit only a structurally checked subset. Check
         // instantiated members, including unused generic arguments, rather than
@@ -2721,7 +2760,7 @@ public static class Binder
                 Fail("DS2041", function.Name, "A receipt relay cannot carry a capability or execution value across acceptance.");
             if (function.IsAsync && function.InferReturnType) Fail("DS2027", function.Name, "Async functions require an explicit logical result type.");
             if (!signatures.TryAdd(function.Name.Text, function)) Fail("DS2001", function.Name, "Duplicate function declaration.");
-            if (services.ContainsKey(function.Name.Text)) Fail("DS2001", function.Name, "A function and service constructor cannot share a name.");
+            if (implementations.ContainsKey(function.Name.Text)) Fail("DS2001", function.Name, "A function and provider constructor cannot share a name.");
             if (records.TryGetValue(function.Name.Text, out var conflictingRecord))
                 Fail("DS2015", function.Name.Span.Start > conflictingRecord.Name.Span.Start ? function.Name : conflictingRecord.Name,
                     "A function and record constructor cannot share a name.");
@@ -2842,13 +2881,13 @@ public static class Binder
             }
         }
         foreach (var unionCase in standardResult.Cases)
-            if (!cases.ContainsKey(unionCase.Name.Text) && !signatures.ContainsKey(unionCase.Name.Text) && !records.ContainsKey(unionCase.Name.Text) && !services.ContainsKey(unionCase.Name.Text))
+            if (!cases.ContainsKey(unionCase.Name.Text) && !signatures.ContainsKey(unionCase.Name.Text) && !records.ContainsKey(unionCase.Name.Text) && !implementations.ContainsKey(unionCase.Name.Text))
                 cases.Add(unionCase.Name.Text, new() { (standardResult, unionCase) });
         foreach (var unionCase in standardOption.Cases)
-            if (!cases.ContainsKey(unionCase.Name.Text) && !signatures.ContainsKey(unionCase.Name.Text) && !records.ContainsKey(unionCase.Name.Text) && !services.ContainsKey(unionCase.Name.Text))
+            if (!cases.ContainsKey(unionCase.Name.Text) && !signatures.ContainsKey(unionCase.Name.Text) && !records.ContainsKey(unionCase.Name.Text) && !implementations.ContainsKey(unionCase.Name.Text))
                 cases.Add(unionCase.Name.Text, new() { (standardOption, unionCase) });
         foreach (var unionCase in standardValueError.Cases)
-            if (!cases.ContainsKey(unionCase.Name.Text) && !signatures.ContainsKey(unionCase.Name.Text) && !records.ContainsKey(unionCase.Name.Text) && !services.ContainsKey(unionCase.Name.Text))
+            if (!cases.ContainsKey(unionCase.Name.Text) && !signatures.ContainsKey(unionCase.Name.Text) && !records.ContainsKey(unionCase.Name.Text) && !implementations.ContainsKey(unionCase.Name.Text))
                 cases.Add(unionCase.Name.Text, new() { (standardValueError, unionCase) });
         // Read the shipped D# source and register its declarations as ordinary
         // prelude functions. Source declarations and locals retain precedence;
@@ -2902,7 +2941,7 @@ public static class Binder
             var helperName = sourceName;
             // This implementation is a compiler-private overload, not a new
             // source-level name. Pick an identity absent from all source tokens.
-            if (resultOverloadSources.ContainsKey(sourceName) || signatures.ContainsKey(helperName) || cases.ContainsKey(helperName) || records.ContainsKey(helperName) || unions.ContainsKey(helperName) || services.ContainsKey(helperName))
+            if (resultOverloadSources.ContainsKey(sourceName) || signatures.ContainsKey(helperName) || cases.ContainsKey(helperName) || records.ContainsKey(helperName) || unions.ContainsKey(helperName) || implementations.ContainsKey(helperName))
             {
                 helperName = "__dsharp_prelude_" + sourceName;
                 while (!reservedPreludeNames.Add(helperName)) helperName += "_";
@@ -3169,12 +3208,14 @@ public static class Binder
                 if (expression is FieldAccessSyntax fieldAccess)
                     return StaticRecordField(fieldAccess.Receiver, fieldAccess.Field.Text, names, false);
                 if (expression is ListSyntax) return unknownListType;
+                if (expression is RecordConstructionSyntax capability && implementations.ContainsKey(capability.Name.Text) &&
+                    !resourceNames.Contains(capability.Name.Text)) return capability.Name.Text;
                 if (expression is RecordConstructionSyntax record && records.TryGetValue(record.Name.Text, out var declaration) &&
                     declaration.TypeParameters.Count == 0 && !names.Contains(record.Name.Text) &&
                     !functionTypeScopes[source.Name.Text].ContainsKey(record.Name.Text) && !cases.ContainsKey(record.Name.Text)) return record.Name.Text;
                 if (expression is CallSyntax constructor && !names.Contains(constructor.Name.Text) &&
                     !functionTypeScopes[source.Name.Text].ContainsKey(constructor.Name.Text) &&
-                    services.ContainsKey(constructor.Name.Text)) return constructor.Name.Text;
+                    implementations.ContainsKey(constructor.Name.Text)) return constructor.Name.Text;
                 if (expression is IfSyntax conditionalBranch && conditionalBranch.HasElse &&
                     conditionalBranch.Then.Statements.Count == 0 && conditionalBranch.Else.Statements.Count == 0 &&
                     conditionalBranch.Then.Bindings.Count == 0 && conditionalBranch.Else.Bindings.Count == 0)
@@ -3185,7 +3226,7 @@ public static class Binder
                 }
                 if (expression is CallSyntax call && !names.Contains(call.Name.Text) &&
                     !IsImplicitDefault(call.Name.Text) && !cases.ContainsKey(DependencyName(call.Name.Text, names)) &&
-                    !services.ContainsKey(call.Name.Text) && call.TypeArguments.Count == 0 &&
+                    !implementations.ContainsKey(call.Name.Text) && call.TypeArguments.Count == 0 &&
                     signatures.TryGetValue(DependencyName(call.Name.Text, names), out var target) &&
                     !target.InferReturnType && target.TypeParameters.Count == 0 && call.Arguments.Count == target.Parameters.Count)
                     return CallableResult(target);
@@ -3193,14 +3234,14 @@ public static class Binder
                     qualifier.Value.Text == "Map" && !userMapType && !names.Contains("Map") &&
                     !functionTypeScopes[source.Name.Text].ContainsKey("Map") && !signatures.ContainsKey("Map") &&
                     !cases.ContainsKey("Map") && !records.ContainsKey("Map") && !unions.ContainsKey("Map") &&
-                    !interfaces.ContainsKey("Map") && !services.ContainsKey("Map") && factory.TypeArguments.Count == 2)
+                    !interfaces.ContainsKey("Map") && !implementations.ContainsKey("Map") && factory.TypeArguments.Count == 2)
                     return mapSymbol + "<" + string.Join(",", factory.TypeArguments.Select(type =>
                         ScopedType(type, functionTypeScopes[source.Name.Text]).Text)) + ">";
                 if (expression is MemberCallSyntax { Receiver: ValueSyntax setQualifier } setFactory &&
                     setQualifier.Value.Text == "Set" && !userSetType && !names.Contains("Set") &&
                     !functionTypeScopes[source.Name.Text].ContainsKey("Set") && !signatures.ContainsKey("Set") &&
                     !cases.ContainsKey("Set") && !records.ContainsKey("Set") && !unions.ContainsKey("Set") &&
-                    !interfaces.ContainsKey("Set") && !services.ContainsKey("Set") &&
+                    !interfaces.ContainsKey("Set") && !implementations.ContainsKey("Set") &&
                     (setFactory.Member.Text == "empty" && setFactory.Arguments.Count == 0 && setFactory.TypeArguments.Count == 1 ||
                      setFactory.Member.Text == "from" && setFactory.Arguments.Count == 1 && setFactory.TypeArguments.Count <= 1))
                     return setFactory.TypeArguments.Count == 1
@@ -3243,7 +3284,7 @@ public static class Binder
             bool CapabilityFact(string? type)
             {
                 if (type is null || !GenericTypes.TryParse(type, out var shape)) return false;
-                bool CapabilityShape(TypeShape value) => interfaces.ContainsKey(value.Name) || services.ContainsKey(value.Name) ||
+                bool CapabilityShape(TypeShape value) => interfaces.ContainsKey(value.Name) || implementations.ContainsKey(value.Name) ||
                     resourceNames.Contains(value.Name) || value.Arguments.Any(CapabilityShape);
                 return CapabilityShape(shape);
             }
@@ -3275,7 +3316,7 @@ public static class Binder
                 if (expression is not ValueSyntax value || names.Contains(value.Value.Text)) return false;
                 var resolved = DependencyName(value.Value.Text, names);
                 return !IsImplicitDefault(value.Value.Text) && !cases.ContainsKey(resolved) &&
-                    !services.ContainsKey(value.Value.Text) && signatures.ContainsKey(resolved);
+                    !implementations.ContainsKey(value.Value.Text) && signatures.ContainsKey(resolved);
             }
             IReadOnlyList<string> MemberArgumentExpected(string name, IReadOnlyList<string>? visible, ExpressionSyntax receiver,
                 int argumentIndex, HashSet<string> names, bool conditional = false)
@@ -3388,7 +3429,7 @@ public static class Binder
             }
             // In a one-argument fold call, the argument is the initial value,
             // not the callback. Only suppress indirect-call classification when
-            // the receiver is provably the built-in List; service and resource
+            // the receiver is provably the built-in List; provider and resource
             // methods named fold must retain the conservative inference rule.
             bool StaticallyListFoldPrefix(MemberCallSyntax member, HashSet<string> names)
             {
@@ -3609,8 +3650,8 @@ public static class Binder
                         else if (call.Name.Text == syntax.NumericByteSymbol || call.Name.Text == syntax.NumericFloatSymbol || call.Name.Text == syntax.NumericFloat32Symbol || call.Name.Text == syntax.NumericDecimalSymbol) { /* Checked standard conversion has no user body dependency. */ }
                         else if (cases.ContainsKey(DependencyName(call.Name.Text, names))) { /* A union case is not a function dependency. */ }
                         else if (signatures.ContainsKey(DependencyName(call.Name.Text, names))) AddCall(DependencyName(call.Name.Text, names));
-                        else if (services.ContainsKey(call.Name.Text) && !functionTypeScopes[source.Name.Text].ContainsKey(call.Name.Text))
-                        { /* Checked service construction has no user body call. */ }
+                        else if (implementations.ContainsKey(call.Name.Text) && !functionTypeScopes[source.Name.Text].ContainsKey(call.Name.Text))
+                        { /* Checked provider construction has no user body call. */ }
                         else if ((call.Name.Text == "MutableList" && !userMutableListType || call.Name.Text == "MutableMap" && !userMutableMapType) &&
                             !functionTypeScopes[source.Name.Text].ContainsKey(call.Name.Text) && !records.ContainsKey(call.Name.Text) && !unions.ContainsKey(call.Name.Text))
                         { /* A checked builder constructor has no function dependency. */ }
@@ -3666,7 +3707,7 @@ public static class Binder
                                 if (strictContext) indirect = true;
                             }
                             // A collection-like method name must not hide dynamic
-                            // service or scoped-resource dispatch in a callback
+                            // provider or scoped-resource dispatch in a callback
                             // or in the body of an otherwise statically known
                             // callee. The callable graph includes these bodies
                             // even when their return annotations are explicit.
@@ -4205,31 +4246,31 @@ public static class Binder
                     ownedFactories.Contains(call.Name) && signatures.TryGetValue(call.Name, out var factory) &&
                     factory.ReturnType.Text == returnType && factory.IsAsync == awaited &&
                     call.Arguments.All(argument => PureActorData(argument, allowed));
-                bool OwnedProvider(BoundServiceCall call, bool awaited, string returnType) =>
-                    call.Receiver is BoundServiceConstruction provider &&
-                    provider.Type == call.ReceiverType && services.ContainsKey(provider.Type) &&
+                bool OwnedProvider(BoundCapabilityCall call, bool awaited, string returnType) =>
+                    call.Receiver is BoundCapabilityConstruction provider &&
+                    provider.Type == call.ReceiverType && implementations.ContainsKey(provider.Type) &&
                     !resourceNames.Contains(provider.Type) && OwnedTransfer(returnType) &&
                     call.Type == (awaited ? taskSymbol + "<" + returnType + ">" : returnType) &&
                     provider.Arguments.All(argument => PureActorData(argument, allowed)) &&
                     call.Arguments.All(argument => PureActorData(argument, allowed));
                 var acquisitionAllowed = owned.Acquisition switch
                 {
-                    BoundServiceConstruction direct => direct.Type == owned.ResourceType &&
+                    BoundCapabilityConstruction direct => direct.Type == owned.ResourceType &&
                         direct.Arguments.All(argument => PureActorData(argument, allowed)),
                     BoundCall call => OwnedFactory(call, false, owned.ResourceType),
                     BoundAwait { Operand: BoundCall call } => OwnedFactory(call, true, owned.ResourceType),
-                    BoundServiceCall call => OwnedProvider(call, false, owned.ResourceType),
-                    BoundAwait { Operand: BoundServiceCall call } => OwnedProvider(call, true, owned.ResourceType),
+                    BoundCapabilityCall call => OwnedProvider(call, false, owned.ResourceType),
+                    BoundAwait { Operand: BoundCapabilityCall call } => OwnedProvider(call, true, owned.ResourceType),
                     BoundPropagation { Operand: BoundCall call } propagated when
                         propagated.Type == owned.ResourceType && OwnedResult(propagated.OperandType) =>
                         OwnedFactory(call, false, propagated.OperandType),
                     BoundPropagation { Operand: BoundAwait { Operand: BoundCall call } } propagated when
                         propagated.Type == owned.ResourceType && OwnedResult(propagated.OperandType) =>
                         OwnedFactory(call, true, propagated.OperandType),
-                    BoundPropagation { Operand: BoundServiceCall call } propagated when
+                    BoundPropagation { Operand: BoundCapabilityCall call } propagated when
                         propagated.Type == owned.ResourceType && OwnedResult(propagated.OperandType) =>
                         OwnedProvider(call, false, propagated.OperandType),
-                    BoundPropagation { Operand: BoundAwait { Operand: BoundServiceCall call } } propagated when
+                    BoundPropagation { Operand: BoundAwait { Operand: BoundCapabilityCall call } } propagated when
                         propagated.Type == owned.ResourceType && OwnedResult(propagated.OperandType) =>
                         OwnedProvider(call, true, propagated.OperandType),
                     _ => false
@@ -4244,8 +4285,8 @@ public static class Binder
                         value = propagated.Operand;
                     var call = value switch
                     {
-                        BoundServiceCall direct => direct,
-                        BoundAwait { Operand: BoundServiceCall awaited } => awaited,
+                        BoundCapabilityCall direct => direct,
+                        BoundAwait { Operand: BoundCapabilityCall awaited } => awaited,
                         _ => null
                     };
                     return call is not null && call.Receiver is BoundReference receiver &&
@@ -4362,13 +4403,14 @@ public static class Binder
             // cannot smuggle it across the lifetime boundary.
             var ownedCalls = new HashSet<CallSyntax>(ReferenceEqualityComparer.Instance);
             var ownedMemberCalls = new HashSet<MemberCallSyntax>(ReferenceEqualityComparer.Instance);
+            var scopedFactoryInitializers = new HashSet<MemberCallSyntax>(ReferenceEqualityComparer.Instance);
             var awaitedOwnedMembers = new HashSet<MemberCallSyntax>(ReferenceEqualityComparer.Instance);
             var awaitedOwnedCalls = new HashSet<CallSyntax>(ReferenceEqualityComparer.Instance);
             var ownedResultCases = new HashSet<ExpressionSyntax>(ReferenceEqualityComparer.Instance);
             var ownedPropagations = new HashSet<PropagateSyntax>(ReferenceEqualityComparer.Instance);
             bool IntrinsicCase(CallSyntax call) => (call.Name.Text is "Success" or "Error") &&
                 !locals.ContainsKey(call.Name.Text) && !signatures.ContainsKey(call.Name.Text) &&
-                !records.ContainsKey(call.Name.Text) && !services.ContainsKey(call.Name.Text) &&
+                !records.ContainsKey(call.Name.Text) && !implementations.ContainsKey(call.Name.Text) &&
                 !IsDefaultMethodName(call.Name.Text) && !IsActorMethodName(call.Name.Text) && cases.TryGetValue(call.Name.Text, out var candidates) &&
                 candidates.Count == 1 && candidates[0].Union.Name.Text == resultSymbol;
             bool IntrinsicMemberCase(MemberCallSyntax member) => member.Receiver is ValueSyntax qualifier &&
@@ -4444,9 +4486,10 @@ public static class Binder
                 ValueSyntax { Value.Text: "false" } => false,
                 _ => null
             };
-            bool ServiceConversion(string actual, string expected) => services.TryGetValue(actual, out var service) &&
-                interfaces.ContainsKey(expected) && service.Interfaces.Any(iface => iface.Text == expected);
-            bool Convertible(string actual, string expected) => actual == "<never>" || actual == expected || ServiceConversion(actual, expected) ||
+            bool ProviderConversion(string actual, string expected) => !resourceNames.Contains(actual) &&
+                implementations.TryGetValue(actual, out var provider) &&
+                interfaces.ContainsKey(expected) && provider.Interfaces.Any(iface => iface.Text == expected);
+            bool Convertible(string actual, string expected) => actual == "<never>" || actual == expected || ProviderConversion(actual, expected) ||
                 (IsNullable(expected) && (actual == "<null>" || actual == expected[..^1]));
             string? CommonType(string left, string right)
             {
@@ -4923,9 +4966,9 @@ public static class Binder
                 BoundListFoldPartial fold => fold.Type,
                 BoundBuilderFactory builder => builder.Type,
                 BoundBuilderOperation builder => builder.Type,
-                BoundServiceConstruction service => service.Type,
-                BoundServiceCall service => service.Type,
-                BoundServiceConversion service => service.Type,
+                BoundCapabilityConstruction provider => provider.Type,
+                BoundCapabilityCall provider => provider.Type,
+                BoundInterfaceConversion provider => provider.Type,
                 BoundAwait awaited => awaited.Type,
                 BoundLambda lambda => lambda.Type,
                 BoundFunctionReference reference => reference.Type,
@@ -5799,11 +5842,15 @@ public static class Binder
                         if (acquisition is not (CallSyntax or MemberCallSyntax))
                             Fail("DS2041", owned.Keyword, "Acquire a fresh resource or directly await an owned factory in the using initializer.");
                         if (owned.Acquisition is not PropagateSyntax) MarkOwnedResult(owned.Acquisition);
-                        var acquired = BindExpression(owned.Acquisition);
+                        var scopedFactory = acquisition as MemberCallSyntax;
+                        if (scopedFactory is not null) scopedFactoryInitializers.Add(scopedFactory);
+                        (BoundExpression Expression, string Type) acquired;
+                        try { acquired = BindExpression(owned.Acquisition); }
+                        finally { if (scopedFactory is not null) scopedFactoryInitializers.Remove(scopedFactory); }
                         var resourceName = acquired.Type == "<never>" ? KnownType(acquired.Expression) : acquired.Type;
                         if (resourceName is null || !resourceNames.Contains(resourceName))
                             Fail("DS2041", owned.Keyword, "A using initializer must produce an owned resource directly.");
-                        var resource = services[resourceName!];
+                        var resource = implementations[resourceName!];
                         var releaseAsync = resourceDeclarations[resource.Name.Text].Methods.Single(method => method.Name.Text == "release").IsAsync;
                         if (releaseAsync && !awaitAllowed) Fail("DS2041", owned.Keyword, "Asynchronous resource cleanup requires an async function.");
                         var beforeScope = inferenceReachable;
@@ -5898,15 +5945,41 @@ public static class Binder
                             Coerce(fallback.Expression, resultType, fallback.Type), containedType, resultType),
                             nullableLeft.Type == "<never>" || nullableLeft.Type == "<null>" && fallback.Type == "<never>" ? "<never>" : resultType);
                     case RecordConstructionSyntax construction:
+                    {
                         if (inaccessibleCaptures.Contains(construction.Name.Text)) Fail("DS2026", construction.Name, "Lambda capture is not supported.");
                         if (locals.ContainsKey(construction.Name.Text)) Fail("DS2016", construction.Name, "A local value is not a record constructor.");
                         if (functionTypeScope.ContainsKey(construction.Name.Text))
                             Fail("DS2023", construction.Name, "An unconstrained type parameter is not a record constructor.");
+                        if (implementations.TryGetValue(construction.Name.Text, out var capability) &&
+                            !resourceNames.Contains(construction.Name.Text))
+                        {
+                            var names = new HashSet<string>(StringComparer.Ordinal);
+                            var types = new List<Token>();
+                            var indices = new List<int>();
+                            foreach (var field in construction.Fields)
+                            {
+                                var index = 0;
+                                while (index < capability.Dependencies.Count &&
+                                    capability.Dependencies[index].Name.Text != field.Name.Text) index++;
+                                if (index == capability.Dependencies.Count || !names.Add(field.Name.Text))
+                                    Fail("DS2016", field.Name, "Unknown or repeated interface implementation field.");
+                                types.Add(capability.Dependencies[index].Type);
+                                indices.Add(index);
+                            }
+                            if (indices.Count != capability.Dependencies.Count)
+                                Fail("DS2016", construction.Name, "Interface implementation construction requires every field.");
+                            var resolved = BindGenericArguments(Array.Empty<Token>(), Array.Empty<Token>(), types,
+                                construction.Fields.Select(field => field.Value).ToArray(), construction.Name);
+                            var capabilityType = capability.Name.Text;
+                            return (new BoundCapabilityConstruction(capabilityType, resolved.Values) { NamedArgumentIndices = indices },
+                                resolved.Never ? "<never>" : capabilityType);
+                        }
                         if (records.ContainsKey(construction.Name.Text) && cases.ContainsKey(construction.Name.Text))
                             Fail("DS2018", construction.Name, "Ambiguous record constructor and union case.");
                         if (!records.TryGetValue(construction.Name.Text, out var record)) Fail("DS2016", construction.Name, "Unknown record type.");
                         var constructed = BindRecordFields(record!, construction.Fields, construction.Name, true, expectedResult);
                         return (new BoundRecordConstruction(constructed.Type, constructed.Fields), constructed.Never ? "<never>" : constructed.Type);
+                    }
                     case ConditionalMemberCallSyntax optionalCall:
                     {
                         var conditionalReceiver = BindExpression(optionalCall.Receiver);
@@ -5939,7 +6012,7 @@ public static class Binder
                         finally { inferenceReachable = wasReachable; locals.Remove(receiverName); }
                         var callType = called.Type == "<never>" ? KnownType(called.Expression) : called.Type;
                         if (callType is null || !SupportedType(callType, activeTypeParameters) || !DataType(callType) ||
-                            called.Expression is BoundPartial or BoundCollectionMethodPartial or BoundListFoldPartial or BoundMapSetPartial or BoundServiceCall or BoundBuilderOperation)
+                            called.Expression is BoundPartial or BoundCollectionMethodPartial or BoundListFoldPartial or BoundMapSetPartial or BoundCapabilityCall or BoundBuilderOperation)
                             Fail("DS2026", optionalCall.Member, "Conditional calls require a fully supplied synchronous immutable-value method.");
                         var liftedType = IsNullable(callType!) ? callType! : callType! + "?";
                         if (!SupportedType(liftedType, activeTypeParameters))
@@ -6313,7 +6386,7 @@ public static class Binder
                                     var methodTarget = signatures[extension.Id];
                                     var formalTypes = methodTarget.Parameters.Select(parameter => parameter.Type.Text).ToArray();
                                     if (CapabilityType(formalTypes[0]))
-                                        Fail("DS2026", access.Field, "A method value cannot capture a service or interface reference.");
+                                        Fail("DS2026", access.Field, "A method value cannot capture a provider or interface reference.");
                                     var result = CallableResult(methodTarget);
                                     var fullType = TypeShape.FunctionName + "<" + string.Join(",", formalTypes.Append(result)) + ">";
                                     if (methodTarget.IsAsync) taskUsed = true;
@@ -6519,7 +6592,7 @@ public static class Binder
                         }
                         if (call.Name.Text is "Invoke" or "Dispatch" && !signatures.ContainsKey(call.Name.Text) &&
                             !records.ContainsKey(call.Name.Text) && !unions.ContainsKey(call.Name.Text) &&
-                            !interfaces.ContainsKey(call.Name.Text) && !services.ContainsKey(call.Name.Text) &&
+                            !interfaces.ContainsKey(call.Name.Text) && !implementations.ContainsKey(call.Name.Text) &&
                             !actors.ContainsKey(call.Name.Text) && !cases.ContainsKey(call.Name.Text) &&
                             !functionTypeScope.ContainsKey(call.Name.Text))
                         {
@@ -6615,21 +6688,18 @@ public static class Binder
                                 : (new BoundActorInvocation(actorIdentity, message.Expression, inputType, actorResultType),
                                     message.Type == "<never>" ? "<never>" : taskSymbol + "<" + actorResultType + ">");
                         }
-                        if (services.TryGetValue(call.Name.Text, out var serviceConstructor))
+                        if (implementations.TryGetValue(call.Name.Text, out var implementationConstructor))
                         {
-                            if (resourceNames.Contains(call.Name.Text) && !ownedCalls.Contains(call))
+                            if (!resourceNames.Contains(call.Name.Text))
+                                Fail("DS2016", call.Name, "Use named fields to construct an interface implementation.");
+                            if (!ownedCalls.Contains(call))
                                 Fail("DS2041", call.Name, "A resource must transfer directly to a using scope or owned factory result.");
-                            // A checked owned transfer already identifies a
-                            // resource constructor, including when a union
-                            // case has the same source name.
-                            if (cases.ContainsKey(call.Name.Text) && !resourceNames.Contains(call.Name.Text))
-                                Fail("DS2018", call.Name, "Ambiguous service constructor and union case.");
-                            if (functionTypeScope.ContainsKey(call.Name.Text)) Fail("DS2026", call.Name, "A type parameter is not a service constructor.");
-                            if (call.TypeArguments.Count != 0) Fail("DS2023", call.Name, "Service constructors do not accept type arguments.");
-                            if (call.Arguments.Count != serviceConstructor.Dependencies.Count) Fail("DS2012", call.Name, "Incorrect number of service constructor arguments.");
+                            if (functionTypeScope.ContainsKey(call.Name.Text)) Fail("DS2026", call.Name, "A type parameter is not a resource constructor.");
+                            if (call.TypeArguments.Count != 0) Fail("DS2023", call.Name, "Resource constructors do not accept type arguments.");
+                            if (call.Arguments.Count != implementationConstructor.Dependencies.Count) Fail("DS2012", call.Name, "Incorrect number of resource constructor arguments.");
                             var values = BindGenericArguments(Array.Empty<Token>(), Array.Empty<Token>(),
-                                serviceConstructor.Dependencies.Select(parameter => parameter.Type).ToArray(), call.Arguments, call.Name);
-                            return (new BoundServiceConstruction(serviceConstructor.Name.Text, values.Values), values.Never ? "<never>" : serviceConstructor.Name.Text);
+                                implementationConstructor.Dependencies.Select(parameter => parameter.Type).ToArray(), call.Arguments, call.Name);
+                            return (new BoundCapabilityConstruction(implementationConstructor.Name.Text, values.Values), values.Never ? "<never>" : implementationConstructor.Name.Text);
                         }
                         if (cases.ContainsKey(call.Name.Text))
                         {
@@ -6680,7 +6750,7 @@ public static class Binder
                             var arguments = target.TypeParameters.Select(p => resolvedCall.Substitutions[p.Text]).ToArray();
                             var formalTypes = target.Parameters.Select(p => Substitute(p.Type.Text, resolvedCall.Substitutions, p.Type)).ToArray();
                             if (formalTypes.Take(call.Arguments.Count).Any(CapabilityType) || resolvedCall.Types.Any(CapabilityType))
-                                Fail("DS2026", call.Name, "A partial application cannot capture a service or interface reference.");
+                                Fail("DS2026", call.Name, "A partial application cannot capture a provider or interface reference.");
                             var fullType = TypeShape.FunctionName + "<" + string.Join(",", formalTypes.Append(callResultType)) + ">";
                             var partialType = TypeShape.FunctionName + "<" + string.Join(",", formalTypes.Skip(call.Arguments.Count).Append(callResultType)) + ">";
                             return (new BoundPartial(new BoundFunctionReference(call.Name.Text, fullType, arguments) { Location = call.Name }, fullType,
@@ -6716,21 +6786,24 @@ public static class Binder
                             finally { directResourceAwait = previousDirectAwait; }
                             var actorOperationType = actorOperation.IsAsync ? taskSymbol + "<" + actorOperation.ReturnType.Text + ">" : actorOperation.ReturnType.Text;
                             if (actorOperation.IsAsync) taskUsed = true;
-                            return (new BoundServiceCall(new BoundReference(actorDependency.Value.Text), actorLocal.Type, member.Member.Text, actorArguments.Values, actorOperationType),
+                            return (new BoundCapabilityCall(new BoundReference(actorDependency.Value.Text), actorLocal.Type, member.Member.Text, actorArguments.Values, actorOperationType),
                                 actorArguments.Never ? "<never>" : actorOperationType);
                         }
                         if (member.Receiver is ValueSyntax scopedReceiver && resourceHandles.Contains(scopedReceiver.Value.Text) &&
                             locals.TryGetValue(scopedReceiver.Value.Text, out var scopedLocal))
                         {
                             if (member.Member.Text == "release") Fail("DS2041", member.Member, "Cleanup is managed by the using scope.");
-                            if (!serviceMethods[scopedLocal.Type].TryGetValue(member.Member.Text, out var operation))
+                            if (!implementationMethods[scopedLocal.Type].TryGetValue(member.Member.Text, out var operation))
                                 Fail("DS2041", member.Member, "Unknown resource operation.");
                             if (member.TypeArguments.Count != 0 || member.Arguments.Count != operation!.Parameters.Count)
                                 Fail("DS2041", member.Member, "Incorrect resource operation arguments.");
                             if (operation!.IsAsync && !directResourceAwait)
                                 Fail("DS2041", member.Member, "An async resource operation must be immediately awaited.");
+                            if (OwnedTransfer(operation.ReturnType.Text) &&
+                                (!scopedFactoryInitializers.Contains(member) || operation.IsAsync != awaitedOwnedMembers.Contains(member)))
+                                Fail("DS2041", member.Member, "A scoped provider factory must transfer directly into a nested using scope.");
                             // Resource operations are dynamically dispatched like
-                            // service methods. A collection-like name or callback
+                            // provider methods. A collection-like name or callback
                             // argument cannot make that dispatch a static dependency
                             // for omitted-return inference.
                             if (inferencePass && inferenceReachable && inferredReturns is not null)
@@ -6742,7 +6815,7 @@ public static class Binder
                             finally { directResourceAwait = previousDirectAwait; }
                             var operationType = operation.IsAsync ? taskSymbol + "<" + operation.ReturnType.Text + ">" : operation.ReturnType.Text;
                             if (operation.IsAsync) taskUsed = true;
-                            return (new BoundServiceCall(new BoundReference(scopedReceiver.Value.Text), scopedLocal.Type, member.Member.Text, args.Values, operationType),
+                            return (new BoundCapabilityCall(new BoundReference(scopedReceiver.Value.Text), scopedLocal.Type, member.Member.Text, args.Values, operationType),
                                 args.Never ? "<never>" : operationType);
                         }
                         var builderReceiverSyntax = member.Receiver;
@@ -6956,7 +7029,7 @@ public static class Binder
                         bool RealMemberApplicable()
                         {
                             if (listReceiverType is null || member.TypeArguments.Count != 0) return false;
-                            if (interfaceMethods.TryGetValue(listReceiverType, out var methods) || serviceMethods.TryGetValue(listReceiverType, out methods))
+                            if (interfaceMethods.TryGetValue(listReceiverType, out var methods) || implementationMethods.TryGetValue(listReceiverType, out methods))
                                 return methods!.TryGetValue(member.Member.Text, out var method) && ExactArguments(method.Parameters.Select(p => p.Type.Text).ToArray());
                             if (!GenericTypes.TryParse(listReceiverType, out var shape) || shape.IsNullable) return false;
                             if (shape.Name == listSymbol && shape.Arguments.Count == 1)
@@ -7238,7 +7311,7 @@ public static class Binder
                                 bool RealPartialApplicable()
                                 {
                                     if (interfaceMethods.TryGetValue(listReceiverType, out var partialMethods) ||
-                                        serviceMethods.TryGetValue(listReceiverType, out partialMethods))
+                                        implementationMethods.TryGetValue(listReceiverType, out partialMethods))
                                         return partialMethods!.TryGetValue(member.Member.Text, out var partialMethod) &&
                                             partialMethod.Parameters.Count > member.Arguments.Count &&
                                             ExactArguments(partialMethod.Parameters.Take(member.Arguments.Count).Select(parameter => parameter.Type.Text).ToArray());
@@ -7309,7 +7382,7 @@ public static class Binder
                                         finally { inferenceReachable = savedExtensionReachable; }
                                         var capturedTypes = formalTypes.Take(member.Arguments.Count + 1).ToArray();
                                         if (capturedTypes.Any(CapabilityType) || arguments.Types.Any(CapabilityType))
-                                            Fail("DS2026", member.Member, "A partial application cannot capture a service or interface reference.");
+                                            Fail("DS2026", member.Member, "A partial application cannot capture a provider or interface reference.");
                                         var partialResultType = CallableResult(partialTarget);
                                         var fullType = TypeShape.FunctionName + "<" + string.Join(",", formalTypes.Append(partialResultType)) + ">";
                                         var partialType = ExtensionPartialType(partialTarget);
@@ -7324,24 +7397,24 @@ public static class Binder
                             if (extensionSafetyError is not null) throw extensionSafetyError;
                         }
                         if (listReceiverType is not null &&
-                            (interfaceMethods.TryGetValue(listReceiverType, out var dispatchMethods) || serviceMethods.TryGetValue(listReceiverType, out dispatchMethods)))
+                            (interfaceMethods.TryGetValue(listReceiverType, out var dispatchMethods) || implementationMethods.TryGetValue(listReceiverType, out dispatchMethods)))
                         {
                             if (privateResourceContracts.Contains(listReceiverType) && member.Member.Text == "release")
                                 Fail("DS2041", member.Member, "Actor resource cleanup is owned by the host.");
                             // Virtual dispatch is an indirect dependency. Check
-                            // this after binding the receiver, so a service method
+                            // this after binding the receiver, so a provider method
                             // named `get` does not make unrelated List.get calls
                             // require a return annotation.
                             if (inferencePass && inferenceReachable && inferredReturns is not null)
-                                Fail("DS2027", member.Member, "An explicit return type is required for indirect service calls.");
+                                Fail("DS2027", member.Member, "An explicit return type is required for indirect provider calls.");
                             if (!dispatchMethods!.TryGetValue(member.Member.Text, out var dispatchMethod))
-                                Fail("DS2040", member.Member, "Unknown service or interface method.");
+                                Fail("DS2040", member.Member, "Unknown provider or interface method.");
                             if (OwnedTransfer(dispatchMethod!.ReturnType.Text) &&
                                 (!ownedMemberCalls.Contains(member) || dispatchMethod.IsAsync != awaitedOwnedMembers.Contains(member)))
                                 Fail("DS2041", member.Member, "An owned factory method must be fully applied and transferred directly; async factories must be directly awaited.");
                             if (member.TypeArguments.Count != 0) Fail("DS2023", member.Member, "Service methods do not accept type arguments.");
                             if (member.Arguments.Count != dispatchMethod!.Parameters.Count)
-                                Fail("DS2012", member.Member, "Incorrect number of service method arguments.");
+                                Fail("DS2012", member.Member, "Incorrect number of provider method arguments.");
                             var savedDispatchReachable = inferenceReachable;
                             inferenceReachable = savedDispatchReachable && listReceiver.Type != "<never>";
                             (IReadOnlyList<BoundExpression> Values, IReadOnlyList<string> Types, Dictionary<string, string> Substitutions, bool Never) dispatchArguments;
@@ -7350,7 +7423,7 @@ public static class Binder
                             finally { inferenceReachable = savedDispatchReachable; }
                             var dispatchResult = dispatchMethod.IsAsync ? taskSymbol + "<" + dispatchMethod.ReturnType.Text + ">" : dispatchMethod.ReturnType.Text;
                             if (dispatchMethod.IsAsync) taskUsed = true;
-                            return (new BoundServiceCall(listReceiver.Expression, listReceiverType, member.Member.Text, dispatchArguments.Values, dispatchResult),
+                            return (new BoundCapabilityCall(listReceiver.Expression, listReceiverType, member.Member.Text, dispatchArguments.Values, dispatchResult),
                                 listReceiver.Type == "<never>" || dispatchArguments.Never ? "<never>" : dispatchResult);
                         }
                         if (listReceiverType is not null && GenericTypes.TryParse(listReceiverType, out var collectionShape) &&
@@ -7495,7 +7568,7 @@ public static class Binder
                                     if (partialFold)
                                     {
                                         if (CapabilityType(accumulator!) || CapabilityType(initial.Type))
-                                            Fail("DS2026", member.Member, "A partial application cannot capture a service or interface reference.");
+                                            Fail("DS2026", member.Member, "A partial application cannot capture a provider or interface reference.");
                                         var partialType = FunctionType(formal, accumulator!);
                                         return (new BoundListFoldPartial(listReceiver.Expression, listReceiverType!, boundArguments[0], accumulator!, elementType, partialType),
                                             never ? "<never>" : partialType);
@@ -7650,7 +7723,7 @@ public static class Binder
                     return never with { Expression = inner, Type = expected };
                 }
                 if (expression is BoundNull) return new BoundNull(expected);
-                if (ServiceConversion(actual, expected)) return new BoundServiceConversion(expression, expected);
+                if (ProviderConversion(actual, expected)) return new BoundInterfaceConversion(expression, expected);
                 if (expression is BoundCoalesce { Type: "<null>" } pending)
                 {
                     var contained = IsNullable(expected) ? expected[..^1] : expected;
@@ -8002,7 +8075,7 @@ public static class Binder
                 var formal = shape!.Arguments[0].ToString();
                 Require(pipe.Left, value.Type, formal);
                 if (shape.Arguments.Count > 2 && (CapabilityType(formal) || CapabilityType(value.Type)))
-                    Fail("DS2026", pipe.Operator, "A partial application cannot capture a service or interface reference.");
+                    Fail("DS2026", pipe.Operator, "A partial application cannot capture a provider or interface reference.");
                 var result = shape.Arguments.Count == 2 ? shape.Arguments[1].ToString() : TypeShape.FunctionName + "<" + string.Join(",", shape.Arguments.Skip(1)) + ">";
                 return (new BoundPipe(Coerce(value.Expression, formal, value.Type), formal,
                     Coerce(receiver.Expression, receiverType!, receiver.Type), result) { ReceiverType = receiverType! },
@@ -8231,7 +8304,7 @@ public static class Binder
                 if (arguments.Count < formal.Length)
                 {
                     if (formal.Take(arguments.Count).Any(parameter => CapabilityType(parameter.Text)) || values.Types.Any(CapabilityType))
-                        Fail("DS2026", location, "A partial application cannot capture a service or interface reference.");
+                        Fail("DS2026", location, "A partial application cannot capture a provider or interface reference.");
                     var partialType = TypeShape.FunctionName + "<" + string.Join(",", formal.Skip(arguments.Count).Select(t => t.Text).Append(resultType)) + ">";
                     return (new BoundPartial(receiver.Expression, type!, values.Values, formal.Take(arguments.Count).Select(t => t.Text).ToArray(),
                         formal.Skip(arguments.Count).Select(t => t.Text).ToArray(), resultType, partialType),
@@ -9176,7 +9249,7 @@ public static class Binder
         // A generic partial application may retain a value whose eventual type
         // is not known at its declaration. Track this separately from immutable
         // data requirements: tasks/functions remain permitted execution values,
-        // while service and interface references cannot be retained.
+        // while provider and interface references cannot be retained.
         var capabilityRequirements = functions.ToDictionary(item => item.Name,
             _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.Ordinal);
         var boundFunctions = functions.ToDictionary(item => item.Name, StringComparer.Ordinal);
@@ -9229,18 +9302,18 @@ public static class Binder
                         foreach (var type in partial.ArgumentTypes)
                             if (GenericTypes.TryParse(type, out var captured))
                             {
-                                if (RetainsCapability(captured)) Fail("DS2026", new Token(owner.Name, syntheticSpan), "A partial application cannot capture a service or interface reference.");
+                                if (RetainsCapability(captured)) Fail("DS2026", new Token(owner.Name, syntheticSpan), "A partial application cannot capture a provider or interface reference.");
                                 NeedCapabilitySafe(captured);
                             }
                     if (node is BoundListFoldPartial fold && GenericTypes.TryParse(fold.AccumulatorType, out var foldCaptured))
                     {
-                        if (RetainsCapability(foldCaptured)) Fail("DS2026", new Token(owner.Name, syntheticSpan), "A partial application cannot capture a service or interface reference.");
+                        if (RetainsCapability(foldCaptured)) Fail("DS2026", new Token(owner.Name, syntheticSpan), "A partial application cannot capture a provider or interface reference.");
                         NeedCapabilitySafe(foldCaptured);
                     }
                     if (node is BoundPipe pipe && GenericTypes.TryParse(pipe.ReceiverType, out var pipeReceiver) &&
                         pipeReceiver.IsFunction && pipeReceiver.Arguments.Count > 2 && GenericTypes.TryParse(pipe.ValueType, out var pipeValue))
                     {
-                        if (RetainsCapability(pipeValue)) Fail("DS2026", new Token(owner.Name, syntheticSpan), "A partial application cannot capture a service or interface reference.");
+                        if (RetainsCapability(pipeValue)) Fail("DS2026", new Token(owner.Name, syntheticSpan), "A partial application cannot capture a provider or interface reference.");
                         NeedCapabilitySafe(pipeValue);
                     }
                     if (node is BoundCall call && boundFunctions.TryGetValue(call.Name, out var callee))
@@ -9251,7 +9324,7 @@ public static class Binder
                                 GenericTypes.TryParse(call.TypeArguments[i], out var capabilityArgument))
                             {
                                 if (RetainsCapability(capabilityArgument))
-                                    Fail("DS2026", call.Location ?? new Token(call.Name, syntheticSpan), "A partial application cannot capture a service or interface reference.");
+                                    Fail("DS2026", call.Location ?? new Token(call.Name, syntheticSpan), "A partial application cannot capture a provider or interface reference.");
                                 NeedCapabilitySafe(capabilityArgument);
                             }
                             if (!dataRequirements[callee.Name].Contains(callee.TypeParameters[i]) ||
@@ -9269,7 +9342,7 @@ public static class Binder
                                 GenericTypes.TryParse(reference.TypeArguments[i], out var capabilityArgument))
                             {
                                 if (RetainsCapability(capabilityArgument))
-                                    Fail("DS2026", reference.Location ?? new Token(reference.Name, syntheticSpan), "A partial application cannot capture a service or interface reference.");
+                                    Fail("DS2026", reference.Location ?? new Token(reference.Name, syntheticSpan), "A partial application cannot capture a provider or interface reference.");
                                 NeedCapabilitySafe(capabilityArgument);
                             }
                             if (!dataRequirements[referenced.Name].Contains(referenced.TypeParameters[i]) ||
@@ -9315,7 +9388,7 @@ public static class Binder
                 item.Methods.Select(method => new BoundInterfaceMethod(method.Name.Text,
                     method.Parameters.Select(parameter => parameter.Type.Text).ToArray(), method.ReturnType.Text, method.IsAsync)
                     { IsOwnedFactory = OwnedTransfer(method.ReturnType.Text) }).ToArray())).ToArray(),
-            Services = boundServiceDeclarations,
+            Implementations = boundImplementations,
             Actors = boundActors,
             Records = syntax.Records.Select(record => new BoundRecordDeclaration(record.Name.Text,
                 record.Fields.Select(field => new BoundRecordField(field.Name.Text, field.Type.Text)).ToArray())
@@ -9353,10 +9426,10 @@ public static class CSharpEmitter
             globalNames.Add(contract.Name);
             foreach (var method in contract.Methods) globalNames.Add(method.Name);
         }
-        foreach (var service in module.Services)
+        foreach (var provider in module.Implementations)
         {
-            globalNames.Add(service.Name);
-            foreach (var method in service.Methods) globalNames.Add(method.Name);
+            globalNames.Add(provider.Name);
+            foreach (var method in provider.Methods) globalNames.Add(method.Name);
         }
         string UniqueGlobal(string proposal)
         {
@@ -9378,14 +9451,14 @@ public static class CSharpEmitter
             recordTypes.Add(record.Name, UniqueGlobal("__DSharp_Record_" + recordTypes.Count.ToString(CultureInfo.InvariantCulture)));
         foreach (var union in module.Unions)
             recordTypes.Add(union.Name, UniqueGlobal("__DSharp_Union_" + recordTypes.Count.ToString(CultureInfo.InvariantCulture)));
-        // Interface/service names are separate from immutable record/union
+        // Interface/provider names are separate from immutable record/union
         // names. Their members use a compiler-owned prefix so even source names
         // such as ToString, Equals, or GetType cannot collide with CLR members.
         var capabilityTypes = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var contract in module.Interfaces)
             capabilityTypes.Add(contract.Name, UniqueGlobal("__DSharp_Interface_" + capabilityTypes.Count.ToString(CultureInfo.InvariantCulture)));
-        foreach (var service in module.Services)
-            capabilityTypes.Add(service.Name, UniqueGlobal("__DSharp_Service_" + capabilityTypes.Count.ToString(CultureInfo.InvariantCulture)));
+        foreach (var provider in module.Implementations)
+            capabilityTypes.Add(provider.Name, UniqueGlobal("__DSharp_Service_" + capabilityTypes.Count.ToString(CultureInfo.InvariantCulture)));
         static string CapabilityMethod(string name) => "__dsharp_method_" + name;
         var structuralInterface = UniqueGlobal("__DSharp_Structural");
         var listTypeName = module.ListSymbol is null ? null : UniqueGlobal("__DSharp_List");
@@ -9867,7 +9940,7 @@ public static class CSharpEmitter
             }
             output.Append("}\n\n");
         }
-        // Services are execution capabilities. Their private dependency fields
+        // Implementations are execution capabilities. Their private dependency fields
         // hold exactly the values explicitly passed at construction; method
         // bodies live in the same checked function emitter as ordinary D# code.
         // Wrappers pass dependencies before method parameters and therefore
@@ -9889,37 +9962,37 @@ public static class CSharpEmitter
             }
             output.Append("}\n\n");
         }
-        foreach (var service in module.Services)
+        foreach (var provider in module.Implementations)
         {
-            var serviceName = capabilityTypes[service.Name];
-            output.Append("public sealed class ").Append(serviceName);
-            if (service.Interfaces.Count > 0)
-                output.Append(" : ").Append(string.Join(", ", service.Interfaces.Select(type => CType(type))));
+            var implementationName = capabilityTypes[provider.Name];
+            output.Append("public sealed class ").Append(implementationName);
+            if (provider.Interfaces.Count > 0)
+                output.Append(" : ").Append(string.Join(", ", provider.Interfaces.Select(type => CType(type))));
             output.Append("\n{\n");
-            for (var i = 0; i < service.DependencyTypes.Count; i++)
-                output.Append("    private readonly ").Append(CType(service.DependencyTypes[i])).Append(" __dsharp_dependency_")
+            for (var i = 0; i < provider.DependencyTypes.Count; i++)
+                output.Append("    private readonly ").Append(CType(provider.DependencyTypes[i])).Append(" __dsharp_dependency_")
                     .Append(i.ToString(CultureInfo.InvariantCulture)).Append(";\n");
-            output.Append("    public ").Append(serviceName).Append("(");
-            for (var i = 0; i < service.DependencyTypes.Count; i++)
+            output.Append("    public ").Append(implementationName).Append("(");
+            for (var i = 0; i < provider.DependencyTypes.Count; i++)
             {
                 if (i != 0) output.Append(", ");
-                output.Append(CType(service.DependencyTypes[i])).Append(" __dsharp_arg_").Append(i.ToString(CultureInfo.InvariantCulture));
+                output.Append(CType(provider.DependencyTypes[i])).Append(" __dsharp_arg_").Append(i.ToString(CultureInfo.InvariantCulture));
             }
             output.Append(")\n    {\n");
-            for (var i = 0; i < service.DependencyTypes.Count; i++)
+            for (var i = 0; i < provider.DependencyTypes.Count; i++)
             {
                 var index = i.ToString(CultureInfo.InvariantCulture);
                 output.Append("        __dsharp_dependency_").Append(index).Append(" = __dsharp_arg_").Append(index)
                     .Append(";\n        _ = __dsharp_dependency_").Append(index).Append(";\n");
             }
             output.Append("    }\n");
-            foreach (var method in service.Methods)
+            foreach (var method in provider.Methods)
             {
                 output.Append(method.IsOwnedFactory ? "    internal " : "    public ").Append(method.IsAsync ? "global::System.Threading.Tasks.Task<" + CType(method.ReturnType) + ">" : CType(method.ReturnType))
                     .Append(" ").Append(CapabilityMethod(method.Name)).Append("(");
                 var arguments = new List<string>();
                 if (method.DefaultInterface is not null) arguments.Add("this");
-                else for (var i = 0; i < service.DependencyTypes.Count; i++)
+                else for (var i = 0; i < provider.DependencyTypes.Count; i++)
                     arguments.Add("__dsharp_dependency_" + i.ToString(CultureInfo.InvariantCulture));
                 for (var i = 0; i < method.ParameterTypes.Count; i++)
                 {
@@ -9935,9 +10008,9 @@ public static class CSharpEmitter
                     // Internal interface members cannot be satisfied by an
                     // ordinary internal method. Emit explicit forwarding for
                     // every interface sharing this checked source signature.
-                    // D# calls on a concrete service still use the internal
+                    // D# calls on a concrete provider still use the internal
                     // method above, while interface calls dispatch virtually.
-                    foreach (var interfaceName in service.Interfaces)
+                    foreach (var interfaceName in provider.Interfaces)
                     {
                         var contract = module.Interfaces.Single(item => item.Name == interfaceName);
                         if (!contract.Methods.Any(item => item.Name == method.Name && item.IsOwnedFactory)) continue;
@@ -11060,14 +11133,17 @@ public static class CSharpEmitter
                         var unionCaseIndex = unionDefinition.Cases.ToList().FindIndex(unionCase => unionCase.Name == unionConstruction.Case);
                         var unionArguments = unionConstruction.Arguments.Select(EmitExpression).ToArray();
                         return CType(unionConstruction.Type) + ".__dsharp_case_" + unionCaseIndex.ToString(CultureInfo.InvariantCulture) + "(" + string.Join(", ", unionArguments) + ")";
-                    case BoundServiceConstruction serviceConstruction:
-                        var dependencyArguments = serviceConstruction.Arguments.Select(EmitExpression).ToArray();
-                        return "new " + CType(serviceConstruction.Type) + "(" + string.Join(", ", dependencyArguments) + ")";
-                    case BoundServiceCall serviceCall:
-                        var serviceReceiver = EmitExpression(serviceCall.Receiver);
-                        var serviceArguments = serviceCall.Arguments.Select(EmitExpression).ToArray();
-                        return "(" + serviceReceiver + ")." + CapabilityMethod(serviceCall.Method) + "(" + string.Join(", ", serviceArguments) + ")";
-                    case BoundServiceConversion conversion:
+                    case BoundCapabilityConstruction capabilityConstruction:
+                        var dependencyArguments = capabilityConstruction.Arguments.Select((argument, index) =>
+                            capabilityConstruction.NamedArgumentIndices is { } named
+                                ? "__dsharp_arg_" + named[index].ToString(CultureInfo.InvariantCulture) + ": " + EmitExpression(argument)
+                                : EmitExpression(argument)).ToArray();
+                        return "new " + CType(capabilityConstruction.Type) + "(" + string.Join(", ", dependencyArguments) + ")";
+                    case BoundCapabilityCall capabilityCall:
+                        var capabilityReceiver = EmitExpression(capabilityCall.Receiver);
+                        var capabilityArguments = capabilityCall.Arguments.Select(EmitExpression).ToArray();
+                        return "(" + capabilityReceiver + ")." + CapabilityMethod(capabilityCall.Method) + "(" + string.Join(", ", capabilityArguments) + ")";
+                    case BoundInterfaceConversion conversion:
                         return "((" + CType(conversion.Type) + ")(" + EmitExpression(conversion.Expression) + "))";
                     case BoundActorInvocation invocation:
                         return "__dsharp_dispatcher.Invoke<" + CType(invocation.InputType) + ", " + CType(invocation.ResultType) + ">(" +

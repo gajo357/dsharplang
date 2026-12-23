@@ -100,7 +100,7 @@ public sealed class EmptyCollectionInferenceAcceptanceTests
             "interface A { get(): int }\nfn bad(value: A) { value.get() }",
             "resource Cursor { get(): int { 42 }\n release(): Unit { () } }\nfn bad() { using r = Cursor() { r.get() } }",
             "interface Map { get(): (int)->int }\nfn bad(value: Map) { 1 |> value.get() }",
-            "interface A { get(): int }\nservice S: A { get() { bad() } }\nextend List<int> { fn get(self): (int)->int { (value:int) => S().get() } }\nfn bad() { 1 |> [1].get() }",
+            "interface A { get(): int }\ntype S: A { fn get() { bad() } }\nextend List<int> { fn get(self): (int)->int { (value:int) => S {}.get() } }\nfn bad() { 1 |> [1].get() }",
             "extend List<int> { fn get(self): (int)->int { (value:int) => bad() } }\nfn bad() { ([1].get())(1) }",
             "fn bad() { ([1].get())(1) }\nextend List<int> { fn get(self): (int)->int { (value:int) => bad() } }",
             "fn step(acc:int, value:int) { bad() }\nfn bad() { ([1].fold<int>())(0,step) }",
@@ -146,8 +146,8 @@ public sealed class EmptyCollectionInferenceAcceptanceTests
             new SourceFile("extensions.ds", """
                 module Extensions
                 interface A { get(): int }
-                service S: A { get() { 42 } }
-                extend List<int> { fn get(self): (int)->int { (value:int) => S().get() } }
+                type S: A { fn get() { 42 } }
+                extend List<int> { fn get(self): (int)->int { (value:int) => S {}.get() } }
                 """),
             new SourceFile("app.ds", "module Demo\nimport Extensions\nfn bad() { 1 |> [1].get() }")
         };
