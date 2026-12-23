@@ -105,6 +105,10 @@ public sealed class ZServiceCutoverTests
         CheckRejected(ScopedProvider + "\nfn bad(recorder: Recorder): Result<Child, string> {\n" +
             "    using container = Container(recorder)\n    container.openDefault(40)\n}", "DS2041");
         CheckRejected(caption + "type Invalid: Read { other: Read\n fn value() { other.value() } }", "DS2040");
+        CheckRejected(caption + implementation + "interface Export { get(): Read { Fixed {} } }\n" +
+            "resource Invalid: Export { release(): Unit { () } }", "DS2041");
+        CheckRejected(caption + "interface Cleanup { release(): Unit }\n" +
+            "resource Invalid: Cleanup { release(): Unit { () } }", "DS2041");
 
         static void CheckRejected(string source, string code)
         {

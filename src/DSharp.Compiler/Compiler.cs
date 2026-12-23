@@ -2501,8 +2501,13 @@ public static class Binder
                 if (!interfaceMethods.TryGetValue(iface.Text, out var methods)) Fail("DS2040", iface, "Unknown implemented interface.");
                 foreach (var method in methods!.Values)
                 {
-                    if (isResource && !privateResourceContracts.Contains(iface.Text) && method.Name.Text == "release")
-                        Fail("DS2041", iface, "An interface cannot supply a resource's cleanup operation.");
+                    if (isResource && !privateResourceContracts.Contains(iface.Text))
+                    {
+                        if (method.Name.Text == "release")
+                            Fail("DS2041", iface, "An interface cannot supply a resource's cleanup operation.");
+                        if (!DataType(method.ReturnType.Text) && !OwnedTransfer(method.ReturnType.Text))
+                            Fail("DS2041", iface, "A scoped interface method must return immutable data or transfer an owned resource.");
+                    }
                     if (required.TryGetValue(method.Name.Text, out var prior) &&
                         (prior.IsAsync != method.IsAsync || prior.ReturnType.Text != method.ReturnType.Text ||
                          !prior.Parameters.Select(p => p.Type.Text).SequenceEqual(method.Parameters.Select(p => p.Type.Text))))
