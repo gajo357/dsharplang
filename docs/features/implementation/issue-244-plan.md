@@ -1,5 +1,23 @@
 # Issue #244: scoped database resource for actors
 
+## Own one ordered PostgreSQL write transaction
+
+Base `468383f664576eca3ef52ada574bdb198572e0e3` on `main`. [#244](https://github.com/gajo357/dsharplang/issues/244) calls for a narrow adapter that can own a complete transaction. The [accepted resource rules](issue-77-decision.md#accepted-boundaries), [PostgreSQL driver decision](issue-244-provider-decision.md) and [merged setup](https://github.com/gajo357/dsharplang/pull/486) establish the ownership boundary, pinned Npgsql and the trusted real-provider test path. The current optional project only creates the shared pool for setup. [#767](https://github.com/gajo357/dsharplang/pull/767) separately demonstrates recovery after a lost driver acknowledgement.
+
+1. Add an internal PostgreSQL adapter in `src/DSharp.Business.Postgres/PostgresWriteTransaction.cs`. Accept preplanned parameterized write statements from trusted provider code. Borrow one connection from the supplied data source, execute each statement in order on one transaction and commit once. Each command, transaction and borrowed connection has one owner. The caller keeps ownership of the data source.
+2. Honor cancellation through command execution and until the commit starts. Observe the driver outcome once commit starts. Surface a commit-phase failure with its original cause and leave reconciliation to the caller. Retain separate cleanup failure evidence if cleanup also fails. Do not retry the work or claim a definite rollback after a failed commit.
+3. Add real PostgreSQL cases in `tests/postgres-business-features/PostgresWriteTransactionTests.cs` and record tested behavior in the implementation status. Preserve all old tests, manifests, pins, trusted isolation and failure/clean pilots.
+
+| Acceptance | Evidence |
+| --- | --- |
+| Close an owned transaction over several awaited operations | A parameterized insert and its dependent update commit together. A borrowed connection returns to the one-slot pool with its server session reusable. |
+| Roll back on failed work and cancellation | A later constraint violation or a canceled blocked command leaves the first write uncommitted. An independent observer reads the rows and verifies release of the lock. |
+| Keep failure to acknowledge commit distinct from failed work | A deferred constraint causes the real server to reject the commit. Preserve the driver cause, observe no committed business row and verify the adapter ran the statements once. Existing #767 remains the evidence for an actual lost acknowledgement. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, `bash scripts/verify-postgres-business.sh` and `git diff --check`. Verify exact base controls, the new case results and retained test identities. Use the existing pinned PostgreSQL image and trusted paired verifier and pilot. Record hosted evidence or any local isolated-execution limitation.
+
+This is an internal write-only transaction boundary. Reader APIs, public D# spelling, host binding, durable actor retries, normalized fault envelopes and a stable operation protocol retain their existing owners. Leave #244 open.
+
 ## Reconcile a lost PostgreSQL commit acknowledgement
 
 Base `a546b87d0bd651f224ec24b3b6ae2f5abcd27e36` on `main`. [#244](https://github.com/gajo357/dsharplang/issues/244) requires real-driver transaction completion and a repeat-safe write using stable operation identity. [#582](https://github.com/gajo357/dsharplang/pull/582) covers server rejection and a connection lost while a commit is still blocked. [#583](https://github.com/gajo357/dsharplang/pull/583) simulates an application reply lost after the driver finishes. Neither scenario shows a client whose driver receives no acknowledgement for a transaction that actually commits. The [#77 decision](issue-77-decision.md#accepted-boundaries) requires explicit reconciliation of an unknown commit. The locked [#486 setup](https://github.com/gajo357/dsharplang/pull/486) already runs additive driver fixtures through a private PostgreSQL socket.
