@@ -395,6 +395,9 @@ internal static class MultiFileResolver
                         };
                     case RecordConstructionSyntax record:
                         var recordType = Lookup(record.Name, record.Name.Text, s => s.Kind is "record" or "provider");
+                        if (recordType?.Kind == "provider" &&
+                            (scope.Contains(record.Name.Text) || typeParameters.Contains(record.Name.Text)))
+                            recordType = null;
                         return record with { Name = recordType is null ? record.Name : Rename(record.Name, recordType.Internal), Fields = record.Fields.Select(f => f with { Value = Expression(f.Value, scope, typeParameters) }).ToArray() };
                     case QualifiedRecordConstructionSyntax record:
                         if (!PathParts(record.Receiver, out var recordPrefix) || scope.Contains(recordPrefix[0].Text))

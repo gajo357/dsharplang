@@ -373,6 +373,14 @@ public sealed class ServiceAcceptanceTests
         Assert.NotEmpty(typeParameterShadow.Diagnostics);
         Assert.All(typeParameterShadow.Diagnostics, diagnostic => Assert.Equal("app.ds", diagnostic.Path));
 
+        var localShadow = DSharpCompiler.Compile(new[]
+        {
+            new SourceFile("lib.ds", "module Lib\ninterface I { get(): int }\ntype S: I { fn get() { 42 } }"),
+            new SourceFile("app.ds", "module App\nimport Lib\nfn f(): int { let S = 1\n S {}.get() }")
+        });
+        Assert.Null(localShadow.CSharp);
+        Assert.Contains(localShadow.Diagnostics, diagnostic => diagnostic.Code == "DS2016" && diagnostic.Path == "app.ds");
+
         const string conversionSource = "module App\nimport Lib\nimport Other\nfn f(): I { S {} }";
         var mismatch = DSharpCompiler.Compile(new[]
         {
