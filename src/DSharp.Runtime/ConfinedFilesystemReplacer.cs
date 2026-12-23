@@ -29,7 +29,7 @@ internal sealed class ConfinedFilesystemReplacer : IDisposable
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(fileName) || fileName is "." or ".." || fileName.Contains('/') ||
-            fileName.StartsWith(StagePrefix, StringComparison.Ordinal) || !ConfinedFilesystemPaths.IsPathText(fileName))
+            fileName.StartsWith(StagePrefix, StringComparison.OrdinalIgnoreCase) || !ConfinedFilesystemPaths.IsPathText(fileName))
             throw new ArgumentException("The replacement requires one direct file name.", nameof(fileName));
         if (contents.IsDefault)
             throw new ArgumentException("The replacement requires initialized bytes.", nameof(contents));

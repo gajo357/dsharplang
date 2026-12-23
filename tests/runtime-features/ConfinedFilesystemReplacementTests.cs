@@ -59,6 +59,7 @@ public sealed class ConfinedFilesystemReplacementTests
     {
         await Assert.ThrowsAsync<ArgumentException>(() => replacer.ReplaceAsync("nested/file.txt", [1]));
         await Assert.ThrowsAsync<ArgumentException>(() => replacer.ReplaceAsync(Path.Combine(root, "absolute.txt"), [1]));
+        await Assert.ThrowsAsync<ArgumentException>(() => replacer.ReplaceAsync(".DSHARP-REPLACEMENT-RESERVED", [1]));
         await Assert.ThrowsAsync<ArgumentException>(() => replacer.ReplaceAsync("report.txt", default));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => replacer.ReplaceAsync("report.txt", [1, 2, 3, 4, 5]));
         using var cancellation = new CancellationTokenSource();
