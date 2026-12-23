@@ -7,7 +7,9 @@ namespace DSharp.Runtime;
 internal static class ConfinedFilesystemPaths
 {
     internal const ulong PathOnly = 0x200000, DirectoryOnly = 0x10000, CloseOnExec = 0x80000;
+    internal const string ReplacementStagePrefix = ".dsharp-replacement-";
     private const ulong BeneathRoot = 0x08, NoSymbolicLinks = 0x04, NoMountCrossings = 0x01;
+    private const ulong WriteOnly = 0x01, Create = 0x40, Exclusive = 0x80, OwnerReadWrite = 0x180;
     private const long OpenAt2SystemCall = 437;
     private const int CurrentDirectory = -100;
     internal const int NotImplemented = 38;
@@ -42,6 +44,13 @@ internal static class ConfinedFilesystemPaths
                 root.DangerousRelease();
         }
     }
+
+    internal static SafeFileHandle? CreateNewFile(SafeFileHandle root, string name) =>
+        OpenBeneath(root, name, WriteOnly | Create | Exclusive, OwnerReadWrite);
+
+    internal static bool IsDirectFileName(string name) =>
+        !string.IsNullOrWhiteSpace(name) && name is not ("." or "..") && !name.Contains('/') &&
+        !name.StartsWith(ReplacementStagePrefix, StringComparison.OrdinalIgnoreCase) && IsPathText(name);
 
     internal static bool IsPathText(string path)
     {

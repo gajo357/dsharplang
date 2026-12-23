@@ -1,5 +1,26 @@
 # Issue #245: scoped filesystem resource
 
+## Write one new file directly within its opened directory
+
+Base `b606ce70966a82f6794a6701eae0727c1c33ea7d` on `main`. [#245](https://github.com/gajo357/dsharplang/issues/245) and the [accepted #77 resource boundary](issue-77-decision.md#accepted-boundaries) require real partial-write behavior in addition to explicit atomic replacement. The [existing fixture](https://github.com/gajo357/dsharplang/pull/586) shows the distinction with ordinary file paths. Merged [#771](https://github.com/gajo357/dsharplang/pull/771) and [#772](https://github.com/gajo357/dsharplang/pull/772) supply the private Linux x64 handle-relative read and replacement capabilities. The [existing isolated runtime setup](https://github.com/gajo357/dsharplang/pull/253) covers internal runtime code and additive tests without project changes.
+
+1. Add `src/DSharp.Runtime/ConfinedFilesystemWriter.cs` as a separate, internal create-only capability. It opens the trusted configured directory, exclusively creates one direct owner-only entry beneath it, and writes immutable chunks sequentially from a private runtime input. It returns the number of bytes only after the bounded operation finishes. Existing files are never opened for mutation. Share the direct filename and exclusive creation rules with the existing replacement implementation.
+2. Await each completed write before handling the next chunk. Require nonempty initialized chunks and enforce the cumulative byte limit before issuing the next write. Cancel before acquisition and check cancellation for each chunk. Dispose the owned descriptor on every completed exit and redact physical paths in filesystem errors. A failure or cancellation may leave bytes already written, including a newly created empty file. No cleanup removes that externally visible entry. Reconciliation or the existing explicit atomic replacement is a separate operation.
+3. Add `tests/runtime-features/ConfinedFilesystemWriterTests.cs` using only fixture-owned ordinary directories and direct paths. Update implementation status with the tested private guarantees. Host binding, generated actors, inter-process authority, mutation of existing files and crash recovery remain separate. No new provider dependency, public syntax, workflow, project or existing test changes.
+
+| #245 behavior | Planned evidence |
+| --- | --- |
+| Constrain an ordinary direct write | A new file receives completed immutable bytes and existing destinations, non-leaf paths and the private stage namespace are refused. |
+| Preserve the real partial effect | Controlled failure, cancellation or a byte-limit refusal after a completed chunk leaves that chunk visible and releases the handle. Another independent operation can finish. |
+| Separate concurrent operation ownership | Distinct immutable inputs create independent entries and return their own counts. Existing scoped reader and replacement tests continue to pass. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh` and `git diff --check`. Repeat the new focused real-filesystem cases on the pinned SDK and compare all prior runtime case identities. Retain trusted isolated verification and failure/clean pilot evidence, and report any local limit accurately.
+
+### Direct write verification
+
+- The archived product source `08b5a53a10799b51ccbd9c78d7f13821d3e073f0` exercised all twelve focused reader, replacement and writer cases on pinned SDK 11.0.100. All twelve passed three further runs. Four new actual-filesystem cases cover independent results, ordinary denials, the prior visible bytes after a fault, cancellation or byte-limit refusal, and descriptor release. Each fixture removed its own directory.
+- The product archive verified all 1,001 source blobs and executable modes. Bootstrap and documentation validation passed. The draft records the broader compiler, runtime, trusted verification and pilot results with their execution context.
+
 ## Atomically replace one file within its opened directory
 
 Base `628afe275009d550adee7b1588318816a5ea1f91` on `main`. [#245](https://github.com/gajo357/dsharplang/issues/245) and the adopted [#77 resource boundary](issue-77-decision.md#accepted-boundaries) distinguish partial writes from explicit atomic replacement. Merged [#771](https://github.com/gajo357/dsharplang/pull/771) establishes a private Linux x64 directory authority for ordinary reads. The same guarded native directory operation supports a separate private replacement capability. Type-checked host binding, durable actor retry and restart are outside this slice.
