@@ -26,6 +26,18 @@ hosts, rejection before readiness, redacted startup and cleanup outcomes, and
 one provider release after each host drains its active attempts. Broader host
 registration and public dispatch remain with their owning issues.
 
+The [#61 first SQLite intake slice](implementation/issue-61-plan.md#first-sqlite-targeted-intake)
+binds targeted `Dispatch` to one checked, ready default target. The trusted
+embedding supplies explicit stable identities, typed `Unit` or flat exact
+scalar record contracts, and a stable submission ID. The application-bound
+SQLite transaction writes canonical input, both contract descriptors, the
+pinned invocation and initial eligibility before a receipt. Retained requests
+are compared in full before new selection. The SQLite tests exercise conflicting
+and concurrent repeats, rollback, a lost acknowledgement and recovery with the
+original selection. The internal awaited path checks the live parent attempt
+and token in the acceptance transaction. Public `Invoke`, claims and execution
+remain with their owning issues.
+
 An internal #58 dependency-graph validator snapshots local integer-indexed
 edges and rejects missing nodes or cycles with an index-only witness; the
 runtime test covers deep graphs without recursive traversal and input mutation

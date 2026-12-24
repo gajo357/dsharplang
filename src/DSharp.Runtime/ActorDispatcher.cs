@@ -65,6 +65,10 @@ public sealed class InvocationReceipt
 {
     /// <summary>Creates a token for a host or test implementation.</summary>
     public InvocationReceipt() { }
+
+    internal InvocationReceipt(Guid invocationId) => InvocationId = invocationId;
+
+    internal Guid? InvocationId { get; }
 }
 
 /// <summary>
