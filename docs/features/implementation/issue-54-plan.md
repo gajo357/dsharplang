@@ -78,3 +78,15 @@ implementation status. Check `bash .github/ai/bootstrap.sh`,
 retain ordered candidates, subscriptions, inbound HTTP, policies, startup
 acquisition/readiness (#58) and logger activation (#132). The first-slice
 spelling is decided. This PR uses `Refs #54` and leaves the issue open.
+
+## Verification during the maintenance run
+
+The pinned SDK built the compiler and CLI. The checked startup example passed
+`dsharp check` and `dsharp compile`, and the generated-host control executed.
+`bash .github/ai/bootstrap.sh` passed. The short exact-source archive built with
+zero warnings or errors and passed all 18 baseline tests. Its first full feature
+partition was interrupted when the environment's overlay filled. Existing
+feature fixtures failed to create scratch directories with `No space left on
+device`. The local trusted verifier also could not create its report directory.
+The draft retains this evidence while the full checks are retried with private
+scratch space. Hosted trusted checks remain required.
