@@ -90,3 +90,26 @@ feature fixtures failed to create scratch directories with `No space left on
 device`. The local trusted verifier also could not create its report directory.
 The draft retains this evidence while the full checks are retried with private
 scratch space. Hosted trusted checks remain required.
+
+## Hosted verification
+
+At source revision `773dc15c4af2fac44d8d6a5255e2b948532f1f2c`, the
+[Compiler workflow](https://github.com/gajo357/dsharplang/actions/runs/51591185497)
+passed the locked Release build, all 18 compiler baseline tests and 701 feature
+tests in the guarded 396/305 partitions. The `StartupRecipeTests` fixture runs
+in the existing second partition. It checks ordinary CLI compilation and an
+executed generated host that inspects the recipe, supplies two separate
+receivers, and calls Handle explicitly as a control. Provider opens and reads
+stay at zero until that explicit control runs.
+
+The [CI workflow](https://github.com/gajo357/dsharplang/actions/runs/51591185429)
+passed both trusted base and candidate verifier runs. Each passed 130 automation
+checks, 18 compiler baseline tests, 701 compiler feature tests, 2 runtime
+baseline tests and 529 runtime feature tests. The candidate documentation check
+validated 260 files and 695 local links. SQLite, HTTP and PostgreSQL business
+verification also passed.
+
+The private tmpfs retry restored the local locked build and 18 compiler baseline
+tests. After the hosted runs passed, the duplicate local feature run was stopped
+while its first partition was still executing. The complete feature counts
+above come from GitHub Actions.
