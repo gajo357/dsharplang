@@ -95,3 +95,17 @@ Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
 `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`,
 `bash scripts/verify-sqlite.sh` and `git diff --check`. Record exact-head hosted
 verification and actual local results.
+
+### First-slice verification
+
+- The pinned .NET 11.0.100 bootstrap and locked SQLite Release build passed.
+  All four focused SQLite tests passed, including the separate process that
+  reopened the accepted invocation under changed settings and committed the
+  next claim. The tests cover persistence of the fixed deadline and budget,
+  primary and expiry fault readback, stale-token rejection, effects opt-out,
+  terminal business errors and invalid startup settings.
+- Documentation validation passed for 260 files and 705 local links, and
+  `git diff --check` passed.
+- The pinned MCR SDK image pull returned `Forbidden` in the local environment.
+  The draft PR records the direct SDK results and links the hosted isolated
+  verification for the exact head.
