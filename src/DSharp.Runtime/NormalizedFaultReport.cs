@@ -1,7 +1,7 @@
 namespace DSharp.Runtime;
 
-// These are caller-normalized observations. This reference does not normalize
-// exceptions, redact diagnostics, authenticate origins or propagate actor chains.
+// These observations hold an execution classification and normalized diagnostic
+// bytes. Origin authentication and actor chains belong to their owning paths.
 internal sealed class NormalizedFaultObservation
 {
     private readonly byte[] diagnostic;
@@ -50,4 +50,13 @@ internal sealed class NormalizedFaultReport
     public NormalizedFaultObservation? Primary { get; }
     public IReadOnlyList<NormalizedFaultObservation> Cleanup { get; }
     public Guid? OriginInvocationId { get; }
+
+    internal static NormalizedFaultReport FromAttempt<TResult>(AttemptObservation<TResult> attempt, Guid? originInvocationId)
+    {
+        ArgumentNullException.ThrowIfNull(attempt);
+        // Persist approved stage classifications and omit exception text, data and stacks.
+        NormalizedFaultObservation? primary = attempt.SetupException is not null ? new("setup", [], [])
+            : attempt.HandleException is not null ? new("handle", [], []) : null;
+        return new(primary, attempt.CleanupException is not null ? [new("cleanup", [], [])] : [], originInvocationId);
+    }
 }

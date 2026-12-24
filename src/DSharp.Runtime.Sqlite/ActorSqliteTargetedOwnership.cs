@@ -11,16 +11,19 @@ internal sealed class ActorSqliteClaimUncertainException(ActorSqliteLease candid
     internal ActorSqliteLease Candidate { get; } = candidate;
 }
 
-internal sealed class ActorSqliteTargetedOwnership
+internal sealed partial class ActorSqliteTargetedOwnership
 {
     private readonly string path;
     private readonly string applicationId;
     private readonly TimeSpan leasePeriod;
     private readonly TimeProvider clock;
     private readonly Action? afterClaimCommit;
+    private readonly Action? beforeOutcomeCommit;
+    private readonly Action? afterOutcomeCommit;
 
     internal ActorSqliteTargetedOwnership(string path, string applicationId, TimeSpan leasePeriod,
-        TimeProvider clock, Action? afterClaimCommit = null)
+        TimeProvider clock, Action? afterClaimCommit = null, Action? beforeOutcomeCommit = null,
+        Action? afterOutcomeCommit = null)
     {
         if (leasePeriod <= TimeSpan.Zero || leasePeriod == TimeSpan.MaxValue)
             throw new ArgumentOutOfRangeException(nameof(leasePeriod), "A finite positive lease period is required.");
@@ -30,6 +33,8 @@ internal sealed class ActorSqliteTargetedOwnership
         this.leasePeriod = leasePeriod;
         this.clock = clock;
         this.afterClaimCommit = afterClaimCommit;
+        this.beforeOutcomeCommit = beforeOutcomeCommit;
+        this.afterOutcomeCommit = afterOutcomeCommit;
         using var connection = ActorSqliteDatabase.OpenBound(path, applicationId);
         ActorSqliteApplicationBinding.EnableOwnership(connection, applicationId);
     }
@@ -147,28 +152,13 @@ internal sealed class ActorSqliteTargetedOwnership
             using var command = ForInvocation(connection, transaction, observed.InvocationId);
             if (retryDelay is not { } delay)
             {
-                command.CommandText = """
-                    UPDATE actor_invocation_lifecycle SET state = 'failed_lease_expired'
-                    WHERE application_id = $app AND invocation_id = $invocation
-                    """;
-                RequireChanges(command, 1);
+                SetTerminal(command, "failed_lease_expired");
                 return true;
             }
 
             var eligibleAt = ActorSqliteOwnershipClock.Deadline(now, delay);
-            command.CommandText = """
-                INSERT INTO actor_attempt_recoveries (application_id, invocation_id, ordinal, attempt_id,
-                    token_id, lease_until_utc_ticks, eligible_at_utc_ticks, kind)
-                VALUES ($app, $invocation, COALESCE((SELECT MAX(ordinal) FROM actor_attempt_recoveries
-                    WHERE application_id = $app AND invocation_id = $invocation), -1) + 1,
-                    $attempt, $token, $until, $eligibleAt, 'lease_expired');
-                UPDATE actor_invocation_lifecycle SET state = 'eligible', eligibility_version = eligibility_version + 1,
-                    eligible_at_utc_ticks = $eligibleAt, attempt_id = NULL, token_id = NULL, lease_until_utc_ticks = NULL
-                WHERE application_id = $app AND invocation_id = $invocation;
-                """;
             BindLease(command, observed);
-            command.Parameters.AddWithValue("$eligibleAt", eligibleAt);
-            RequireChanges(command, 2);
+            ReleaseForRetry(command, eligibleAt, "lease_expired");
             return true;
         });
     }

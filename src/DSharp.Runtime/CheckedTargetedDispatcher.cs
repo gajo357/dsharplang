@@ -39,16 +39,13 @@ internal sealed record TargetedParentFence(string InvocationId, string AttemptId
 // The descriptor and existing encoder together define exact comparison bytes.
 internal sealed class TargetedJsonContract<T>
 {
-    private readonly JsonScalarRecordSchema schema;
-    private readonly JsonRecordContract codec;
-    private readonly Func<T, object?[]> project;
+    private readonly Func<T, byte[]> encode;
 
     private TargetedJsonContract(string id, bool unit, JsonScalarRecordSchema schema, Func<T, object?[]> project)
     {
         CheckedTargetedIdentity.Validate(id);
         Id = id;
-        this.schema = schema;
-        this.project = project;
+        AcceptsInput = true;
         var fields = Enumerable.Range(0, schema.Count).Select(schema.FieldAt).ToArray();
         Metadata = new JsonContractIdentity(JsonSerializer.SerializeToUtf8Bytes(new
         {
@@ -56,11 +53,25 @@ internal sealed class TargetedJsonContract<T>
             codec = unit ? "unit-json-1" : "flat-record-json-1",
             fields = fields.Select(field => new { name = field.Name, kind = ScalarName(field) }).ToArray()
         }));
-        codec = new(Metadata, schema);
+        var codec = new JsonRecordContract(Metadata, schema);
+        encode = value =>
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            var present = Enumerable.Repeat(true, schema.Count).ToArray();
+            return codec.Encode(JsonScalarRecord.Create(schema, project(value), present)).Payload;
+        };
+    }
+
+    private TargetedJsonContract(string id, JsonContractIdentity metadata, Func<T, byte[]> encode)
+    {
+        Id = id;
+        Metadata = metadata;
+        this.encode = encode;
     }
 
     internal string Id { get; }
     internal JsonContractIdentity Metadata { get; }
+    internal bool AcceptsInput { get; }
 
     internal static TargetedJsonContract<T> Unit(string id)
     {
@@ -79,13 +90,56 @@ internal sealed class TargetedJsonContract<T>
         return new(id, false, schema, project);
     }
 
-    internal byte[] Encode(T value)
+    internal static TargetedJsonContract<T> Scalar(string id, bool nullableString = false)
     {
-        ArgumentNullException.ThrowIfNull(value);
-        var fields = project(value);
-        var present = Enumerable.Repeat(true, schema.Count).ToArray();
-        return codec.Encode(JsonScalarRecord.Create(schema, fields, present)).Payload;
+        CheckedTargetedIdentity.Validate(id);
+        var type = typeof(T);
+        if (nullableString && type != typeof(string))
+            throw new ArgumentException("The nullable string option requires a string result.", nameof(nullableString));
+        if (type == typeof(bool)) return ForScalar<bool>("bool", JsonScalarCodec.EncodeBoolean);
+        if (type == typeof(int)) return ForScalar<int>("int32", JsonScalarCodec.EncodeInteger);
+        if (type == typeof(long)) return ForScalar<long>("int64", JsonScalarCodec.EncodeInt64);
+        if (type == typeof(ulong)) return ForScalar<ulong>("uint64", JsonScalarCodec.EncodeUInt64);
+        if (type == typeof(string)) return nullableString
+            ? ForScalar<string?>("nullable-string", JsonScalarCodec.EncodeNullableString)
+            : ForScalar<string>("string", JsonScalarCodec.EncodeString);
+        if (type == typeof(bool?)) return ForScalar<bool?>("nullable-bool", JsonScalarCodec.EncodeNullableBoolean);
+        if (type == typeof(int?)) return ForScalar<int?>("nullable-int32", JsonScalarCodec.EncodeNullableInteger);
+        if (type == typeof(long?)) return ForScalar<long?>("nullable-int64", JsonScalarCodec.EncodeNullableInt64);
+        if (type == typeof(ulong?)) return ForScalar<ulong?>("nullable-uint64", JsonScalarCodec.EncodeNullableUInt64);
+        throw new ArgumentException("Unsupported targeted result scalar.");
+
+        TargetedJsonContract<T> ForScalar<TScalar>(string kind, Func<TScalar, byte[]> write)
+        {
+            var metadata = new JsonContractIdentity(JsonSerializer.SerializeToUtf8Bytes(new { id, codec = "scalar-json-1", kind }));
+            return new(id, metadata, (Func<T, byte[]>)(Delegate)write);
+        }
     }
+
+    internal static TargetedJsonContract<T> Result(string id, JsonScalarRecordSchema success,
+        JsonScalarRecordSchema error, Func<T, (bool IsSuccess, JsonScalarRecord Payload)> project)
+    {
+        CheckedTargetedIdentity.Validate(id);
+        ArgumentNullException.ThrowIfNull(success);
+        ArgumentNullException.ThrowIfNull(error);
+        ArgumentNullException.ThrowIfNull(project);
+        var schema = new JsonTaggedUnionSchema([new("Success", success), new("Error", error)]);
+        var metadata = new JsonContractIdentity(JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            id,
+            codec = "tagged-result-json-1",
+            shape = JsonSchemaFingerprint.ForUnion(schema)
+        }));
+        var codec = new JsonUnionContract(metadata, schema);
+        return new(id, metadata, value =>
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            var (isSuccess, payload) = project(value);
+            return codec.Encode(JsonTaggedUnion.Create(schema, isSuccess ? 0 : 1, payload)).Payload;
+        });
+    }
+
+    internal byte[] Encode(T value) => encode(value);
 
     private static string ScalarName(JsonRecordField field) => (field.Kind, field.Optional) switch
     {
@@ -123,6 +177,7 @@ internal sealed class TargetedIntakeRoute<TMessage, TResult>
         CheckedTargetedIdentity.Validate(implementationId);
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(result);
+        if (!input.AcceptsInput) throw new ArgumentException("The targeted intake input must be Unit or a flat record.", nameof(input));
         if (input.Id == result.Id && !input.Metadata.Matches(result.Metadata.Bytes))
             throw new ArgumentException("A contract identity cannot describe two different schemas.");
         LocalKey = localKey;
