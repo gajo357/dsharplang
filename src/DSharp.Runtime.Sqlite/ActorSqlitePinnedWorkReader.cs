@@ -1,3 +1,5 @@
+using Microsoft.Data.Sqlite;
+
 namespace DSharp.Runtime.Sqlite;
 
 // A snapshot of stored identity and encoded input, not a claim or a decision
@@ -54,7 +56,14 @@ internal static class ActorSqlitePinnedWorkReader
     {
         ArgumentException.ThrowIfNullOrEmpty(invocationId);
         using var connection = ActorSqliteDatabase.OpenBound(path, applicationId);
+        return Read(connection, null, applicationId, invocationId);
+    }
+
+    internal static ActorSqlitePinnedWork? Read(SqliteConnection connection, SqliteTransaction? transaction,
+        string applicationId, string invocationId)
+    {
         using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = """
             SELECT i.invocation_id, s.submission_id, i.source_publication_id, i.source_subscription_id,
                    i.requested_actor_id, i.selected_actor_id, i.operation, i.parent_invocation_id,
