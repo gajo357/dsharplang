@@ -29,7 +29,7 @@ public sealed class TargetedReceiptBoundaryTests
             """, "receipt-token.ds");
         var failure = Assert.Single(rejected.Diagnostics);
         Assert.Equal("DS2048", failure.Code);
-        Assert.Contains("directly awaited scoped entry", failure.Message);
+        Assert.Equal("Dispatch is supported only as the directly awaited inferred entry result.", failure.Message);
         Assert.Null(rejected.CSharp);
     }
 }

@@ -109,3 +109,6 @@ handler execution, completion, automatic retry and ordering remain with
   is held, then recovers the original pinned work and establishes fresh ownership.
   The test uses a schema fixture to set the opaque key on the admitted row and
   verifies that the ownership transitions preserve it.
+- The local exact-image pull returned `Forbidden` for the pinned MCR SDK image.
+  Direct local checks use SDK 11.0.100. The GitHub checks supply containerized
+  verification against the exact draft head.
