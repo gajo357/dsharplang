@@ -10055,7 +10055,12 @@ public static class CSharpEmitter
                 .Append(Literal(startup.Actor.InputType)).Append(", ").Append(Literal(startup.Actor.ResultType)).Append(",\n        typeof(")
                 .Append(container).Append('.').Append(startupActorType).Append("),\n        ")
                 .Append(Location(startup.EntrySource)).Append(", ").Append(Location(startup.BindingSource)).Append(",\n        ")
-                .Append(Location(startup.RegistrationSource)).Append(", ").Append(Location(handleSource)).Append(");\n");
+                .Append(Location(startup.RegistrationSource)).Append(", ").Append(Location(handleSource)).Append(")\n    {\n")
+                .Append("        RequiresDispatcher = ").Append(handle.RequiresDispatcher ? "true" : "false").Append(",\n")
+                .Append("        CreateActor = static (resource, dispatcher) => new ").Append(container).Append('.').Append(startupActorType).Append('(');
+            if (handle.RequiresDispatcher) output.Append("(global::DSharp.Runtime.IActorDispatcher)dispatcher, ");
+            output.Append("resource),\n        InvokeHandle = static (actor, message) => ((").Append(container).Append('.').Append(startupActorType)
+                .Append(")actor).__dsharp_handle(message)\n    };\n");
             output.Append("    public static ").Append(unitType).Append(" @").Append(startup.Entry).Append('(')
                 .Append(hostingType).Append(".ApplicationConfig config, ").Append(hostingType).Append(".ResourceProvider<")
                 .Append(resourceType).Append("> provider)\n    {\n        global::System.ArgumentNullException.ThrowIfNull(config);\n        config.Declare(")
