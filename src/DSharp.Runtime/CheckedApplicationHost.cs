@@ -8,7 +8,14 @@ internal sealed record CheckedHostDeclaration<TResource, TMessage, TResult>(
     object Provider,
     bool RequiresDispatcher,
     Func<TResource, object?, object> CreateActor,
-    Func<object, TMessage, Task<TResult>> InvokeHandle);
+    Func<object, TMessage, Task<TResult>> InvokeHandle)
+    where TResource : class
+{
+    internal Func<TResource, AttemptResourceScope, CancellationToken, ValueTask<TResource>>? AcquireAttemptResource { get; init; }
+}
+
+internal sealed record CheckedTargetedExecution<TMessage, TResult>(TargetedIntakeRoute<TMessage, TResult> Route,
+    Func<TMessage, CancellationToken, Task<AttemptObservation<TResult>>> Observe);
 
 internal sealed class OpenedHostProvider<TResource> where TResource : class
 {
@@ -34,7 +41,21 @@ internal sealed record HostShutdownResult(bool CancellationCallbackFailed, bool 
 internal sealed class CheckedApplicationHost<TResource, TMessage, TResult> : ICheckedHostAdmission where TResource : class
 {
     private sealed record ReadyActor(CheckedHostDeclaration<TResource, TMessage, TResult> Declaration,
-        TResource Resource, IActorDispatcher? Dispatcher);
+        TResource Resource, IActorDispatcher? Dispatcher)
+    {
+        internal Task<AttemptObservation<TResult>> Observe(TMessage message, CancellationToken cancellationToken)
+        {
+            var attemptResource = Resource;
+            return ScopedAttemptExecutor.ObserveOwned(message, async (scope, token) =>
+            {
+                token.ThrowIfCancellationRequested();
+                if (Declaration.AcquireAttemptResource is { } acquire)
+                    attemptResource = await acquire(Resource, scope, token).ConfigureAwait(false)
+                        ?? throw new InvalidOperationException("The attempt resource binding returned no resource.");
+            }, _ => Declaration.CreateActor(attemptResource, Dispatcher),
+                (instance, input, _) => Declaration.InvokeHandle(instance, input), cancellationToken);
+        }
+    }
 
     private readonly object gate = new();
     private readonly CancellationTokenSource shutdownCancellation = new();
@@ -144,11 +165,25 @@ internal sealed class CheckedApplicationHost<TResource, TMessage, TResult> : ICh
         }
         try
         {
-            return await ScopedAttemptExecutor.ObserveOwned(message,
-                (_, token) => { token.ThrowIfCancellationRequested(); return ValueTask.CompletedTask; },
-                _ => actor.Declaration.CreateActor(actor.Resource, actor.Dispatcher),
-                (instance, input, _) => actor.Declaration.InvokeHandle(instance, input), cancellationToken).ConfigureAwait(false);
+            return await actor.Observe(message, cancellationToken).ConfigureAwait(false);
         }
+        finally { LeaveAdmission(); }
+    }
+
+    internal async Task<T> TryRunTargetedAsync<T>(ITargetedIntakeStore store,
+        Func<CheckedTargetedExecution<TMessage, TResult>, Task<T>> execute, T unavailable)
+    {
+        CheckedTargetedExecution<TMessage, TResult> execution;
+        lock (gate)
+        {
+            // The checked startup path freezes exactly one default recipe.
+            var actor = registry?.Values.Single();
+            if (actor?.Dispatcher is not CheckedTargetedDispatcher<TMessage, TResult> dispatcher ||
+                dispatcher.RouteFor(store) is not { } route) return unavailable;
+            execution = new(route, actor.Observe);
+            activeAttempts++;
+        }
+        try { return await execute(execution).ConfigureAwait(false); }
         finally { LeaveAdmission(); }
     }
 
