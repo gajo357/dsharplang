@@ -1,4 +1,7 @@
 using System.Diagnostics;
+using System.Linq.Expressions;
+using System.Reflection;
+using System.Runtime.ExceptionServices;
 using DSharp.Generated;
 using DSharp.Runtime;
 using DSharp.Runtime.Sqlite;
@@ -6,9 +9,6 @@ using Xunit;
 using Answer = DSharp.Generated.__DSharp_Union_3<DSharp.Generated.__DSharp_Record_1, DSharp.Generated.__DSharp_Record_2>;
 using Reader = DSharp.Generated.__DSharp_Interface_0;
 using Request = DSharp.Generated.__DSharp_Record_0;
-using Host = DSharp.Runtime.CheckedApplicationHost<DSharp.Generated.__DSharp_Interface_0, DSharp.Generated.__DSharp_Record_0, DSharp.Generated.__DSharp_Union_3<DSharp.Generated.__DSharp_Record_1, DSharp.Generated.__DSharp_Record_2>>;
-using Route = DSharp.Runtime.TargetedIntakeRoute<DSharp.Generated.__DSharp_Record_0, DSharp.Generated.__DSharp_Union_3<DSharp.Generated.__DSharp_Record_1, DSharp.Generated.__DSharp_Record_2>>;
-using Router = DSharp.Runtime.CheckedTargetedDispatcher<DSharp.Generated.__DSharp_Record_0, DSharp.Generated.__DSharp_Union_3<DSharp.Generated.__DSharp_Record_1, DSharp.Generated.__DSharp_Record_2>>;
 using Executor = DSharp.Runtime.Sqlite.ActorSqliteTargetedExecutor<DSharp.Generated.__DSharp_Interface_0, DSharp.Generated.__DSharp_Record_0, DSharp.Generated.__DSharp_Union_3<DSharp.Generated.__DSharp_Record_1, DSharp.Generated.__DSharp_Record_2>>;
 
 namespace DSharp.Runtime.Sqlite.Tests;
@@ -75,8 +75,9 @@ public sealed class ActorSqliteTargetedExecutionTests
         var exit = Assert.IsType<ActorSqliteAttemptExit>(Open(file.Path, new Clock()).OpenOwnership(Lease).ReadExit(lease));
         Assert.Equal(Selected, exit.Work.SelectedActorId);
         Assert.Equal("worker", exit.Work.RequestedActorId);
-        Assert.Equal("{\"case\":\"Error\",\"value\":{\"reason\":\"declined\"}}"u8.ToArray(), exit.Completion!.Payload);
-        Assert.Equal(application.Route.Result.Metadata.Bytes, exit.Completion.ContractMetadata);
+        Assert.Equal("{\"case\":\"Error\",\"value\":{\"reason\":\"declined\"}}"u8.ToArray(), CompletionBytes(exit, "Payload"));
+        var resultContract = Property(application.Route, "Result")!;
+        Assert.Equal(Assert.IsType<byte[]>(Property(Property(resultContract, "Metadata")!, "Bytes")), CompletionBytes(exit, "ContractMetadata"));
     }
 
     [Fact]
@@ -97,16 +98,18 @@ public sealed class ActorSqliteTargetedExecutionTests
         {
             var result = await different.Worker.TryRunAsync(missing);
             Assert.Equal(ActorSqliteExecutionStatus.Blocked, result.Status);
-            Assert.Equal(BlockReason.ImplementationUnavailable, result.Block!.Reason);
-            Assert.False(await different.Worker.TryReleaseBlockAsync(missing, result.Block.Id));
+            var block = Assert.IsType<ActorSqliteExecutionBlock>(result.Block);
+            Assert.Equal("ImplementationUnavailable", Property(block, "Reason")!.ToString());
+            Assert.False(await different.Worker.TryReleaseBlockAsync(missing, block.Id));
             Assert.Equal(0, different.Provider.Reads);
         }
         await using (var changed = await Ready(Open(file.Path, clock), new Provider(), inputField: "changed"))
         {
             var result = await changed.Worker.TryRunAsync(incompatible);
             Assert.Equal(ActorSqliteExecutionStatus.Blocked, result.Status);
-            Assert.Equal(BlockReason.Incompatible, result.Block!.Reason);
-            Assert.False(await changed.Worker.TryReleaseBlockAsync(incompatible, result.Block.Id));
+            var block = Assert.IsType<ActorSqliteExecutionBlock>(result.Block);
+            Assert.Equal("Incompatible", Property(block, "Reason")!.ToString());
+            Assert.False(await changed.Worker.TryReleaseBlockAsync(incompatible, block.Id));
             Assert.Equal(0, changed.Provider.Acquisitions);
         }
         await using var compatible = await Ready(Open(file.Path, clock), new Provider { Read = value => Task.FromResult(value + 10) });
@@ -149,13 +152,13 @@ public sealed class ActorSqliteTargetedExecutionTests
         var faultId = await Submit(app, "fault", 2);
         var healthyId = await Submit(app, "healthy", 7);
         file.DamagePayload(malformedId);
-        var wrongStore = new Executor(app.Host, Open(file.Path, new Clock()), Lease);
+        var wrongStore = (Executor)Construct(typeof(Executor), app.Host, Open(file.Path, new Clock()), Lease);
         Assert.Equal(ActorSqliteExecutionStatus.HostUnavailable, (await wrongStore.TryRunAsync(healthyId)).Status);
         Assert.Equal("eligible", file.Value(healthyId, "state"));
 
         var malformed = (await app.Worker.TryRunAsync(malformedId)).Exit!;
         Assert.Equal(ActorSqliteExitDisposition.Failed, malformed.Disposition);
-        FaultStage(malformed.Fault!.Primary!, "setup");
+        FaultStage(Property(Property(malformed, "Fault")!, "Primary")!, "setup");
         Assert.Equal(0, provider.Acquisitions);
 
         var fault = app.Worker.TryRunAsync(faultId);
@@ -163,16 +166,17 @@ public sealed class ActorSqliteTargetedExecutionTests
         {
             await faultEntered.Task.WaitAsync(Wait);
             var healthy = (await app.Worker.TryRunAsync(healthyId).WaitAsync(Wait)).Exit!;
-            Assert.Equal("{\"case\":\"Success\",\"value\":{\"code\":7}}"u8.ToArray(), healthy.Completion!.Payload);
+            Assert.Equal("{\"case\":\"Success\",\"value\":{\"code\":7}}"u8.ToArray(), CompletionBytes(healthy, "Payload"));
             Assert.Equal(ActorSqliteExitDisposition.Completed, healthy.Disposition);
             Assert.Equal(1, provider.AttemptReleases);
         }
         finally { releaseFault.TrySetResult(); }
         var failed = (await fault.WaitAsync(Wait)).Exit!;
         Assert.Equal(ActorSqliteExitDisposition.Failed, failed.Disposition);
-        Assert.Null(failed.Completion);
-        FaultStage(failed.Fault!.Primary!, "handle");
-        FaultStage(Assert.Single(failed.Fault.Cleanup), "cleanup");
+        Assert.Null(Property(failed, "Completion"));
+        var report = Property(failed, "Fault")!;
+        FaultStage(Property(report, "Primary")!, "handle");
+        FaultStage(Assert.Single((System.Collections.IEnumerable)Property(report, "Cleanup")!)!, "cleanup");
         Assert.Equal(2, provider.Acquisitions);
         Assert.Equal(2, provider.Reads);
         Assert.Equal(2, provider.AttemptReleases);
@@ -200,7 +204,7 @@ public sealed class ActorSqliteTargetedExecutionTests
         await using var app = await Ready(intake, provider);
         var id = await Submit(app, "takeover", 21);
         var old = app.Worker.TryRunAsync(id);
-        Task<HostShutdownResult>? stopping = null;
+        Task? stopping = null;
         try
         {
             await entered.Task.WaitAsync(Wait);
@@ -209,9 +213,9 @@ public sealed class ActorSqliteTargetedExecutionTests
             clock.Set(observed.UntilUtcTicks);
             Assert.True(owner.RecoverExpired(observed, TimeSpan.Zero));
             var replacement = await app.Worker.TryRunAsync(id).WaitAsync(Wait);
-            Assert.Equal("{\"case\":\"Success\",\"value\":{\"code\":22}}"u8.ToArray(), replacement.Exit!.Completion!.Payload);
+            Assert.Equal("{\"case\":\"Success\",\"value\":{\"code\":22}}"u8.ToArray(), CompletionBytes(replacement.Exit!, "Payload"));
             Assert.Null(owner.ReadExit(observed));
-            stopping = app.Host.StopAsync();
+            stopping = (Task)Call(app.Host, "StopAsync")!;
             Assert.False(stopping.IsCompleted);
             Assert.Equal(0, provider.HostReleases);
             Assert.Equal(ActorSqliteExecutionStatus.HostUnavailable, (await app.Worker.TryRunAsync(id)).Status);
@@ -234,14 +238,15 @@ public sealed class ActorSqliteTargetedExecutionTests
         var parentId = await Submit(app, "parent", 1);
         var parent = Assert.IsType<ActorSqliteClaim>(intake.OpenOwnership(Lease).Claim(parentId));
         var lease = parent.Lease;
-        var admitted = app.Router.AcceptAwaited("child", app.Route, new Request(15), new(parentId, lease.AttemptId, lease.Token));
-        var executed = await app.Worker.TryRunAsync(admitted.InvocationId!.Value.ToString("D"));
+        var fence = Construct(CoreType("TargetedParentFence"), parentId, lease.AttemptId, lease.Token);
+        var admitted = (InvocationReceipt)Call(app.Router, "AcceptAwaited", "child", app.Route, new Request(15), fence)!;
+        var executed = await app.Worker.TryRunAsync(InvocationId(admitted));
         var exit = Assert.IsType<ActorSqliteAttemptExit>(executed.Exit);
         Assert.Equal(ActorSqliteExitDisposition.Completed, exit.Disposition);
         Assert.Equal("invoke", exit.Work.Operation);
         Assert.Equal(parentId, exit.Work.ParentInvocationId);
         Assert.Equal(lease.AttemptId, exit.Work.ParentAttemptId);
-        Assert.Equal("{\"case\":\"Success\",\"value\":{\"code\":15}}"u8.ToArray(), exit.Completion!.Payload);
+        Assert.Equal("{\"case\":\"Success\",\"value\":{\"code\":15}}"u8.ToArray(), CompletionBytes(exit, "Payload"));
     }
 
     [Fact]
@@ -249,85 +254,188 @@ public sealed class ActorSqliteTargetedExecutionTests
     {
         using var file = new StoreFile();
         var clock = new Clock();
-        var unit = TargetedJsonContract<__DSharp_Unit>.Unit("unit");
-        await Check("scalar", TargetedJsonContract<int>.Scalar("int"), 42, "42"u8.ToArray());
-        await Check("empty", unit, default, "{}"u8.ToArray());
+        var unit = Static(Contract<__DSharp_Unit>(), "Unit").Invoke(null, ["unit"])!;
+        var scalar = Static(Contract<int>(), "Scalar").Invoke(null, ["int", false])!;
+        await Check("scalar", scalar, 42, "42"u8.ToArray());
+        await Check<__DSharp_Unit>("empty", unit, default, "{}"u8.ToArray());
 
-        async Task Check<T>(string key, TargetedJsonContract<T> output, T answer, byte[] payload)
+        async Task Check<T>(string key, object output, T answer, byte[] payload)
         {
-            var host = new CheckedApplicationHost<Reader, __DSharp_Unit, T>();
             var intake = Open(file.Path, clock);
-            var route = new TargetedIntakeRoute<__DSharp_Unit, T>(key, key, key, unit, output);
-            var router = new CheckedTargetedDispatcher<__DSharp_Unit, T>(App, route, intake);
             var resource = new Provider();
-            var settings = new ConfigurationRegistration(new([]), [new("default", null)], [], defaults: "{}"u8.ToArray());
+            var route = CreateRoute<__DSharp_Unit, T>(key, key, key, unit, output);
+            var router = CreateRouter<__DSharp_Unit, T>(route, intake);
+            var host = await StartHost<__DSharp_Unit, T>(resource, router, supplied =>
+                CreateDeclaration<__DSharp_Unit, T>(supplied, key, "Reader", false, static (_, _) => new object(), (_, _) => Task.FromResult(answer)));
             try
             {
-                Assert.Null(await host.StartAsync(resource, supplied => new(key, "Reader", supplied, false,
-                    static (_, _) => new object(), (_, _) => Task.FromResult(answer)), settings,
-                    "default", [], (current, _, _) => ValueTask.FromResult(new OpenedHostProvider<Reader>(current, current.Release)), dispatcher: router));
-                var receipt = await router.ForSubmission(key, route).Dispatch(new ActorRoute<__DSharp_Unit, T>(key), default);
-                var executor = new ActorSqliteTargetedExecutor<Reader, __DSharp_Unit, T>(host, intake, Lease);
-                var exit = Assert.IsType<ActorSqliteAttemptExit>((await executor.TryRunAsync(receipt.InvocationId!.Value.ToString("D"))).Exit);
+                var dispatcher = (IActorDispatcher)Call(router, "ForSubmission", key, route)!;
+                var receipt = await dispatcher.Dispatch(new ActorRoute<__DSharp_Unit, T>(key), default);
+                var executor = (ActorSqliteTargetedExecutor<Reader, __DSharp_Unit, T>)Construct(
+                    typeof(ActorSqliteTargetedExecutor<Reader, __DSharp_Unit, T>), host, intake, Lease);
+                var exit = Assert.IsType<ActorSqliteAttemptExit>((await executor.TryRunAsync(InvocationId(receipt))).Exit);
                 Assert.Equal(ActorSqliteExitDisposition.Completed, exit.Disposition);
-                Assert.Equal(payload, exit.Completion!.Payload);
+                Assert.Equal(payload, CompletionBytes(exit, "Payload"));
             }
-            finally { await host.StopAsync(); }
+            finally { await (Task)Call(host, "StopAsync")!; }
         }
     }
 
     private static async Task<ReadyHost> Ready(ActorSqliteTargetedIntake intake, Provider provider,
         string implementation = Selected, string inputField = "number")
     {
-        var input = new JsonScalarRecordSchema([new(inputField, JsonRecordFieldKind.Integer)]);
-        var success = new JsonScalarRecordSchema([new("code", JsonRecordFieldKind.Integer)]);
-        var error = new JsonScalarRecordSchema([new("reason", JsonRecordFieldKind.String)]);
-        var route = new Route("DurableGenerated.Worker", "worker", implementation,
-            TargetedJsonContract<Request>.InputRecord("input", input, message => [message.number], json => new((int)json.ValueAt(0)!)),
-            TargetedJsonContract<Answer>.Result("answer", success, error, answer => Project(answer, success, error)));
-        var router = new Router(App, route, intake);
-        var host = new Host();
-        var settings = new ConfigurationRegistration(new([]), [new("default", null)], [], defaults: "{}"u8.ToArray());
-        var started = await host.StartAsync(provider, current =>
+        var input = Schema(inputField, "Integer");
+        var success = Schema("code", "Integer");
+        var error = Schema("reason", "String");
+        var inputFactory = Static(Contract<Request>(), "InputRecord");
+        var read = DelegateFor(inputFactory.GetParameters()[3].ParameterType,
+            (_, args) => new Request((int)Call(args[0]!, "ValueAt", 0)!));
+        var inputContract = Invoke(inputFactory, null, "input", input, (Func<Request, object?[]>)(message => [message.number]), read)!;
+        var resultFactory = Static(Contract<Answer>(), "Result");
+        var project = DelegateFor(resultFactory.GetParameters()[3].ParameterType, (result, args) =>
+        {
+            var answer = (Answer)args[0]!;
+            var isSuccess = answer.__dsharp_tag == 0;
+            var stored = isSuccess ? Record(success, answer.__dsharp_case_0_item_0.code) : Record(error, answer.__dsharp_case_1_item_0.reason);
+            return Construct(result, isSuccess, stored);
+        });
+        var resultContract = Invoke(resultFactory, null, "answer", success, error, project)!;
+        var route = CreateRoute<Request, Answer>("DurableGenerated.Worker", "worker", implementation, inputContract, resultContract);
+        var router = CreateRouter<Request, Answer>(route, intake);
+        var host = await StartHost<Request, Answer>(provider, router, current =>
         {
             var config = new __DSharp_Hosting.ApplicationConfig();
             DurableGenerated.configure(config, current);
-            var declaration = config.GetDeclaration<Reader, Request, Answer>();
-            var recipe = declaration.Recipe;
-            return new(recipe.Target, recipe.ResourceInterface, declaration.Provider, recipe.RequiresDispatcher, recipe.CreateActor, recipe.InvokeHandle)
+            var generated = config.GetDeclaration<Reader, Request, Answer>();
+            var recipe = generated.Recipe;
+            var declaration = CreateDeclaration(generated.Provider, recipe.Target, recipe.ResourceInterface, recipe.RequiresDispatcher,
+                recipe.CreateActor, recipe.InvokeHandle);
+            var acquireProperty = declaration.GetType().GetProperty("AcquireAttemptResource", Instance)!;
+            acquireProperty.SetValue(declaration, DelegateFor(acquireProperty.PropertyType, (_, args) =>
             {
-                AcquireAttemptResource = static (shared, scope, token) => scope.AcquireAsync<Reader>(
-                    _ => ValueTask.FromResult<Reader>(new ScopedReader((Provider)shared)), reader => ((ScopedReader)reader).Release(), token)
-            };
-        }, settings, "default", [], (current, _, _) => ValueTask.FromResult(new OpenedHostProvider<Reader>(current, current.Release)), dispatcher: router);
-        Assert.Null(started);
-        return new(host, provider, router, route, new(host, intake, Lease));
+                var shared = (Provider)args[0]!;
+                var scope = args[1]!;
+                var acquire = scope.GetType().GetMethod("AcquireAsync", Instance)!.MakeGenericMethod(typeof(Reader));
+                return Invoke(acquire, scope, (Func<CancellationToken, ValueTask<Reader>>)(_ => ValueTask.FromResult<Reader>(new ScopedReader(shared))),
+                    (Func<Reader, ValueTask>)(reader => ((ScopedReader)reader).Release()), args[2]);
+            }));
+            return declaration;
+        });
+        return new(host, provider, router, route, (Executor)Construct(typeof(Executor), host, intake, Lease));
     }
 
-    private static (bool, JsonScalarRecord) Project(Answer answer, JsonScalarRecordSchema success, JsonScalarRecordSchema error) =>
-        answer.__dsharp_tag == 0
-            ? (true, JsonScalarRecord.Create(success, [answer.__dsharp_case_0_item_0.code], [true]))
-            : (false, JsonScalarRecord.Create(error, [answer.__dsharp_case_1_item_0.reason], [true]));
+    // Keep the SQLite harness on the same internal boundary as the existing provider tests.
+    private const BindingFlags Instance = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+
+    private static Type CoreType(string name) => typeof(IActorDispatcher).Assembly.GetType("DSharp.Runtime." + name, throwOnError: true)!;
+    private static Type Contract<T>() => CoreType("TargetedJsonContract`1").MakeGenericType(typeof(T));
+    private static MethodInfo Static(Type type, string name) => type.GetMethod(name, BindingFlags.Static | BindingFlags.NonPublic)!;
+    private static object Construct(Type type, params object?[] args) => Activator.CreateInstance(type, Instance, null, args, null)!;
+    private static object? Property(object instance, string name) => instance.GetType().GetProperty(name, Instance)!.GetValue(instance);
+    private static object? Call(object instance, string method, params object?[] args) =>
+        Invoke(instance.GetType().GetMethod(method, Instance)!, instance, args);
+
+    private static object? Invoke(MethodInfo method, object? instance, params object?[] args)
+    {
+        try { return method.Invoke(instance, args); }
+        catch (TargetInvocationException error) when (error.InnerException is not null)
+        {
+            ExceptionDispatchInfo.Capture(error.InnerException).Throw();
+            throw;
+        }
+    }
+
+    private static Delegate DelegateFor(Type signature, Func<Type, object?[], object?> call)
+    {
+        var invoke = signature.GetMethod("Invoke")!;
+        var parameters = invoke.GetParameters().Select(parameter => Expression.Parameter(parameter.ParameterType, parameter.Name)).ToArray();
+        var arguments = Expression.NewArrayInit(typeof(object), parameters.Select(parameter => Expression.Convert(parameter, typeof(object))));
+        var body = Expression.Invoke(Expression.Constant(call), Expression.Constant(invoke.ReturnType, typeof(Type)), arguments);
+        return Expression.Lambda(signature, Expression.Convert(body, invoke.ReturnType), parameters).Compile();
+    }
+
+    private static object Schema(string? name = null, string? kind = null)
+    {
+        var field = CoreType("JsonRecordField");
+        var fields = Array.CreateInstance(field, name is null ? 0 : 1);
+        if (name is not null) fields.SetValue(Construct(field, name, Enum.Parse(CoreType("JsonRecordFieldKind"), kind!), false, null, null), 0);
+        return Construct(CoreType("JsonScalarRecordSchema"), fields);
+    }
+
+    private static object Record(object schema, object value) => Invoke(Static(CoreType("JsonScalarRecord"), "Create"), null,
+        schema, new[] { value }, new[] { true })!;
+
+    private static object CreateRoute<TMessage, TResult>(string local, string target, string implementation, object input, object result) =>
+        Construct(CoreType("TargetedIntakeRoute`2").MakeGenericType(typeof(TMessage), typeof(TResult)), local, target, implementation, input, result);
+
+    private static object CreateRouter<TMessage, TResult>(object route, ActorSqliteTargetedIntake store) =>
+        Construct(CoreType("CheckedTargetedDispatcher`2").MakeGenericType(typeof(TMessage), typeof(TResult)), App, route, store);
+
+    private static object CreateDeclaration<TMessage, TResult>(object provider, string target, string resource, bool usesDispatcher,
+        Func<Reader, object?, object> create, Func<object, TMessage, Task<TResult>> handle) =>
+        Construct(CoreType("CheckedHostDeclaration`3").MakeGenericType(typeof(Reader), typeof(TMessage), typeof(TResult)),
+            target, resource, provider, usesDispatcher, create, handle);
+
+    private static async Task<object> StartHost<TMessage, TResult>(Provider provider, object dispatcher, Func<Provider, object> declare)
+    {
+        var host = Construct(CoreType("CheckedApplicationHost`3").MakeGenericType(typeof(Reader), typeof(TMessage), typeof(TResult)));
+        var start = host.GetType().GetMethod("StartAsync", Instance)!.MakeGenericMethod(typeof(Provider));
+        var parameters = start.GetParameters();
+        var configure = DelegateFor(parameters[1].ParameterType, (_, args) => declare((Provider)args[0]!));
+        var open = DelegateFor(parameters[5].ParameterType, (result, args) =>
+        {
+            var supplied = (Provider)args[0]!;
+            var opened = Construct(CoreType("OpenedHostProvider`1").MakeGenericType(typeof(Reader)), supplied, (Func<ValueTask>)supplied.Release);
+            return Construct(result, opened);
+        });
+        var pending = (Task)Invoke(start, host, provider, configure, CreateSettings(), "default", Array.Empty<KeyValuePair<string, string>>(),
+            open, CancellationToken.None, dispatcher)!;
+        await pending;
+        Assert.Null(Property(pending, "Result"));
+        return host;
+    }
+
+    private static object CreateSettings()
+    {
+        var constructor = CoreType("ConfigurationRegistration").GetConstructors(Instance).Single();
+        var parameters = constructor.GetParameters();
+        var profile = parameters[1].ParameterType.GetGenericArguments().Single();
+        var profiles = Array.CreateInstance(profile, 1);
+        profiles.SetValue(Construct(profile, "default", null), 0);
+        var bindings = Array.CreateInstance(parameters[2].ParameterType.GetGenericArguments().Single(), 0);
+        var settings = Expression.New(constructor, Expression.Constant(Schema()),
+            Expression.Convert(Expression.Constant(profiles), parameters[1].ParameterType),
+            Expression.Convert(Expression.Constant(bindings), parameters[2].ParameterType),
+            Expression.Default(parameters[3].ParameterType),
+            Expression.Convert(Expression.Constant((ReadOnlyMemory<byte>)"{}"u8.ToArray()), typeof(ReadOnlyMemory<byte>?)),
+            Expression.Default(parameters[5].ParameterType));
+        return Expression.Lambda<Func<object>>(settings).Compile()();
+    }
 
     private static async Task<string> Submit(ReadyHost app, string submission, int number)
     {
-        var receipt = await DurableGenerated.submit(app.Router.ForSubmission(submission, app.Route), new Request(number));
-        return receipt.InvocationId!.Value.ToString("D");
+        var dispatcher = (IActorDispatcher)Call(app.Router, "ForSubmission", submission, app.Route)!;
+        return InvocationId(await DurableGenerated.submit(dispatcher, new Request(number)));
     }
 
-    private static void FaultStage(NormalizedFaultObservation observation, string classification)
+    private static string InvocationId(InvocationReceipt receipt) => ((Guid)Property(receipt, "InvocationId")!).ToString("D");
+
+    private static byte[] CompletionBytes(ActorSqliteAttemptExit exit, string member) =>
+        Assert.IsType<byte[]>(Property(Property(exit, "Completion")!, member));
+
+    private static void FaultStage(object observation, string classification)
     {
-        Assert.Equal(classification, observation.Classification);
-        Assert.Empty(observation.Diagnostic);
-        Assert.Empty(observation.Metadata);
+        Assert.Equal(classification, Property(observation, "Classification"));
+        Assert.Empty(Assert.IsType<byte[]>(Property(observation, "Diagnostic")));
+        Assert.Empty(Assert.IsType<byte[]>(Property(observation, "Metadata")));
     }
 
     private static TaskCompletionSource Signal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
     private static ActorSqliteTargetedIntake Open(string path, Clock clock) => new(path, App, TimeSpan.FromDays(1), clock);
 
-    private sealed record ReadyHost(Host Host, Provider Provider, Router Router, Route Route, Executor Worker) : IAsyncDisposable
+    private sealed record ReadyHost(object Host, Provider Provider, object Router, object Route, Executor Worker) : IAsyncDisposable
     {
-        public async ValueTask DisposeAsync() => await Host.StopAsync();
+        public async ValueTask DisposeAsync() => await (Task)Call(Host, "StopAsync")!;
     }
 
     private sealed class Provider : __DSharp_Hosting.ResourceProvider<Reader>, Reader

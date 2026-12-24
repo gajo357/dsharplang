@@ -112,5 +112,10 @@ exact-head hosted verification.
   base. The compiler fixture checks the current source's dispatch signature and
   generated startup delegates. The tests keep the trusted compiler and SQLite
   projects independent.
+- The SQLite harness uses the existing provider reflection boundary for core
+  internals. The full runtime suite identified a test-only friend declaration
+  that the repository disallows. The same branch removed that declaration and
+  preserved the existing access test. All six SQLite execution tests and the
+  existing committed-claim process restart test passed together after the repair.
 - The local Docker pull of the unchanged pinned MCR SDK image returned
   `Forbidden`. The draft records the full pinned-SDK and hosted verifier results.
