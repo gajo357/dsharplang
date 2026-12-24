@@ -31,7 +31,7 @@ internal sealed record HostStartupFailure(HostStartupFailureKind Kind, Configura
 
 internal sealed record HostShutdownResult(bool CancellationCallbackFailed, bool CleanupFailed);
 
-internal sealed class CheckedApplicationHost<TResource, TMessage, TResult> where TResource : class
+internal sealed class CheckedApplicationHost<TResource, TMessage, TResult> : ICheckedHostAdmission where TResource : class
 {
     private sealed record ReadyActor(CheckedHostDeclaration<TResource, TMessage, TResult> Declaration,
         TResource Resource, IActorDispatcher? Dispatcher);
@@ -86,6 +86,9 @@ internal sealed class CheckedApplicationHost<TResource, TMessage, TResult> where
             // provider, supplied to the generated entry by this host.
             var binding = ReferenceEquals(declaration.Provider, provider) ? 1 : -1;
             if (!HostDependencyGraph.TryCreate([[], [0], [binding]], out _, out _))
+                return new(HostStartupFailureKind.Registration);
+            if (dispatcher is ICheckedTargetedDispatcher targeted &&
+                !targeted.Bind(this, declaration.Target, typeof(TMessage), typeof(TResult)))
                 return new(HostStartupFailureKind.Registration);
 
             phase = HostStartupFailureKind.Configuration;
@@ -146,13 +149,26 @@ internal sealed class CheckedApplicationHost<TResource, TMessage, TResult> where
                 _ => actor.Declaration.CreateActor(actor.Resource, actor.Dispatcher),
                 (instance, input, _) => actor.Declaration.InvokeHandle(instance, input), cancellationToken).ConfigureAwait(false);
         }
-        finally
+        finally { LeaveAdmission(); }
+    }
+
+    bool ICheckedHostAdmission.TryRun(Action submit)
+    {
+        lock (gate)
         {
-            lock (gate)
-            {
-                activeAttempts--;
-                if (activeAttempts == 0) attemptsDrained?.TrySetResult();
-            }
+            if (registry is null) return false;
+            activeAttempts++;
+        }
+        try { submit(); return true; }
+        finally { LeaveAdmission(); }
+    }
+
+    private void LeaveAdmission()
+    {
+        lock (gate)
+        {
+            activeAttempts--;
+            if (activeAttempts == 0) attemptsDrained?.TrySetResult();
         }
     }
 
