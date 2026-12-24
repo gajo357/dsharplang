@@ -3,6 +3,9 @@
 Base: `96eba439f09315901873841adda6768901e24d43`.
 Issue: [#65](https://github.com/gajo357/dsharplang/issues/65).
 
+The initial sections record the planning baseline. See the
+[fixed-delay implementation below](#first-fixed-delay-sqlite-retry-slice).
+
 ## Scope and dependencies
 
 Plan application of the public target's approved execution-fault policy to an
@@ -49,3 +52,46 @@ restored and reached isolated compiler execution, where the known MCR image
 pull returned `Forbidden`. No isolated local success is claimed. Exact-head
 hosted trusted checks and real failure/clean pilots remain necessary before
 merge.
+
+## First fixed-delay SQLite retry slice
+
+Base `8aaa8b45a545a417b43142f15ef9fb412a94d948` on `main`.
+Follow the December 24 [#65 decision](https://github.com/gajo357/dsharplang/issues/65),
+[queue](https://github.com/gajo357/dsharplang/issues/101) and [DEC-04](DEC-04.md).
+[#779](https://github.com/gajo357/dsharplang/pull/779) supplies the generated
+SQLite executor. [#778](https://github.com/gajo357/dsharplang/pull/778) supplies
+the fenced outcome and reschedule transaction. The generated host and its durable
+intake and claims are already on main.
+
+1. Accept validated immutable fixed-delay settings keyed by public target in
+   the trusted SQLite embedding. Snapshot the accepted policy in the admission
+   transaction without changing a submission's idempotency comparison. Use an
+   additive bound-schema migration. Treat existing work without a snapshot as
+   unconfigured even when the reopened host configures retries.
+2. Normalize a trusted adapter's explicit transient classification in the
+   existing scoped executor path. At the ownership fence, look up the pinned
+   policy and count persisted attempts. Persist a fixed next eligibility and
+   release ownership atomically after an eligible fault or expiry. Use the same
+   attempt budget for both. Preserve business values, retained blocks, cleanup
+   diagnostics, cancellation and the exact owner readback boundary.
+3. Use the generated fixture with a deterministic clock, a separate process
+   reopening SQLite, fault/expiry races and business rejection. Keep output
+   encoding, trusted verification, existing assertions and assembly boundaries.
+
+| First-slice acceptance | Planned evidence |
+| --- | --- |
+| Validate explicit finite policy and pin it | Reject invalid attempts/delay and unsupported forms. Retry admission after replacing host settings and recover the original invocation and policy. |
+| One stored fixed delay and shared budget | A generated attempt reports a transient fault, a separate process reopens and observes unchanged eligibility, and a later expired lease spends the same fixed budget. Read the final normalized fault and verify new attempt IDs. |
+| Ownership and selection | Observe no owner during the delay, process unrelated ready work, reject the stale token and run only the accepted implementation after reopening. |
+| Exact fault policy | Business `Result.Error` completes; unclassified exceptions, cancellation, and disabled effect retries do not reschedule; missing or incompatible selections stay blocked. |
+
+Change SQLite intake, ownership, executor and the narrowly required bound-schema
+migration, core fault normalization, feature tests and implementation evidence.
+Broader checked policy forms and jitter stay with #53. Public waits, ordered
+permits, explicit cancellation delivery and provider effect proofs follow their
+own issues. Keep #65 open with `Refs #65`.
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+`bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`,
+`bash scripts/verify-sqlite.sh` and `git diff --check`. Record exact-head hosted
+verification and actual local results.

@@ -136,31 +136,74 @@ internal sealed partial class ActorSqliteTargetedOwnership
         });
     }
 
-    // A null delay selects the default terminal lease-expired result. The caller
-    // computes any retry delay before entering this transaction.
     internal bool RecoverExpired(ActorSqliteLease observed, TimeSpan? retryDelay = null)
+        => RecoverExpired(observed, retryDelay, requirePolicy: false);
+
+    internal ActorSqliteAttemptExit? RecoverConfiguredExpiry(string invocationId)
+    {
+        var observed = ObserveRunning(invocationId);
+        if (observed is null) return null;
+        try
+        {
+            if (!RecoverExpired(observed, null, requirePolicy: true)) return null;
+        }
+        catch (ActorSqliteOutcomeUncertainException)
+        {
+            var retained = ReadExit(observed);
+            if (retained is null) throw;
+            return retained;
+        }
+        return ReadExit(observed) ?? throw new InvalidOperationException("The committed targeted expiry is unavailable.");
+    }
+
+    private bool RecoverExpired(ActorSqliteLease observed, TimeSpan? retryDelay, bool requirePolicy)
     {
         ValidateObservation(observed);
         if (retryDelay < TimeSpan.Zero || retryDelay == TimeSpan.MaxValue)
             throw new ArgumentOutOfRangeException(nameof(retryDelay), "A finite nonnegative retry delay is required.");
-        return Transact((connection, transaction, now) =>
+        var committing = false;
+        try
         {
+            using var connection = ActorSqliteDatabase.OpenBound(path, applicationId);
+            using var transaction = connection.BeginTransaction(deferred: false);
+            var now = ActorSqliteOwnershipClock.Observe(connection, transaction, clock);
             var current = ReadRunning(connection, transaction, observed.InvocationId);
-            if (current is null || current.Value.Cancelled || current.Value.Lease != observed || now < observed.UntilUtcTicks)
-                return false;
-
-            using var command = ForInvocation(connection, transaction, observed.InvocationId);
-            if (retryDelay is not { } delay)
+            if (current is null || current.Value.Lease != observed || now < observed.UntilUtcTicks)
             {
-                SetTerminal(command, "failed_lease_expired");
-                return true;
+                transaction.Commit();
+                return false;
             }
 
-            var eligibleAt = ActorSqliteOwnershipClock.Deadline(now, delay);
+            using var command = ForInvocation(connection, transaction, observed.InvocationId);
+            var policy = ActorSqliteRetryStore.Read(command);
+            if (policy is null && (requirePolicy || current.Value.Cancelled))
+            {
+                transaction.Commit();
+                return false;
+            }
+
             BindLease(command, observed);
-            ReleaseForRetry(command, eligibleAt, "lease_expired");
+            long? eligibleAt;
+            if (policy is not null)
+            {
+                eligibleAt = current.Value.Cancelled ? null : ActorSqliteRetryStore.NextEligibility(command, policy, now);
+                WriteExit(command, [], "dsharp-runtime-fault-1"u8.ToArray(), new(new("lease_expired", [], []), []));
+            }
+            else
+                eligibleAt = retryDelay is { } delay ? ActorSqliteOwnershipClock.Deadline(now, delay) : null;
+
+            if (eligibleAt is { } next) ReleaseForRetry(command, next, "lease_expired");
+            else SetTerminal(command, current.Value.Cancelled ? "cancelled" : "failed_lease_expired");
+            if (policy is not null) beforeOutcomeCommit?.Invoke();
+            committing = policy is not null;
+            transaction.Commit();
+            if (policy is not null) afterOutcomeCommit?.Invoke();
             return true;
-        });
+        }
+        catch (Exception error) when (committing)
+        {
+            throw new ActorSqliteOutcomeUncertainException(observed, error);
+        }
     }
 
     private T Transact<T>(Func<SqliteConnection, SqliteTransaction, long, T> transition)

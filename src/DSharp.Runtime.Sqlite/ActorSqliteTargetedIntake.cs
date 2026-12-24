@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Microsoft.Data.Sqlite;
 
 namespace DSharp.Runtime.Sqlite;
@@ -8,9 +9,11 @@ internal sealed class ActorSqliteTargetedIntake : ITargetedIntakeStore
     private readonly string applicationId;
     private readonly TimeProvider clock;
     private readonly Action? afterCommit;
+    private readonly FrozenDictionary<string, ActorSqliteRetryPolicy> retryPolicies;
 
     internal ActorSqliteTargetedIntake(string path, string applicationId, TimeSpan retentionHorizon,
-        TimeProvider? clock = null, Action? afterCommit = null)
+        TimeProvider? clock = null, Action? afterCommit = null,
+        IReadOnlyDictionary<string, ActorSqliteRetryPolicy>? retryPolicies = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ActorSqliteApplicationBinding.ValidateApplicationId(applicationId);
@@ -21,6 +24,8 @@ internal sealed class ActorSqliteTargetedIntake : ITargetedIntakeStore
         RetentionHorizon = retentionHorizon;
         this.clock = clock ?? TimeProvider.System;
         this.afterCommit = afterCommit;
+        this.retryPolicies = retryPolicies?.ToFrozenDictionary(StringComparer.Ordinal)
+            ?? FrozenDictionary<string, ActorSqliteRetryPolicy>.Empty;
     }
 
     public TimeSpan RetentionHorizon { get; }
@@ -32,6 +37,15 @@ internal sealed class ActorSqliteTargetedIntake : ITargetedIntakeStore
         if (expectedApplicationId != applicationId)
             throw new InvalidOperationException("The configured store belongs to a different application.");
         using var connection = ActorSqliteDatabase.OpenBound(path, applicationId);
+        if (retryPolicies.Count == 0) return;
+        var now = clock.GetUtcNow().UtcTicks;
+        foreach (var (target, policy) in retryPolicies)
+        {
+            CheckedTargetedIdentity.Validate(target);
+            ArgumentNullException.ThrowIfNull(policy);
+            policy.Validate(now);
+        }
+        ActorSqliteApplicationBinding.EnableOwnership(connection, applicationId, enableRetry: true);
     }
 
     public Guid Accept(TargetedRequest request, Func<string?> selectDefault, TargetedParentFence? parent)
@@ -59,7 +73,8 @@ internal sealed class ActorSqliteTargetedIntake : ITargetedIntakeStore
                 throw Reject(TargetedIntakeProblem.ParentNotOwned, request);
 
             var invocation = Guid.NewGuid();
-            WriteAcceptance(connection, transaction, request, selected, invocation.ToString("D"), now);
+            retryPolicies.TryGetValue(request.RequestedTarget, out var policy);
+            WriteAcceptance(connection, transaction, request, selected, invocation.ToString("D"), now, policy);
             committing = true;
             transaction.Commit();
             afterCommit?.Invoke();
@@ -119,7 +134,7 @@ internal sealed class ActorSqliteTargetedIntake : ITargetedIntakeStore
     }
 
     private static void WriteAcceptance(SqliteConnection connection, SqliteTransaction transaction, TargetedRequest request,
-        string selected, string invocation, long now)
+        string selected, string invocation, long now, ActorSqliteRetryPolicy? policy)
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
@@ -146,6 +161,7 @@ internal sealed class ActorSqliteTargetedIntake : ITargetedIntakeStore
         command.Parameters.AddWithValue("$attempt", (object?)request.ParentAttemptId ?? DBNull.Value);
         command.Parameters.AddWithValue("$now", now);
         if (command.ExecuteNonQuery() != 3) throw Reject(TargetedIntakeProblem.StoreUnavailable, request);
+        if (policy is not null) ActorSqliteRetryStore.Write(command, policy);
     }
 
     private static TargetedIntakeException Reject(TargetedIntakeProblem problem, TargetedRequest request) =>

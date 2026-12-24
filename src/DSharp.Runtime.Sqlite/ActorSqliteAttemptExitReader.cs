@@ -24,7 +24,7 @@ internal sealed partial class ActorSqliteTargetedOwnership
             JOIN actor_invocation_lifecycle AS l USING (application_id, invocation_id)
             LEFT JOIN actor_attempt_recoveries AS r
                 ON r.application_id = e.application_id AND r.invocation_id = e.invocation_id
-                AND r.attempt_id = e.attempt_id AND r.token_id = $token AND r.kind = 'reported_fault'
+                AND r.attempt_id = e.attempt_id AND r.token_id = $token
             JOIN actor_invocations AS i ON i.application_id = e.application_id AND i.invocation_id = e.invocation_id
             WHERE e.application_id = $app AND e.invocation_id = $invocation AND e.attempt_id = $attempt
                 AND i.submission_id IS NOT NULL
@@ -41,7 +41,7 @@ internal sealed partial class ActorSqliteTargetedOwnership
             disposition = eligibleAt.HasValue ? ActorSqliteExitDisposition.Rescheduled : reader.GetString(0) switch
             {
                 "completed" => ActorSqliteExitDisposition.Completed,
-                "failed_reported_fault" => ActorSqliteExitDisposition.Failed,
+                "failed_reported_fault" or "failed_lease_expired" => ActorSqliteExitDisposition.Failed,
                 "cancelled" => ActorSqliteExitDisposition.Cancelled,
                 _ => throw new InvalidOperationException("The retained attempt exit has no committed disposition.")
             };
