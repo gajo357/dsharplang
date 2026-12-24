@@ -183,3 +183,13 @@ the test tried to start a native app host on the verifier's temporary mount.
 The test project now sets `UseAppHost=false` so `dotnet run` executes its
 managed assembly through the pinned SDK's host on that mount. The verifier's
 mount, image, test partitions and evidence requirements are unchanged.
+
+On `a323f6250865957f04c51152470a9d1e981a88a2`, the
+[base-owned and proposed hosted verifiers](https://github.com/gajo357/dsharplang/actions/runs/51669658728/job/159718571048)
+each passed 130 automation checks, 18 compiler baseline tests and 728 compiler
+feature tests, plus two runtime baseline and 539 runtime feature tests. The
+compiler failure and clean controls also passed. GitHub reached the 30-minute
+job limit during the final runtime pilot. The `documentation-and-automation`
+job now allows 40 minutes for both complete verifications and all pilots.
+The workflow still uses the same verifier commands, individual deadlines,
+isolation, test counts and artifact requirements.
