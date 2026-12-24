@@ -117,6 +117,12 @@ internal static class MultiFileResolver
                 foreach (var method in extension.Methods)
                     extensionSymbols.Add((file.Name.Text, method, Fresh()));
         var exports = symbols.Where(s => s.Kind == "function" && s.Internal != numericByteSymbol && s.Internal != numericFloatSymbol && s.Internal != numericFloat32Symbol && s.Internal != numericDecimalSymbol).Select(s => new ModuleExport(s.Module, s.Name, s.Internal)).ToArray();
+        const string hostingModule = "DSharp.Hosting";
+        var hostingAvailable = !modules.Contains(hostingModule) && files.Any(file => file.Imports.Any(import => import.Text == hostingModule));
+        if (hostingAvailable) modules.Add(hostingModule);
+        var applicationConfig = hostingAvailable ? Fresh() : null;
+        var resourceProvider = hostingAvailable ? Fresh() : null;
+        StartupFunctionSyntax? startup = null;
         var functions = new List<FunctionSyntax>();
         var records = new List<RecordDeclarationSyntax>();
         var unions = new List<UnionDeclarationSyntax>();
@@ -154,10 +160,10 @@ internal static class MultiFileResolver
                 return Select(location, symbols.Where(s => s.Module == module && s.Name == name && filter(s)));
             }
             Token Rename(Token token, string name) => token with { Text = name };
-            Token ResolveType(Token token, IReadOnlySet<string> parameters)
+            Token ResolveType(Token token, IReadOnlySet<string> parameters, bool startupParameter = false)
             {
                 if (!GenericTypes.TryParse(token.Text, out var type)) return token;
-                TypeShape Visit(TypeShape shape)
+                TypeShape Visit(TypeShape shape, bool topLevel)
                 {
                     var name = shape.Name;
                     if (!shape.IsFunction && !shape.IsTuple && !parameters.Contains(name) && name is not
@@ -167,10 +173,18 @@ internal static class MultiFileResolver
                         var found = dot < 0 ? Lookup(token, name, s => s.Kind is "record" or "union" or "interface" or "provider" or "resource" or "actor") :
                             Qualified(token, name[..dot], name[(dot + 1)..], s => s.Kind is "record" or "union" or "interface" or "provider" or "resource" or "actor");
                         if (found is not null) name = found.Internal;
+                        else if (hostingAvailable && imports.Contains(hostingModule, StringComparer.Ordinal) &&
+                            name is "ApplicationConfig" or "ResourceProvider" or "DSharp.Hosting.ApplicationConfig" or "DSharp.Hosting.ResourceProvider")
+                        {
+                            if (!startupParameter || !topLevel)
+                                Fail(token, "DS2049", "Hosting capabilities are available only as direct startup parameters.");
+                            name = name.EndsWith(".ApplicationConfig", StringComparison.Ordinal) || name == "ApplicationConfig"
+                                ? applicationConfig! : resourceProvider!;
+                        }
                     }
-                    return shape with { Name = name, Arguments = shape.Arguments.Select(Visit).ToArray() };
+                    return shape with { Name = name, Arguments = shape.Arguments.Select(argument => Visit(argument, false)).ToArray() };
                 }
-                return token with { Text = Visit(type).ToString() };
+                return token with { Text = Visit(type, true).ToString() };
             }
             Token[] Types(IReadOnlyList<Token> values, IReadOnlySet<string> typeParameters) => values.Select(t => ResolveType(t, typeParameters)).ToArray();
             Symbol? ValueName(Token location) => Lookup(location, location.Text, s => s.Kind is "function" or "record" or "case" or "provider" or "resource");
@@ -642,7 +656,16 @@ internal static class MultiFileResolver
                 var parameters = function.TypeParameters.Select(t => t.Text).ToHashSet(StringComparer.Ordinal);
                 var scope = function.Parameters.Select(p => p.Name.Text).ToHashSet(StringComparer.Ordinal);
                 var body = function.Body is null ? null : Block(function.Body, scope, parameters);
-                functions.Add(function with { Name = Rename(function.Name, symbol.Internal), ReturnType = ResolveType(function.ReturnType, parameters), Parameters = function.Parameters.Select(p => p with { Type = ResolveType(p.Type, parameters) }).ToArray(), Body = body, Expression = body?.Result ?? (function.Expression is null ? null : Expression(function.Expression, scope, parameters)), Bindings = body?.Bindings ?? function.Bindings });
+                var returnType = ResolveType(function.ReturnType, parameters);
+                var resolvedParameters = function.Parameters.Select(p => p with { Type = ResolveType(p.Type, parameters, startupParameter: true) }).ToArray();
+                var resolved = function with { Name = Rename(function.Name, symbol.Internal), ReturnType = returnType, Parameters = resolvedParameters, Body = body, Expression = body?.Result ?? (function.Expression is null ? null : Expression(function.Expression, scope, parameters)), Bindings = body?.Bindings ?? function.Bindings };
+                if (hostingAvailable && resolvedParameters.Any(parameter => GenericTypes.TryParse(parameter.Type.Text, out var type) &&
+                    (type.Name == applicationConfig || type.Name == resourceProvider)))
+                {
+                    if (startup is not null) Fail(function.Name, "DS2049", "Only one startup entry is allowed per compilation.");
+                    startup = StartupRecipes.Resolve(resolved, function.Name, current, applicationConfig!, resourceProvider!);
+                }
+                else functions.Add(resolved);
             }
         }
         var typeDisplayNames = symbols.Where(symbol => symbol.Kind is "interface" or "provider" or "resource" or "actor")
@@ -652,6 +675,6 @@ internal static class MultiFileResolver
         var actorTypeDisplayNames = symbols.Where(symbol => symbol.Kind is "record" or "union" or "interface" or "provider" or "resource" or "actor")
             .ToDictionary(symbol => symbol.Internal, symbol => symbol.Module + "." + symbol.Name, StringComparer.Ordinal);
         return new ModuleResolution(new ModuleSyntax(files[0].Name, functions)
-            { Records = records, Unions = unions, Interfaces = interfaces, Implementations = implementations, Resources = resources, Actors = actors, Extensions = extensions, TypeDisplayNames = typeDisplayNames, ActorTypeDisplayNames = actorTypeDisplayNames, NumericByteSymbol = numericByteSymbol, NumericFloatSymbol = numericFloatSymbol, NumericFloat32Symbol = numericFloat32Symbol, NumericDecimalSymbol = numericDecimalSymbol }, exports);
+            { Records = records, Unions = unions, Interfaces = interfaces, Implementations = implementations, Resources = resources, Actors = actors, Extensions = extensions, TypeDisplayNames = typeDisplayNames, ActorTypeDisplayNames = actorTypeDisplayNames, NumericByteSymbol = numericByteSymbol, NumericFloatSymbol = numericFloatSymbol, NumericFloat32Symbol = numericFloat32Symbol, NumericDecimalSymbol = numericDecimalSymbol, Startup = startup }, exports);
     }
 }
