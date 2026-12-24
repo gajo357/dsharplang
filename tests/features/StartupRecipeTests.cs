@@ -4,7 +4,7 @@ using Xunit;
 
 namespace DSharp.Tests;
 
-public sealed class CheckedStartupTests
+public sealed class StartupRecipeTests
 {
     private const string Header = """
         module Demo
