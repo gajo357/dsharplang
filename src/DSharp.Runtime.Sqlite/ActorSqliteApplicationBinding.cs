@@ -57,8 +57,10 @@ internal static class ActorSqliteApplicationBinding
             // changed it after the initial preflight, before this lock.
             EnsureSettings(connection, transaction);
             var version = ReadLong(connection, transaction, "PRAGMA user_version");
-            if (version == 4)
+            if (version == 4 || (allowUpgrade && version == ActorSqliteOwnershipClock.SchemaVersion))
             {
+                if (version == ActorSqliteOwnershipClock.SchemaVersion)
+                    ActorSqliteOwnershipClock.Validate(connection, transaction);
                 CheckBound(connection, transaction, applicationId);
             }
             else
@@ -121,7 +123,7 @@ internal static class ActorSqliteApplicationBinding
         ThrowFailures(failure, rollbackFailure, disposeFailure);
     }
 
-    // Validate an existing v4 file without rebinding it. Schema and triggers
+    // Validate an existing supported bound file without rebinding it. Schema and triggers
     // are trusted: this does not defend against deliberate schema replacement.
     internal static void ValidateBound(SqliteConnection connection, string applicationId)
     {
@@ -134,8 +136,11 @@ internal static class ActorSqliteApplicationBinding
         try
         {
             EnsureSettings(connection, transaction);
-            if (ReadLong(connection, transaction, "PRAGMA user_version") != 4)
-                throw new InvalidOperationException("A version-four bound database is required.");
+            var version = ReadLong(connection, transaction, "PRAGMA user_version");
+            if (version == ActorSqliteOwnershipClock.SchemaVersion)
+                ActorSqliteOwnershipClock.Validate(connection, transaction);
+            else if (version != 4)
+                throw new InvalidOperationException("A supported bound database is required.");
             CheckBound(connection, transaction, applicationId);
             transaction.Commit();
         }
@@ -151,6 +156,22 @@ internal static class ActorSqliteApplicationBinding
             catch (Exception disposeError) { disposeFailure = disposeError; }
         }
         ThrowFailures(failure, rollbackFailure, disposeFailure);
+    }
+
+    internal static void EnableOwnership(SqliteConnection connection, string applicationId)
+    {
+        using var transaction = connection.BeginTransaction(deferred: false);
+        EnsureSettings(connection, transaction);
+        var version = ReadLong(connection, transaction, "PRAGMA user_version");
+        if (version == ActorSqliteOwnershipClock.SchemaVersion)
+            ActorSqliteOwnershipClock.Validate(connection, transaction);
+        else if (version != 4)
+            throw new InvalidOperationException("A supported bound database is required for ownership.");
+
+        CheckBound(connection, transaction, applicationId);
+        if (version == 4)
+            ActorSqliteOwnershipClock.Create(connection, transaction);
+        transaction.Commit();
     }
 
     private static void CheckBound(SqliteConnection connection, SqliteTransaction transaction, string applicationId)

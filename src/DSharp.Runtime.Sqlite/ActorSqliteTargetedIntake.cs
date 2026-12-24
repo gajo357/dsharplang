@@ -25,6 +25,8 @@ internal sealed class ActorSqliteTargetedIntake : ITargetedIntakeStore
 
     public TimeSpan RetentionHorizon { get; }
 
+    internal ActorSqliteTargetedOwnership OpenOwnership(TimeSpan leasePeriod) => new(path, applicationId, leasePeriod, clock);
+
     public void ValidateReady(string expectedApplicationId)
     {
         if (expectedApplicationId != applicationId)
@@ -50,7 +52,9 @@ internal sealed class ActorSqliteTargetedIntake : ITargetedIntakeStore
             if (ReadRetained(connection, transaction, request) is { } retained) return retained;
 
             var selected = selectDefault() ?? throw Reject(TargetedIntakeProblem.UnknownTarget, request);
-            var now = clock.GetUtcNow().UtcTicks;
+            var now = ActorSqliteOwnershipClock.IsEnabled(connection, transaction)
+                ? ActorSqliteOwnershipClock.Observe(connection, transaction, clock)
+                : clock.GetUtcNow().UtcTicks;
             if (parent is not null && !OwnsParent(connection, transaction, parent, now))
                 throw Reject(TargetedIntakeProblem.ParentNotOwned, request);
 

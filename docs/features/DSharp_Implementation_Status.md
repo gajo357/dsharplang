@@ -35,8 +35,19 @@ pinned invocation and initial eligibility before a receipt. Retained requests
 are compared in full before new selection. The SQLite tests exercise conflicting
 and concurrent repeats, rollback, a lost acknowledgement and recovery with the
 original selection. The internal awaited path checks the live parent attempt
-and token in the acceptance transaction. Public `Invoke`, claims and execution
-remain with their owning issues.
+and token in the acceptance transaction. Public `Invoke` and execution remain
+with their owning issues.
+
+The [#62 targeted SQLite ownership slice](implementation/issue-62-plan.md#first-sqlite-targeted-ownership-implementation)
+claims one eligible targeted invocation by its stored ID and commits a fresh
+attempt, ownership token and lease before returning its pinned work. An opt-in
+schema upgrade adds a durable UTC clock floor shared by ownership and intake.
+Renewal requires the current live attempt and exact observed lease. Expiry
+retains terminal lease loss or records an explicitly authorized retry that keeps
+the invocation and selected implementation. Real SQLite tests cover independent
+claimers, stale observations, expiry equality, clock rollback, uncertain replies
+and reclaim after a writer process is killed following commit. Delivery claims,
+completion, handler execution and retry policy remain with their owning issues.
 
 An internal #58 dependency-graph validator snapshots local integer-indexed
 edges and rejects missing nodes or cycles with an index-only witness; the
