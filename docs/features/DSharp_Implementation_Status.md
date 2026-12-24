@@ -47,7 +47,17 @@ retains terminal lease loss or records an explicitly authorized retry that keeps
 the invocation and selected implementation. Real SQLite tests cover independent
 claimers, stale observations, expiry equality, clock rollback, uncertain replies
 and reclaim after a writer process is killed following commit. Delivery claims,
-completion, handler execution and retry policy remain with their owning issues.
+handler execution and retry policy remain with their owning issues.
+
+The [#63 targeted SQLite outcome slice](implementation/issue-63-plan.md#first-fenced-sqlite-outcome-implementation)
+checks the running attempt, token and persisted lease with the same UTC clock
+inside the transaction that records the exit. It saves exact scalar, flat
+record, Unit and tagged record Result answers using the admitted result
+contract. Execution faults retain their normalized primary and cleanup stages
+and optional origin. An explicitly authorized reschedule saves the failed
+attempt and releases active ownership in the same commit. The SQLite tests
+exercise stale completion, expiry, contention, cancellation winner bookkeeping
+and exit readback after process death around commit.
 
 An internal #58 dependency-graph validator snapshots local integer-indexed
 edges and rejects missing nodes or cycles with an index-only witness; the
