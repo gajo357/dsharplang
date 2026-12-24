@@ -195,3 +195,19 @@ remain with their owning issues.
   a generated Handle still borrows its provider.
 - The pinned Docker image download returned `Forbidden` during local isolation
   preflight. The PR records the full verifier runs and hosted isolation results.
+
+### Trusted runtime verification repair
+
+The [first hosted CI run](https://github.com/gajo357/dsharplang/actions/runs/51604360485)
+passed the trusted compiler suite with 18 baseline and 702 feature tests. The
+trusted runtime verifier then required a new test under `tests/runtime-features`
+for the runtime source change. `HostStopTests.StopsDuringOpen` exercises shutdown
+during an in-flight startup directly. Barriers verify that shutdown signals
+cancellation, awaits the opener and rollback, keeps admission closed, and
+releases the acquisition once. The generated-host test continues to exercise the
+checked source-to-host path. Both test paths use the existing trusted verifiers.
+
+The unchanged staging code accepted the new file and preserved all 145
+pre-existing runtime feature source files. `bash scripts/verify-runtime.sh`
+passed 2 baseline and 530 runtime feature tests in the guarded 290/240
+partitions with the repaired source.
