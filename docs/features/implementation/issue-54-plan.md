@@ -175,3 +175,11 @@ the generated multi-file recipe and the existing default-only startup fixture.
 The compiled host validated candidate order, types, bindings and sources. The
 CLI accepted `examples/ordered-startup-recipe.ds` via `check` and `compile`, and
 the generated C# project built successfully.
+
+The first [hosted trusted run](https://github.com/gajo357/dsharplang/actions/runs/51667473330/job/159711367706)
+passed automation, all 18 compiler baseline tests and the first compiler feature
+partition. Its second partition rejected the new generated-host test because
+the test tried to start a native app host on the verifier's temporary mount.
+The test project now sets `UseAppHost=false` so `dotnet run` executes its
+managed assembly through the pinned SDK's host on that mount. The verifier's
+mount, image, test partitions and evidence requirements are unchanged.

@@ -79,6 +79,7 @@ public sealed class OrderedStartupRecipeTests
                   <PropertyGroup>
                     <OutputType>Exe</OutputType>
                     <TargetFramework>net11.0</TargetFramework>
+                    <UseAppHost>false</UseAppHost>
                   </PropertyGroup>
                 </Project>
                 """);
