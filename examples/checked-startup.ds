@@ -1,0 +1,16 @@
+module Demo
+import DSharp.Hosting
+
+interface Reader {
+    read(): int
+}
+
+actor ReadNumber(reader: Reader) {
+    Handle(message: Unit): int { reader.read() }
+}
+
+fn configure(config: ApplicationConfig, reader: ResourceProvider<Reader>): Unit {
+    config.Bind(reader)
+    config.Register<ReadNumber>()
+    ()
+}

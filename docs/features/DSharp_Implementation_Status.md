@@ -4,6 +4,19 @@
 
 The [#240 example migration map](implementation/issue-240-example-migration-map.md) records proposed preservation cases for those examples. The complete inline test inventory and replacement forms remain open; the map does not change compiler behavior or authorize removal.
 
+The [#54 checked startup slice](implementation/issue-54-plan.md) recognizes a
+single synchronous `Unit` entry with `ApplicationConfig` and one
+`ResourceProvider<T>` parameter imported from `DSharp.Hosting`. The entry
+declares one default actor and one exact interface binding through top-level
+`Bind` and `Register` statements. The compiler exposes the resolved actor,
+Handle contract, interface and source locations. The emitted callable stores a
+typed host-supplied provider description on its supplied receiver. The generated
+test host observes zero provider opens or Handle calls during inspection and
+declaration. The compiler rejects escaped capabilities, invalid signatures and
+missing, mismatched or duplicate bindings. It retains normal lookup for
+user-defined types and members with the same names. Host startup and readiness
+remain with #58, and ordered specializations and subscriptions remain in #54.
+
 An internal #58 dependency-graph validator snapshots local integer-indexed
 edges and rejects missing nodes or cycles with an index-only witness; the
 runtime test covers deep graphs without recursive traversal and input mutation

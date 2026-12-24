@@ -8,6 +8,7 @@ public sealed record Diagnostic(string Code, string Path, SourceSpan Span, strin
 public sealed record Compilation(string? CSharp, IReadOnlyList<Diagnostic> Diagnostics)
 {
     public IReadOnlyList<BoundActorDeclaration> Actors { get; init; } = Array.Empty<BoundActorDeclaration>();
+    public BoundStartupRecipe? Startup { get; init; }
     public bool RequiresRuntime { get; init; }
 }
 public sealed record SourceFile(string Path, string Text);
@@ -354,6 +355,7 @@ public sealed record ModuleSyntax(Token Name, IReadOnlyList<FunctionSyntax> Func
     internal string? NumericFloatSymbol { get; init; }
     internal string? NumericFloat32Symbol { get; init; }
     internal string? NumericDecimalSymbol { get; init; }
+    internal StartupFunctionSyntax? Startup { get; init; }
 }
 public sealed record BoundLocal(string Name, int Value, string? InitializerLocal)
 {
@@ -455,6 +457,7 @@ public sealed record BoundModule(string Name, IReadOnlyList<BoundFunction> Funct
     public IReadOnlyList<BoundInterfaceDeclaration> Interfaces { get; init; } = Array.Empty<BoundInterfaceDeclaration>();
     public IReadOnlyList<BoundInterfaceImplementation> Implementations { get; init; } = Array.Empty<BoundInterfaceImplementation>();
     public IReadOnlyList<BoundActorDeclaration> Actors { get; init; } = Array.Empty<BoundActorDeclaration>();
+    public BoundStartupRecipe? Startup { get; init; }
 }
 public sealed record BoundActorRoute(string ActorIdentity, string Key, string InputType, string ResultType);
 public sealed record BoundMessageContract(string MessageType, string Key);
@@ -9390,6 +9393,7 @@ public static class Binder
                     { IsOwnedFactory = OwnedTransfer(method.ReturnType.Text) }).ToArray())).ToArray(),
             Implementations = boundImplementations,
             Actors = boundActors,
+            Startup = syntax.Startup is null ? null : StartupRecipes.Bind(syntax.Startup, syntax, boundActors, ActorDisplayType, path),
             Records = syntax.Records.Select(record => new BoundRecordDeclaration(record.Name.Text,
                 record.Fields.Select(field => new BoundRecordField(field.Name.Text, field.Type.Text)).ToArray())
                 { TypeParameters = record.TypeParameters.Select(parameter => parameter.Text).ToArray() }).ToArray(),
@@ -9478,6 +9482,8 @@ public static class CSharpEmitter
             .ToDictionary(item => item.MessageType, item => item.Name, StringComparer.Ordinal);
         var unitType = "__DSharp_Unit";
         while (!globalNames.Add(unitType)) unitType += "_";
+        var hostingType = module.Startup is null ? null : UniqueGlobal("__DSharp_Hosting");
+        string? startupActorType = null;
         var signalType = "__DSharp_ReturnSignal";
         while (signalType == container || module.Functions.Any(f => f.Name == signalType)) signalType += "_";
         var raiseMethod = "__DSharp_Raise";
@@ -10029,6 +10035,33 @@ public static class CSharpEmitter
             }
             output.Append("}\n\n");
         }
+        void EmitStartupEntry(BoundStartupRecipe startup, IEnumerable<string> sourceMembers)
+        {
+            SetTypeParameters(Array.Empty<string>(), Array.Empty<bool>());
+            var actorIndex = module.Actors.ToList().FindIndex(actor => actor.ImplementationName == startup.Actor.ImplementationName);
+            startupActorType = UniqueGlobal("__DSharp_Actor_" + actorIndex.ToString(CultureInfo.InvariantCulture));
+            var handle = module.Functions.Single(function => function.Name == startup.Actor.ImplementationName);
+            var resourceType = CType(startup.InterfaceIdentity);
+            var recipeType = $"{hostingType}.StartupRecipe<{resourceType}, {CType(handle.ParameterTypes[^1])}, {CType(handle.ReturnType)}>";
+            var recipeMember = "__DSharp_Startup";
+            var occupiedMembers = sourceMembers.ToHashSet(StringComparer.Ordinal);
+            while (occupiedMembers.Contains(recipeMember)) recipeMember += "_";
+            static string Literal(string value) => System.Text.Json.JsonSerializer.Serialize(value);
+            static string Location(StartupSource source) => FormattableString.Invariant(
+                $"new({Literal(source.Path)}, {source.Span.Start}, {source.Span.Length}, {source.Span.Line}, {source.Span.Column})");
+            var handleSource = new StartupSource(startup.Actor.SourcePath, startup.Actor.HandleSpan);
+            output.Append("    public static ").Append(recipeType).Append(' ').Append(recipeMember).Append(" { get; } = new(\n        ")
+                .Append(Literal(startup.Actor.Name)).Append(", ").Append(Literal(startup.ResourceInterface)).Append(", ")
+                .Append(Literal(startup.Actor.InputType)).Append(", ").Append(Literal(startup.Actor.ResultType)).Append(",\n        typeof(")
+                .Append(container).Append('.').Append(startupActorType).Append("),\n        ")
+                .Append(Location(startup.EntrySource)).Append(", ").Append(Location(startup.BindingSource)).Append(",\n        ")
+                .Append(Location(startup.RegistrationSource)).Append(", ").Append(Location(handleSource)).Append(");\n");
+            output.Append("    public static ").Append(unitType).Append(" @").Append(startup.Entry).Append('(')
+                .Append(hostingType).Append(".ApplicationConfig config, ").Append(hostingType).Append(".ResourceProvider<")
+                .Append(resourceType).Append("> provider)\n    {\n        global::System.ArgumentNullException.ThrowIfNull(config);\n        config.Declare(")
+                .Append(recipeMember).Append(", provider);\n        return default;\n    }\n");
+        }
+        if (hostingType is not null) StartupRecipes.EmitHostingTypes(output, hostingType);
         if (exports is null)
             output.Append("public sealed class @").Append(module.Name).Append(" : ").Append(container)
                 .Append("\n{\n    private @").Append(module.Name).Append("() {}\n}\n\n");
@@ -10045,6 +10078,11 @@ public static class CSharpEmitter
                     .Append(baseName).Append("\n{\n");
                 foreach (var export in group)
                 {
+                    if (module.Startup is { } startup && export.InternalName == startup.EntryIdentity)
+                    {
+                        EmitStartupEntry(startup, group.Select(item => item.Name));
+                        continue;
+                    }
                     var function = module.Functions.Single(item => item.Name == export.InternalName);
                     if (function.IsOwnedFactory) continue;
                     SetTypeParameters(function.TypeParameters, functionProjections[function.Name]);
@@ -11287,7 +11325,8 @@ public static class CSharpEmitter
         {
             var actor = module.Actors[actorIndex];
             var handle = module.Functions.Single(function => function.Name == actor.ImplementationName);
-            var actorType = UniqueGlobal("__DSharp_Actor_" + actorIndex.ToString(CultureInfo.InvariantCulture));
+            var actorType = actor.ImplementationName == module.Startup?.Actor.ImplementationName && startupActorType is not null
+                ? startupActorType : UniqueGlobal("__DSharp_Actor_" + actorIndex.ToString(CultureInfo.InvariantCulture));
             var dependencyCount = handle.Parameters.Count - 1;
             output.Append("    internal sealed class @").Append(actorType).Append("\n    {\n");
             if (handle.RequiresDispatcher)
@@ -11349,7 +11388,7 @@ public static class DSharpCompiler
             }
             var resolved = MultiFileResolver.Resolve(new[] { parsed });
             var resolvedBound = Binder.Bind(resolved.Unified, path);
-            return new(CSharpEmitter.Emit(resolvedBound, resolved.Exports), []) { Actors = resolvedBound.Actors, RequiresRuntime = resolvedBound.ActorRoutes.Count > 0 || resolvedBound.MessageContracts.Count > 0 };
+            return new(CSharpEmitter.Emit(resolvedBound, resolved.Exports), []) { Actors = resolvedBound.Actors, Startup = resolvedBound.Startup, RequiresRuntime = resolvedBound.ActorRoutes.Count > 0 || resolvedBound.MessageContracts.Count > 0 };
         }
         catch (SourceError error) { return new(null, [error.Diagnostic]); }
     }
@@ -11368,7 +11407,7 @@ public static class DSharpCompiler
             }
             var resolved = MultiFileResolver.Resolve(parsed);
             var resolvedBound = Binder.Bind(resolved.Unified, sources[0].Path);
-            return new(CSharpEmitter.Emit(resolvedBound, resolved.Exports), []) { Actors = resolvedBound.Actors, RequiresRuntime = resolvedBound.ActorRoutes.Count > 0 || resolvedBound.MessageContracts.Count > 0 };
+            return new(CSharpEmitter.Emit(resolvedBound, resolved.Exports), []) { Actors = resolvedBound.Actors, Startup = resolvedBound.Startup, RequiresRuntime = resolvedBound.ActorRoutes.Count > 0 || resolvedBound.MessageContracts.Count > 0 };
         }
         catch (SourceError error) { return new(null, new[] { error.Diagnostic }); }
     }
