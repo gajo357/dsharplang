@@ -4,15 +4,23 @@ namespace DSharp.Compiler;
 
 public sealed record StartupSource(string Path, SourceSpan Span);
 
+public sealed record BoundStartupSpecialization(BoundActorDeclaration Actor, StartupSource RegistrationSource,
+    StartupSource PredicateSource);
+
 public sealed record BoundStartupRecipe(string Module, string Entry, BoundActorDeclaration Actor,
     string ResourceInterface, StartupSource EntrySource, StartupSource BindingSource, StartupSource RegistrationSource)
 {
+    public IReadOnlyList<BoundStartupSpecialization> Specializations { get; internal init; } =
+        Array.Empty<BoundStartupSpecialization>();
     internal string EntryIdentity { get; init; } = "";
     internal string InterfaceIdentity { get; init; } = "";
 }
 
+internal sealed record StartupSpecializationSyntax(Token Registration, Token Actor);
+
 internal sealed record StartupFunctionSyntax(string Module, Token Name, string EntryIdentity,
-    Token ProviderInterface, Token Binding, Token Registration, Token Actor);
+    Token ProviderInterface, Token Binding, Token Registration, Token Actor,
+    IReadOnlyList<StartupSpecializationSyntax> Specializations);
 
 internal static class StartupRecipes
 {
@@ -41,10 +49,19 @@ internal static class StartupRecipes
 
         Token? binding = null;
         MemberCallSyntax? registration = null;
+        IReadOnlyList<StartupSpecializationSyntax> specializations = [];
         foreach (var statement in function.Body.Statements)
         {
-            if (statement is not ExpressionStatementSyntax { Expression: MemberCallSyntax { Receiver: ValueSyntax receiver } call } ||
-                receiver.Value.Text != config.Text)
+            var reversed = new List<StartupSpecializationSyntax>();
+            var callRoot = (statement as ExpressionStatementSyntax)?.Expression;
+            while (callRoot is MemberCallSyntax { Member.Text: "SpecializeWith" } candidate)
+            {
+                RequireActorArgument(candidate);
+                reversed.Add(new(candidate.Member, candidate.TypeArguments[0]));
+                callRoot = candidate.Receiver;
+            }
+            if (callRoot is not MemberCallSyntax { Receiver: ValueSyntax receiver } call ||
+                receiver.Value.Text != config.Text || reversed.Count != 0 && call.Member.Text != "Register")
             {
                 var location = statement switch
                 {
@@ -68,13 +85,14 @@ internal static class StartupRecipes
                     binding = call.Member;
                     break;
                 case "Register":
-                    if (call.TypeArguments.Count != 1 || call.Arguments.Count != 0)
-                        throw Error(call.Member, "Register requires one explicit actor type and no value arguments.");
+                    RequireActorArgument(call);
                     if (registration is not null)
                         throw Error(call.Member, registration.TypeArguments[0].Text == call.TypeArguments[0].Text
                             ? "Duplicate startup registration for this actor."
                             : "This startup entry supports one default actor registration.");
                     registration = call;
+                    reversed.Reverse();
+                    specializations = reversed;
                     break;
                 default:
                     throw Error(call.Member, "This startup entry supports only Bind and Register on ApplicationConfig.");
@@ -89,16 +107,22 @@ internal static class StartupRecipes
             throw Error(registration.Member, "Missing startup resource binding for the actor dependency.");
 
         return new(module, sourceName, function.Name.Text,
-            providerParameter.Type with { Text = provider.Arguments[0].ToString() }, binding, registration.Member, registration.TypeArguments[0]);
+            providerParameter.Type with { Text = provider.Arguments[0].ToString() }, binding, registration.Member,
+            registration.TypeArguments[0], specializations);
+    }
+
+    private static void RequireActorArgument(MemberCallSyntax call)
+    {
+        if (call.TypeArguments.Count != 1 || call.Arguments.Count != 0)
+            throw Error(call.Member, $"{call.Member.Text} requires one explicit actor type and no value arguments.");
     }
 
     public static BoundStartupRecipe Bind(StartupFunctionSyntax startup, ModuleSyntax module,
         IReadOnlyList<BoundActorDeclaration> actors, Func<string, string> displayType, string path)
     {
-        var actorIndex = -1;
-        for (var index = 0; index < module.Actors.Count; index++)
-            if (module.Actors[index].Name.Text == startup.Actor.Text) { actorIndex = index; break; }
-        if (actorIndex < 0)
+        var actorIndexes = module.Actors.Select((actor, index) => (actor.Name.Text, Index: index))
+            .ToDictionary(item => item.Text, item => item.Index, StringComparer.Ordinal);
+        if (!actorIndexes.TryGetValue(startup.Actor.Text, out var actorIndex))
             throw Error(startup.Actor, "Register requires a declared actor type.", path);
 
         var actor = module.Actors[actorIndex];
@@ -112,9 +136,36 @@ internal static class StartupRecipes
             throw Error(startup.Binding, $"The actor requires a resource binding for '{displayType(required)}'; the startup provider binds '{displayType(resourceInterface)}'.", path);
 
         StartupSource Location(Token token) => new(token.OriginPath ?? path, token.Span);
+        var defaultHandle = actor.Methods.Single(method => method.Name.Text == "Handle");
+        var checkedSpecializations = new List<BoundStartupSpecialization>();
+        var seen = new HashSet<int> { actorIndex };
+        foreach (var item in startup.Specializations)
+        {
+            if (!actorIndexes.TryGetValue(item.Actor.Text, out var index))
+                throw Error(item.Actor, "SpecializeWith requires a declared actor type.", path);
+            if (!seen.Add(index))
+                throw Error(item.Actor, index == actorIndex ? "The default actor cannot specialize itself."
+                    : "Duplicate specialization for this actor.", path);
+
+            var candidate = module.Actors[index];
+            var handle = candidate.Methods.Single(method => method.Name.Text == "Handle");
+            var message = defaultHandle.Parameters[0].Type.Text;
+            if (handle.Parameters[0].Type.Text != message || handle.ReturnType.Text != defaultHandle.ReturnType.Text)
+                throw Error(item.Actor, "The specialization requires the default actor's exact Handle input and result types.", path);
+            if (candidate.Dependencies.Any(dependency => dependency.Type.Text != resourceInterface))
+                throw Error(item.Actor, "The specialization requires a resource binding for each of its declared interfaces.", path);
+
+            var predicate = candidate.Methods.SingleOrDefault(method => method.Name.Text == "canHandle");
+            if (predicate is not { IsAsync: false, Parameters: [var parameter], ReturnType.Text: "bool" } ||
+                parameter.Type.Text != message)
+                throw Error(predicate?.Name ?? item.Actor, "In top-level Bind and Register statements, a specialization requires a synchronous canHandle with the exact Handle input and bool result.", path);
+
+            checkedSpecializations.Add(new(actors[index], Location(item.Registration), Location(predicate.Name)));
+        }
         return new(startup.Module, startup.Name.Text, actors[actorIndex], displayType(resourceInterface),
             Location(startup.Name), Location(startup.Binding), Location(startup.Registration))
         {
+            Specializations = checkedSpecializations.AsReadOnly(),
             EntryIdentity = startup.EntryIdentity,
             InterfaceIdentity = resourceInterface
         };
@@ -129,6 +180,10 @@ internal static class StartupRecipes
 
                 public abstract class ResourceProvider<TResource> { }
 
+                public sealed record SpecializationRecipe(string Actor, global::System.Type ActorType,
+                    global::System.Collections.Generic.IReadOnlyList<global::System.Type> ResourceTypes,
+                    Source Registration, Source Handle, Source Predicate);
+
                 public sealed record StartupRecipe<TResource, TMessage, TResult>(string Target, string ResourceInterface,
                     string Message, string Result, global::System.Type ActorType,
                     Source Entry, Source Binding, Source Registration, Source Handle)
@@ -136,6 +191,8 @@ internal static class StartupRecipes
                     public global::System.Type ResourceType => typeof(TResource);
                     public global::System.Type MessageType => typeof(TMessage);
                     public global::System.Type ResultType => typeof(TResult);
+                    public global::System.Collections.Generic.IReadOnlyList<SpecializationRecipe> Specializations { get; internal init; }
+                        = global::System.Array.Empty<SpecializationRecipe>();
                     internal bool RequiresDispatcher { get; init; }
                     internal global::System.Func<TResource, object, object> CreateActor { get; init; }
                     internal global::System.Func<object, TMessage, global::System.Threading.Tasks.Task<TResult>> InvokeHandle { get; init; }

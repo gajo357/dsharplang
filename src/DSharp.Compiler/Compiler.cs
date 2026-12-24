@@ -9483,7 +9483,9 @@ public static class CSharpEmitter
         var unitType = "__DSharp_Unit";
         while (!globalNames.Add(unitType)) unitType += "_";
         var hostingType = module.Startup is null ? null : UniqueGlobal("__DSharp_Hosting");
-        string? startupActorType = null;
+        var actorTypes = module.Actors.Select((actor, index) => (actor.ImplementationName,
+                Name: UniqueGlobal("__DSharp_Actor_" + index.ToString(CultureInfo.InvariantCulture))))
+            .ToDictionary(actor => actor.ImplementationName, actor => actor.Name, StringComparer.Ordinal);
         var signalType = "__DSharp_ReturnSignal";
         while (signalType == container || module.Functions.Any(f => f.Name == signalType)) signalType += "_";
         var raiseMethod = "__DSharp_Raise";
@@ -10038,8 +10040,7 @@ public static class CSharpEmitter
         void EmitStartupEntry(BoundStartupRecipe startup, IEnumerable<string> sourceMembers)
         {
             SetTypeParameters(Array.Empty<string>(), Array.Empty<bool>());
-            var actorIndex = module.Actors.ToList().FindIndex(actor => actor.ImplementationName == startup.Actor.ImplementationName);
-            startupActorType = UniqueGlobal("__DSharp_Actor_" + actorIndex.ToString(CultureInfo.InvariantCulture));
+            var startupActorType = actorTypes[startup.Actor.ImplementationName];
             var handle = module.Functions.Single(function => function.Name == startup.Actor.ImplementationName);
             var resourceType = CType(startup.InterfaceIdentity);
             var recipeType = $"{hostingType}.StartupRecipe<{resourceType}, {CType(handle.ParameterTypes[^1])}, {CType(handle.ReturnType)}>";
@@ -10056,11 +10057,32 @@ public static class CSharpEmitter
                 .Append(container).Append('.').Append(startupActorType).Append("),\n        ")
                 .Append(Location(startup.EntrySource)).Append(", ").Append(Location(startup.BindingSource)).Append(",\n        ")
                 .Append(Location(startup.RegistrationSource)).Append(", ").Append(Location(handleSource)).Append(")\n    {\n")
-                .Append("        RequiresDispatcher = ").Append(handle.RequiresDispatcher ? "true" : "false").Append(",\n")
-                .Append("        CreateActor = static (resource, dispatcher) => new ").Append(container).Append('.').Append(startupActorType).Append('(');
-            if (handle.RequiresDispatcher) output.Append("(global::DSharp.Runtime.IActorDispatcher)dispatcher, ");
-            output.Append("resource),\n        InvokeHandle = static (actor, message) => ((").Append(container).Append('.').Append(startupActorType)
-                .Append(")actor).__dsharp_handle(message)\n    };\n");
+                .Append("        RequiresDispatcher = ").Append(handle.RequiresDispatcher ? "true" : "false").Append(",\n");
+            if (startup.Specializations.Count == 0)
+            {
+                output.Append("        CreateActor = static (resource, dispatcher) => new ").Append(container).Append('.').Append(startupActorType).Append('(');
+                if (handle.RequiresDispatcher) output.Append("(global::DSharp.Runtime.IActorDispatcher)dispatcher, ");
+                output.Append("resource),\n        InvokeHandle = static (actor, message) => ((").Append(container).Append('.').Append(startupActorType)
+                    .Append(")actor).__dsharp_handle(message)\n");
+            }
+            else
+            {
+                // The default-only host must fail registration until it can freeze the candidate bindings.
+                output.Append("        Specializations = global::System.Array.AsReadOnly(new ").Append(hostingType)
+                    .Append(".SpecializationRecipe[]\n        {\n");
+                foreach (var item in startup.Specializations)
+                {
+                    var candidateType = actorTypes[item.Actor.ImplementationName];
+                    var candidateHandle = new StartupSource(item.Actor.SourcePath, item.Actor.HandleSpan);
+                    var resources = Enumerable.Repeat($"typeof({resourceType})", item.Actor.Dependencies.Count);
+                    output.Append("            new(").Append(Literal(item.Actor.Name)).Append(", typeof(").Append(container)
+                        .Append('.').Append(candidateType).Append("), global::System.Array.AsReadOnly(new global::System.Type[] { ")
+                        .Append(string.Join(", ", resources)).Append(" }),\n                ").Append(Location(item.RegistrationSource))
+                        .Append(", ").Append(Location(candidateHandle)).Append(", ").Append(Location(item.PredicateSource)).Append("),\n");
+                }
+                output.Append("        })\n");
+            }
+            output.Append("    };\n");
             output.Append("    public static ").Append(unitType).Append(" @").Append(startup.Entry).Append('(')
                 .Append(hostingType).Append(".ApplicationConfig config, ").Append(hostingType).Append(".ResourceProvider<")
                 .Append(resourceType).Append("> provider)\n    {\n        global::System.ArgumentNullException.ThrowIfNull(config);\n        config.Declare(")
@@ -11326,12 +11348,10 @@ public static class CSharpEmitter
         // still cannot construct them or call Handle directly; the host supplies
         // per-attempt borrowed dependencies and, when needed, its dispatcher.
         SetTypeParameters(Array.Empty<string>(), Array.Empty<bool>());
-        for (var actorIndex = 0; actorIndex < module.Actors.Count; actorIndex++)
+        foreach (var actor in module.Actors)
         {
-            var actor = module.Actors[actorIndex];
             var handle = module.Functions.Single(function => function.Name == actor.ImplementationName);
-            var actorType = actor.ImplementationName == module.Startup?.Actor.ImplementationName && startupActorType is not null
-                ? startupActorType : UniqueGlobal("__DSharp_Actor_" + actorIndex.ToString(CultureInfo.InvariantCulture));
+            var actorType = actorTypes[actor.ImplementationName];
             var dependencyCount = handle.Parameters.Count - 1;
             output.Append("    internal sealed class @").Append(actorType).Append("\n    {\n");
             if (handle.RequiresDispatcher)

@@ -122,3 +122,56 @@ hit the same limit. The preceding successful Compiler run for this PR took
 8 minutes 21 seconds. The Compiler job now allows 15 minutes for runner
 variation. It still runs the same locked build, both feature partitions, and
 the existing TRX guards. The trusted CI verifier and its limits are unchanged.
+
+## Checked ordered specialization recipes
+
+Base `9bf4260216e2cbdbf045de64f51defa3c8099d9c` (`origin/main`). The
+[December 24 queue](https://github.com/gajo357/dsharplang/issues/101) puts
+checked flat recipes before candidate freezing in [#58](https://github.com/gajo357/dsharplang/issues/58)
+and predicate execution in [#242](https://github.com/gajo357/dsharplang/issues/242).
+The checked startup contract and its single provider binding landed in
+[#774](https://github.com/gajo357/dsharplang/pull/774), and the first fixed-delay
+durable retry gate landed in [#780](https://github.com/gajo357/dsharplang/pull/780).
+The merged [#534 spelling decision](issue-54-target-registration-decision.md)
+provides the source form and exact signature boundary for this slice.
+
+1. Resolve a complete `Register<Default>().SpecializeWith<Candidate>()` statement
+   on the nominal hosting receiver. Reuse ordinary multi-file type resolution.
+   Preserve one default and one provider binding in this checked startup form.
+2. Bind candidates in source order, require the fallback's exact resolved
+   Handle input and result, and require a synchronous `canHandle` with
+   exactly that input and a `bool` result. Validate that candidate
+   dependencies are covered by the single available binding. Record the
+   candidate identity, dependency, chain site, Handle and predicate locations.
+3. Emit read-only candidate recipes for CLR inspection. The generated entry
+   declares its recipe and provider without invoking user code. A declaration
+   with candidates supplies no default-only execution callbacks before #58
+   supports freezing candidate bindings and #242 implements selection.
+4. Add a checked example and new compiler feature tests. Keep subscriptions,
+   multiple default targets and bindings, predicate purity and execution,
+   HTTP routes, policy metadata and durable selection with their existing
+   owners. Use `Refs #54` and keep the broader issue open.
+
+| Acceptance for this slice | Verification |
+| --- | --- |
+| Adopted flat chain and exact nominal identities | Compile imported actors and inspect fallback, fixed source order, common Handle types, bindings, and both registration and declaration source locations. |
+| Malformed entries and construction handle isolation | Reject unknown or non-actor candidates, repeated candidates and fallback, malformed calls, escaped and nested chains, incompatible Handle or predicate signatures and uncovered dependencies. |
+| Inert checked recipes and ordinary receiver behavior | Execute generated C# and inspect the read-only recipe without provider, predicate or Handle work. Verify the default-only startup control and ordinary same-named members. |
+
+Affects `src/DSharp.Compiler/StartupRecipes.cs`, compiler emission in
+`src/DSharp.Compiler/Compiler.cs`, a new `tests/features` file, a D# example and
+implementation status. Run `bash .github/ai/bootstrap.sh`,
+`bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`, documentation
+validation and `git diff --check`. Verify the hosted results on the exact PR
+head. The adopted registration shape and static signature are decided.
+Subscriptions and the broader completed-host behavior stay with their owners.
+
+### Ordered recipe verification
+
+The pinned .NET 11.0.100 SDK passed `bash .github/ai/bootstrap.sh`, a locked
+solution restore and a Release build with zero warnings or errors. The compiler
+test filter `FullyQualifiedName~StartupRecipeTests` passed all 51 cases, including
+the generated multi-file recipe and the existing default-only startup fixture.
+The compiled host validated candidate order, types, bindings and sources. The
+CLI accepted `examples/ordered-startup-recipe.ds` via `check` and `compile`, and
+the generated C# project built successfully.
