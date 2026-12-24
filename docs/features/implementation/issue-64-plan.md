@@ -52,3 +52,65 @@ restored and reached isolated compiler execution, where the known MCR image
 pull returned `Forbidden`. No isolated local success is claimed. Exact-head
 hosted trusted checks and real failure/clean pilots remain necessary before
 merge.
+
+## First generated SQLite execution slice
+
+Base `e6863811dedaa786ce4c48ebd2c436bbf769a5a3` on `main`.
+Follow the December 24 [#64 decision](https://github.com/gajo357/dsharplang/issues/64),
+[queue](https://github.com/gajo357/dsharplang/issues/101) and [DEC-04](DEC-04.md).
+The #56 scoped executor and #78 typed codecs are present. [#775](https://github.com/gajo357/dsharplang/pull/775)
+freezes the checked #54 default recipe and typed resource binding in a ready
+host. [#776](https://github.com/gajo357/dsharplang/pull/776),
+[#777](https://github.com/gajo357/dsharplang/pull/777) and
+[#778](https://github.com/gajo357/dsharplang/pull/778) supply targeted intake,
+SQLite ownership and fenced exits. The embedding host supplies a bounded lease
+period and an exact invocation to process.
+
+1. Pair the frozen generated recipe with the exact intake route bound to the
+   ready host and SQLite application store. Match requested target, selected
+   implementation ID and the complete stored input and result contract bytes.
+   Decode Unit and flat records through the existing bounded JSON decoder.
+2. Claim or reconcile one invocation through SQLite. Run the matching Handle
+   with a fresh scoped actor and the host provider, await attempt cleanup and
+   persist a completed answer or normalized fault through #63. Never hold a
+   transaction during decoding, execution, cleanup or result encoding. Use the
+   exact exit readback if committing returns an uncertain acknowledgement.
+3. Use the existing unavailable/incompatible blocked states under the same
+   lease fence. Keep the selected identity and block reason inspectable. A
+   compatible host can explicitly release the observed block without reselection.
+
+| First-slice acceptance | Planned evidence |
+| --- | --- |
+| Pinned default generated execution after restart | Real SQLite acceptance, reopen, claim and generated Handle execution. Compare stored identity and exact typed result on readback. |
+| Compatibility and no fallback | Replace the ready recipe with a different ID or mismatched schemas. See a durable block and zero alternate calls. Reopen with the same ID and exact schemas and explicitly release the observed block. |
+| Typed answers, redaction and cleanup | Verify scalar, Unit and business error outcomes. Use a redacted malformed payload and an independently failing Handle beside healthy work. Count resource acquisitions/releases and retain cleanup faults separately. |
+| Fencing and host lifetime | Hold a Handle across expiry/takeover, reject its stale outcome and confirm the winning exit. Verify one fresh scope per attempt and shutdown drain. |
+
+Change only the runtime checked host, targeted contract adapters, SQLite
+execution/ownership, feature tests and this issue's evidence. Keep existing
+project definitions, dependencies, schema, trusted verification and tests.
+The first checked host freezes one recipe. Reordered specialization candidates
+await #54/#58/#242. Public waits, automatic retry and provider-specific
+resource effects remain with #57, #65 and their provider issues. Use `Refs #64`.
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+`bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`,
+`bash scripts/verify-sqlite.sh` and `git diff --check`. Record actual results and
+exact-head hosted verification.
+
+### First-slice verification
+
+- `bash .github/ai/bootstrap.sh` passed with the pinned SDK 11.0.100. Locked
+  Release builds succeeded without compiler or runtime warnings.
+- All six focused SQLite execution tests passed, including a separate process
+  that executes the generated recipe after reopening an accepted invocation.
+  The remaining cases exercise missing and incompatible registrations, explicit
+  block recovery, malformed input, fault isolation, stale completion, typed
+  scalar/Unit results and acceptance attributed to an owned parent.
+- Both focused runtime codec tests and the focused compiler recipe test passed.
+  The SQLite suite uses the generated C# from a clean compiler build of this
+  base. The compiler fixture checks the current source's dispatch signature and
+  generated startup delegates. The tests keep the trusted compiler and SQLite
+  projects independent.
+- The local Docker pull of the unchanged pinned MCR SDK image returned
+  `Forbidden`. The draft records the full pinned-SDK and hosted verifier results.

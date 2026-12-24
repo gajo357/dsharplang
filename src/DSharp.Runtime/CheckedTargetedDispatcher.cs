@@ -40,8 +40,10 @@ internal sealed record TargetedParentFence(string InvocationId, string AttemptId
 internal sealed class TargetedJsonContract<T>
 {
     private readonly Func<T, byte[]> encode;
+    private readonly Func<ReadOnlyMemory<byte>, T>? decode;
 
-    private TargetedJsonContract(string id, bool unit, JsonScalarRecordSchema schema, Func<T, object?[]> project)
+    private TargetedJsonContract(string id, bool unit, JsonScalarRecordSchema schema, Func<T, object?[]> project,
+        Func<JsonScalarRecord, T>? materialize = null)
     {
         CheckedTargetedIdentity.Validate(id);
         Id = id;
@@ -60,6 +62,15 @@ internal sealed class TargetedJsonContract<T>
             var present = Enumerable.Repeat(true, schema.Count).ToArray();
             return codec.Encode(JsonScalarRecord.Create(schema, project(value), present)).Payload;
         };
+        if (materialize is not null)
+        {
+            decode = payload =>
+            {
+                var validated = JsonValidatedRecordPayload.Decode(schema, payload);
+                if (!validated.IsSuccess) throw new InvalidOperationException("The stored targeted payload is invalid.");
+                return materialize(validated.Value.Value);
+            };
+        }
     }
 
     private TargetedJsonContract(string id, JsonContractIdentity metadata, Func<T, byte[]> encode)
@@ -72,6 +83,7 @@ internal sealed class TargetedJsonContract<T>
     internal string Id { get; }
     internal JsonContractIdentity Metadata { get; }
     internal bool AcceptsInput { get; }
+    internal bool CanDecode => decode is not null;
 
     internal static TargetedJsonContract<T> Unit(string id)
     {
@@ -79,15 +91,26 @@ internal sealed class TargetedJsonContract<T>
         if (!type.IsValueType || type.IsPrimitive || type.IsEnum ||
             type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Length != 0)
             throw new ArgumentException("The Unit contract requires the checked empty value type.");
-        return new(id, true, new([]), static _ => []);
+        return new(id, true, new([]), static _ => [], static _ => default!);
     }
 
     internal static TargetedJsonContract<T> Record(string id, JsonScalarRecordSchema schema, Func<T, object?[]> project)
+        => CreateRecord(id, schema, project, null);
+
+    internal static TargetedJsonContract<T> InputRecord(string id, JsonScalarRecordSchema schema,
+        Func<T, object?[]> project, Func<JsonScalarRecord, T> materialize)
+    {
+        ArgumentNullException.ThrowIfNull(materialize);
+        return CreateRecord(id, schema, project, materialize);
+    }
+
+    private static TargetedJsonContract<T> CreateRecord(string id, JsonScalarRecordSchema schema,
+        Func<T, object?[]> project, Func<JsonScalarRecord, T>? materialize)
     {
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(project);
         if (schema.Count == 0) throw new ArgumentException("A flat message record requires fields.", nameof(schema));
-        return new(id, false, schema, project);
+        return new(id, false, schema, project, materialize);
     }
 
     internal static TargetedJsonContract<T> Scalar(string id, bool nullableString = false)
@@ -141,6 +164,9 @@ internal sealed class TargetedJsonContract<T>
 
     internal byte[] Encode(T value) => encode(value);
 
+    internal T Decode(ReadOnlyMemory<byte> payload) => (decode ??
+        throw new InvalidOperationException("The targeted contract has no input decoder."))(payload);
+
     private static string ScalarName(JsonRecordField field) => (field.Kind, field.Optional) switch
     {
         (JsonRecordFieldKind.Boolean, false) => "bool",
@@ -184,6 +210,7 @@ internal sealed class TargetedIntakeRoute<TMessage, TResult>
         TargetId = targetId;
         ImplementationId = implementationId;
         Input = input;
+        Result = result;
         ContractMetadata = JsonSerializer.SerializeToUtf8Bytes(new[] { input.Metadata.Bytes, result.Metadata.Bytes });
     }
 
@@ -191,6 +218,7 @@ internal sealed class TargetedIntakeRoute<TMessage, TResult>
     internal string TargetId { get; }
     internal string ImplementationId { get; }
     internal TargetedJsonContract<TMessage> Input { get; }
+    internal TargetedJsonContract<TResult> Result { get; }
     internal ReadOnlyMemory<byte> ContractMetadata { get; }
 }
 
@@ -214,6 +242,9 @@ internal sealed class CheckedTargetedDispatcher<TMessage, TResult> : ICheckedTar
     }
 
     internal TimeSpan RetentionHorizon => store.RetentionHorizon;
+
+    internal TargetedIntakeRoute<TMessage, TResult>? RouteFor(ITargetedIntakeStore intake) =>
+        ReferenceEquals(store, intake) ? current : null;
 
     bool ICheckedTargetedDispatcher.Bind(ICheckedHostAdmission owner, string target, Type message, Type result)
     {

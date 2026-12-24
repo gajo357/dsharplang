@@ -1,6 +1,8 @@
 # Pinned durable execution boundary for #64
 
-**Status: implementation planning only.** [#64](https://github.com/gajo357/dsharplang/issues/64)
+This document records the original integration plan. See the [first generated
+SQLite execution slice](issue-64-plan.md#first-generated-sqlite-execution-slice)
+for current implementation scope and evidence. [#64](https://github.com/gajo357/dsharplang/issues/64)
 joins committed work, selected actor execution and owned outcome persistence.
 The [plan](issue-64-plan.md) records scope, dependencies and evidence.
 

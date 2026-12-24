@@ -59,6 +59,18 @@ attempt and releases active ownership in the same commit. The SQLite tests
 exercise stale completion, expiry, contention, cancellation winner bookkeeping
 and exit readback after process death around commit.
 
+The [#64 first generated SQLite execution slice](implementation/issue-64-plan.md#first-generated-sqlite-execution-slice)
+joins an exact stored invocation to the ready host's checked default recipe and
+its bound store. It checks the pinned implementation and admitted contract
+bytes, decodes the input, executes one Handle and releases scoped resources
+before the fenced outcome transaction. Missing or incompatible code leaves a
+retained block. A host with the same implementation identity and schemas can
+release that exact block. Real SQLite tests execute generated work across a
+process restart, retain business answers and normalized faults, and show that a
+stale Handle cleans up without replacing the winning outcome. The embedding
+host supplies the lease period and invocation ID. Public waits, retry policy
+and specialization remain with their owning issues.
+
 An internal #58 dependency-graph validator snapshots local integer-indexed
 edges and rejects missing nodes or cycles with an index-only witness; the
 runtime test covers deep graphs without recursive traversal and input mutation

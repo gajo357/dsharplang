@@ -18,6 +18,12 @@ internal sealed partial class ActorSqliteTargetedOwnership
         return CommitExit(owner, contract.Encode(value), contract.Metadata.Bytes, fault: null, retryDelay: null);
     }
 
+    internal bool CompleteEncoded(ActorSqliteLease owner, TargetedCompletion completion)
+    {
+        ValidateObservation(owner);
+        return CommitExit(owner, completion.Payload, completion.ContractMetadata, fault: null, retryDelay: null);
+    }
+
     internal bool ReportFault<T>(ActorSqliteLease owner, AttemptObservation<T> attempt,
         Guid? originInvocationId = null, TimeSpan? retryDelay = null)
     {
