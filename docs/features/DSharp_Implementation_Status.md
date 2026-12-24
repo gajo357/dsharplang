@@ -17,6 +17,15 @@ missing, mismatched or duplicate bindings. It retains normal lookup for
 user-defined types and members with the same names. Host startup and readiness
 remain with #58, and ordered specializations and subscriptions remain in #54.
 
+The [#58 checked host slice](implementation/issue-58-plan.md#start-one-checked-application)
+starts one default target with one eager interface provider. The internal host
+validates the generated declaration and dependency graph, resolves immutable
+settings, acquires the provider and freezes its registry before admitting an
+attempt. Generated tests demonstrate separate settings and providers across two
+hosts, rejection before readiness, redacted startup and cleanup outcomes, and
+one provider release after each host drains its active attempts. Broader host
+registration and public dispatch remain with their owning issues.
+
 An internal #58 dependency-graph validator snapshots local integer-indexed
 edges and rejects missing nodes or cycles with an index-only witness; the
 runtime test covers deep graphs without recursive traversal and input mutation

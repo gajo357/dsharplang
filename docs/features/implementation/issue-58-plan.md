@@ -137,3 +137,77 @@ checks passed; isolated compiler verification again stopped at the known MCR
 features (292/225), preserving the prior compiler identities; reports were
 369,264 and 275,619 bytes. No local strict runtime success or hosted pilot
 success is claimed for this repair.
+
+## Start one checked application
+
+Base `49ad2319edd5cb9578ef4b3400133ff230732594` on `main`.
+The [first-slice decision](https://github.com/gajo357/dsharplang/issues/58)
+and [delivery order](https://github.com/gajo357/dsharplang/issues/101) use
+the checked startup entry from [#774](https://github.com/gajo357/dsharplang/pull/774),
+the package-free runtime enabled by [#9](https://github.com/gajo357/dsharplang/issues/9),
+[DEC-07](DEC-07.md), the graph validator from
+[#556](https://github.com/gajo357/dsharplang/pull/556), the internal
+[#74](https://github.com/gajo357/dsharplang/issues/74) settings resolver and
+the [#56](https://github.com/gajo357/dsharplang/issues/56) scoped executor.
+
+1. Extend the generated checked recipe with internal typed actor activation
+   and Handle delegates. The embedding host invokes the real generated entry
+   with its fresh configuration receiver and one inert provider description.
+   The delegates stay idle until the scoped executor admits an attempt.
+2. Add an internal host startup path in `src/DSharp.Runtime`. Validate the
+   declared binding and dependency graph, resolve the immutable settings
+   snapshot, and await the typed provider factory. Freeze the one-target
+   registry before making it visible to attempts. The host owns the successful
+   acquisition and borrows its interface implementation for each attempt.
+3. Keep admission closed through startup failure and cancellation. Await the
+   opener before rollback, record cleanup failure separately from the redacted
+   startup failure, and release a successfully opened provider once. Shutdown
+   closes admission, waits for active attempts and then releases the provider.
+4. Add an executed generated-host test in `tests/features` and record results
+   in the implementation status and this plan. Keep public configuration,
+   durable admission/execution, specialization, subscriptions and route/policy
+   integration with their existing owners. Use `Refs #58`.
+
+| First-slice acceptance | Planned evidence |
+| --- | --- |
+| Consume the checked recipe and validate before source reads | Execute compiled D# startup with one exact binding. Reject missing, duplicate and mismatched declarations with zero settings reads and opens. |
+| Resolve settings, acquire and freeze before readiness | Hold two eager providers at barriers while attempts remain closed. Use distinct validated values and provider instances, then run the generated Handle through the scoped executor for each host. |
+| Roll back failure and cancellation | Reject bad settings without opening a provider. Exercise a failed open and cancellation after successful acquisition. Verify admission stays closed, release runs once and a cleanup failure is separately redacted. |
+| Close admission before shutdown release | Hold a generated attempt in an awaited interface operation, begin shutdown, reject further attempts, complete the active attempt and verify one provider release. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+`bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`,
+the focused generated-host test and `git diff --check`. Record hosted evidence
+and any local infrastructure limitations separately. The first slice uses an
+internal embedding contract. Public configuration and dispatch contracts
+remain with their owning issues.
+
+### First-slice verification
+
+- `bash .github/ai/bootstrap.sh` and the pinned .NET 11.0.100 locked Release
+  build passed. The combined `StartHostTests` and `StartupRecipeTests` run
+  passed all 31 tests with strict TRX validation.
+- The generated test starts two hosts with distinct settings and provider
+  instances. It holds both opens at barriers, admits only after each registry
+  freezes, and calls each generated Handle through the scoped executor. It also
+  tests malformed and late registration, invalid settings, provider failure,
+  cancellation after acquisition with a throwing release, and shutdown while
+  a generated Handle still borrows its provider.
+- The pinned Docker image download returned `Forbidden` during local isolation
+  preflight. The PR records the full verifier runs and hosted isolation results.
+
+### Trusted runtime verification repair
+
+The [first hosted CI run](https://github.com/gajo357/dsharplang/actions/runs/51604360485)
+passed the trusted compiler suite with 18 baseline and 702 feature tests. The
+trusted runtime verifier then required a new test under `tests/runtime-features`
+for the runtime source change. `HostStopTests.StopsDuringOpen` exercises shutdown
+during an in-flight startup directly. Barriers verify that shutdown signals
+cancellation, awaits the opener and rollback, keeps admission closed, and
+releases the acquisition once. The generated-host test continues to exercise the
+checked source-to-host path. Both test paths use the existing trusted verifiers.
+
+The unchanged staging code accepted the new file and preserved all 145
+pre-existing runtime feature source files. `bash scripts/verify-runtime.sh`
+passed 2 baseline and 530 runtime feature tests in the guarded 290/240
+partitions with the repaired source.

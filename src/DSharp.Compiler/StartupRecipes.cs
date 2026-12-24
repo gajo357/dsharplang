@@ -136,6 +136,9 @@ internal static class StartupRecipes
                     public global::System.Type ResourceType => typeof(TResource);
                     public global::System.Type MessageType => typeof(TMessage);
                     public global::System.Type ResultType => typeof(TResult);
+                    internal bool RequiresDispatcher { get; init; }
+                    internal global::System.Func<TResource, object, object> CreateActor { get; init; }
+                    internal global::System.Func<object, TMessage, global::System.Threading.Tasks.Task<TResult>> InvokeHandle { get; init; }
                 }
 
                 public sealed record Declaration<TResource, TMessage, TResult>(
