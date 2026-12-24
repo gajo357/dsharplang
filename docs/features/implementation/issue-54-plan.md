@@ -113,3 +113,12 @@ The private tmpfs retry restored the local locked build and 18 compiler baseline
 tests. After the hosted runs passed, the duplicate local feature run was stopped
 while its first partition was still executing. The complete feature counts
 above come from GitHub Actions.
+
+## Compiler workflow repair
+
+GitHub cancelled the [Compiler job on `171555c`](https://github.com/gajo357/dsharplang/actions/runs/51595593254)
+at its ten-minute job limit. An [earlier main run](https://github.com/gajo357/dsharplang/actions/runs/51457428592/attempts/1)
+hit the same limit. The preceding successful Compiler run for this PR took
+8 minutes 21 seconds. The Compiler job now allows 15 minutes for runner
+variation. It still runs the same locked build, both feature partitions, and
+the existing TRX guards. The trusted CI verifier and its limits are unchanged.
