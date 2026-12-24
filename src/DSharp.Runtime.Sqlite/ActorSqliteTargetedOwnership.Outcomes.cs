@@ -34,8 +34,15 @@ internal sealed partial class ActorSqliteTargetedOwnership
         return CommitExit(owner, [], "dsharp-runtime-fault-1"u8.ToArray(), fault, retryDelay);
     }
 
+    internal bool ReportExecutionFault<T>(ActorSqliteLease owner, AttemptObservation<T> attempt, bool cancelled)
+    {
+        ValidateObservation(owner);
+        return CommitExit(owner, [], "dsharp-runtime-fault-1"u8.ToArray(),
+            NormalizedFaultReport.FromAttempt(attempt, null), retryDelay: null, suppressRetry: cancelled);
+    }
+
     private bool CommitExit(ActorSqliteLease owner, byte[] payload, byte[] contract,
-        NormalizedFaultReport? fault, TimeSpan? retryDelay)
+        NormalizedFaultReport? fault, TimeSpan? retryDelay, bool suppressRetry = false)
     {
         var committing = false;
         try
@@ -56,10 +63,16 @@ internal sealed partial class ActorSqliteTargetedOwnership
                     return false;
                 }
                 if (fault is null) RequireResultContract(connection, transaction, owner.InvocationId, contract);
-                long? eligibleAt = !current.Value.Cancelled && retryDelay is { } delay
-                    ? ActorSqliteOwnershipClock.Deadline(now, delay) : null;
-
                 using var command = ForInvocation(connection, transaction, owner.InvocationId);
+                long? eligibleAt = null;
+                if (fault is not null && !current.Value.Cancelled && !suppressRetry)
+                {
+                    var policy = ActorSqliteRetryStore.Read(command);
+                    if (policy is not null)
+                        eligibleAt = fault.IsTransientExecution ? ActorSqliteRetryStore.NextEligibility(command, policy, now) : null;
+                    else if (retryDelay is { } delay)
+                        eligibleAt = ActorSqliteOwnershipClock.Deadline(now, delay);
+                }
                 BindLease(command, lease);
                 WriteExit(command, payload, contract, fault);
                 if (eligibleAt is { } next)

@@ -1,5 +1,9 @@
 namespace DSharp.Runtime;
 
+// Only trusted runtime adapters can explicitly classify a retryable failure.
+internal sealed class TransientActorExecutionException()
+    : Exception("The adapter reported a transient actor execution fault.");
+
 // These observations hold an execution classification and normalized diagnostic
 // bytes. Origin authentication and actor chains belong to their owning paths.
 internal sealed class NormalizedFaultObservation
@@ -51,12 +55,16 @@ internal sealed class NormalizedFaultReport
     public IReadOnlyList<NormalizedFaultObservation> Cleanup { get; }
     public Guid? OriginInvocationId { get; }
 
+    internal bool IsTransientExecution => Cleanup.Count == 0 && Primary?.Classification is "transient_setup" or "transient_handle";
+
     internal static NormalizedFaultReport FromAttempt<TResult>(AttemptObservation<TResult> attempt, Guid? originInvocationId)
     {
         ArgumentNullException.ThrowIfNull(attempt);
         // Persist approved stage classifications and omit exception text, data and stacks.
-        NormalizedFaultObservation? primary = attempt.SetupException is not null ? new("setup", [], [])
-            : attempt.HandleException is not null ? new("handle", [], []) : null;
+        NormalizedFaultObservation? primary = attempt.SetupException is { } setup
+            ? new(setup is TransientActorExecutionException ? "transient_setup" : "setup", [], [])
+            : attempt.HandleException is { } handle
+                ? new(handle is TransientActorExecutionException ? "transient_handle" : "handle", [], []) : null;
         return new(primary, attempt.CleanupException is not null ? [new("cleanup", [], [])] : [], originInvocationId);
     }
 }

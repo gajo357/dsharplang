@@ -71,6 +71,17 @@ stale Handle cleans up without replacing the winning outcome. The embedding
 host supplies the lease period and invocation ID. Public waits, retry policy
 and specialization remain with their owning issues.
 
+The [#65 fixed-delay SQLite retry slice](implementation/issue-65-plan.md#first-fixed-delay-sqlite-retry-slice)
+snapshots explicit target-wide settings with each accepted invocation. The same
+fenced attempt budget counts normalized transient execution faults and expired
+leases. A reschedule retains one next eligibility, releases ownership and keeps
+the original invocation and selected implementation. An exhausted attempt keeps
+its redacted fault. The generated SQLite tests reopen the store in a separate
+process with changed host settings, preserve the originally accepted policy,
+and verify terminal business errors and effect opt-out. The embedding supplies
+the policy and the targeted invocation; checked policy syntax, other backoff
+forms, public waits and target/key ordering remain planned.
+
 An internal #58 dependency-graph validator snapshots local integer-indexed
 edges and rejects missing nodes or cycles with an index-only witness; the
 runtime test covers deep graphs without recursive traversal and input mutation

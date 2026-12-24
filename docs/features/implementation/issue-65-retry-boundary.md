@@ -1,8 +1,9 @@
 # Pinned retry boundary for #65
 
-**Status: implementation planning only.** [#65](https://github.com/gajo357/dsharplang/issues/65)
-applies the public target's execution-fault policy to accepted work; the
-[plan](issue-65-plan.md) records dependencies and future evidence.
+[#65](https://github.com/gajo357/dsharplang/issues/65) applies the public
+target's execution-fault policy to accepted work. The initial sections preserve
+the planning baseline. The [December 24 implementation](#december-24-fixed-delay-sqlite-implementation)
+records the supported fixed-delay slice.
 
 ## Existing evidence and missing integration
 
@@ -78,3 +79,22 @@ approved owners; this plan defines no new guarantee.
 Use approved real-store transactions and restart tests for durable assertions.
 Volatile tests and planned scenarios are not evidence that #65 or its missing
 prerequisites are implemented.
+
+## December 24 fixed-delay SQLite implementation
+
+The [first implementation slice](issue-65-plan.md#first-fixed-delay-sqlite-retry-slice)
+uses the generated SQLite executor from #64 and the fenced reschedule from #63.
+The embedding supplies fixed-delay settings by public target at startup. The
+opt-in bound schema stores a separate policy snapshot per accepted invocation.
+Duplicate submissions use the original identity comparison, and pre-existing
+work keeps its unconfigured policy. The authoritative clock computes eligibility
+inside the exit transaction.
+An unrepresentable future deadline ends retry and retains the normalized fault.
+
+A trusted runtime adapter can mark a setup or Handle fault transient. Retry
+requires explicit effect opt-in and an available attempt in the persisted budget.
+Faults accompanied by unsuccessful cleanup, cancelled execution and ordinary
+exceptions are terminal. Expiry shares the budget and retains a redacted
+`lease_expired` fault. The generated tests demonstrate the default unkeyed route
+through replacement settings and a subprocess restart. Keyed admission and its
+ordering guarantees retain their existing issue boundaries.

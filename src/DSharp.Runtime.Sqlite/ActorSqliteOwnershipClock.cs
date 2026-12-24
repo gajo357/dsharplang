@@ -42,7 +42,7 @@ internal static class ActorSqliteOwnershipClock
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = "PRAGMA user_version";
-        return command.ExecuteScalar() is long version && version == SchemaVersion;
+        return command.ExecuteScalar() is long version && version is SchemaVersion or ActorSqliteRetryStore.SchemaVersion;
     }
 
     internal static long Observe(SqliteConnection connection, SqliteTransaction transaction, TimeProvider clock)

@@ -57,10 +57,9 @@ internal static class ActorSqliteApplicationBinding
             // changed it after the initial preflight, before this lock.
             EnsureSettings(connection, transaction);
             var version = ReadLong(connection, transaction, "PRAGMA user_version");
-            if (version == 4 || (allowUpgrade && version == ActorSqliteOwnershipClock.SchemaVersion))
+            if (version == 4 || (allowUpgrade && HasOwnership(version)))
             {
-                if (version == ActorSqliteOwnershipClock.SchemaVersion)
-                    ActorSqliteOwnershipClock.Validate(connection, transaction);
+                ValidateExtensions(connection, transaction, version);
                 CheckBound(connection, transaction, applicationId);
             }
             else
@@ -137,10 +136,9 @@ internal static class ActorSqliteApplicationBinding
         {
             EnsureSettings(connection, transaction);
             var version = ReadLong(connection, transaction, "PRAGMA user_version");
-            if (version == ActorSqliteOwnershipClock.SchemaVersion)
-                ActorSqliteOwnershipClock.Validate(connection, transaction);
-            else if (version != 4)
+            if (version != 4 && !HasOwnership(version))
                 throw new InvalidOperationException("A supported bound database is required.");
+            ValidateExtensions(connection, transaction, version);
             CheckBound(connection, transaction, applicationId);
             transaction.Commit();
         }
@@ -158,20 +156,30 @@ internal static class ActorSqliteApplicationBinding
         ThrowFailures(failure, rollbackFailure, disposeFailure);
     }
 
-    internal static void EnableOwnership(SqliteConnection connection, string applicationId)
+    internal static void EnableOwnership(SqliteConnection connection, string applicationId, bool enableRetry = false)
     {
         using var transaction = connection.BeginTransaction(deferred: false);
         EnsureSettings(connection, transaction);
         var version = ReadLong(connection, transaction, "PRAGMA user_version");
-        if (version == ActorSqliteOwnershipClock.SchemaVersion)
-            ActorSqliteOwnershipClock.Validate(connection, transaction);
-        else if (version != 4)
+        if (version != 4 && !HasOwnership(version))
             throw new InvalidOperationException("A supported bound database is required for ownership.");
+        ValidateExtensions(connection, transaction, version);
 
         CheckBound(connection, transaction, applicationId);
         if (version == 4)
             ActorSqliteOwnershipClock.Create(connection, transaction);
+        if (enableRetry && version != ActorSqliteRetryStore.SchemaVersion)
+            ActorSqliteRetryStore.Create(connection, transaction);
         transaction.Commit();
+    }
+
+    private static bool HasOwnership(long version) =>
+        version is ActorSqliteOwnershipClock.SchemaVersion or ActorSqliteRetryStore.SchemaVersion;
+
+    private static void ValidateExtensions(SqliteConnection connection, SqliteTransaction transaction, long version)
+    {
+        if (HasOwnership(version)) ActorSqliteOwnershipClock.Validate(connection, transaction);
+        if (version == ActorSqliteRetryStore.SchemaVersion) ActorSqliteRetryStore.Validate(connection, transaction);
     }
 
     private static void CheckBound(SqliteConnection connection, SqliteTransaction transaction, string applicationId)
