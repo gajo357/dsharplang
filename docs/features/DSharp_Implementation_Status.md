@@ -15,7 +15,18 @@ test host observes zero provider opens or Handle calls during inspection and
 declaration. The compiler rejects escaped capabilities, invalid signatures and
 missing, mismatched or duplicate bindings. It retains normal lookup for
 user-defined types and members with the same names. Host startup and readiness
-remain with #58, and ordered specializations and subscriptions remain in #54.
+remain with #58.
+
+The [#54 ordered recipe slice](implementation/issue-54-plan.md#checked-ordered-specialization-recipes)
+checks a flat `SpecializeWith` chain for the single startup target. Candidates
+must share the default's exact Handle input and result, declare a synchronous
+`canHandle` for that input returning `bool`, and use only the available
+interface binding. The [example](../../examples/ordered-startup-recipe.ds)
+declares two candidates. Generated tests inspect their nominal identities,
+resource types and source locations in order and execute the inert declaration.
+Candidate recipes omit the default-only execution callbacks until #58 can freeze
+their bindings. Predicate purity and selection belong to #242, and subscription
+registration remains in #54.
 
 The [#58 checked host slice](implementation/issue-58-plan.md#start-one-checked-application)
 starts one default target with one eager interface provider. The internal host

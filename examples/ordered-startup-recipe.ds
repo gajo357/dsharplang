@@ -1,0 +1,27 @@
+module OrderedStartup
+import DSharp.Hosting
+
+interface Reader { read(): int }
+type Request { number: int }
+
+actor DefaultReader(reader: Reader) {
+    Handle(message: Request): int { reader.read() }
+}
+
+actor PositiveReader {
+    canHandle(input: Request): bool { input.number > 0 }
+    Handle(message: Request): int { message.number }
+}
+
+actor ZeroReader(reader: Reader) {
+    canHandle(input: Request): bool { input.number == 0 }
+    Handle(message: Request): int { reader.read() }
+}
+
+fn configure(config: ApplicationConfig, provider: ResourceProvider<Reader>): Unit {
+    config.Bind(provider)
+    config.Register<DefaultReader>()
+        .SpecializeWith<PositiveReader>()
+        .SpecializeWith<ZeroReader>()
+    ()
+}
