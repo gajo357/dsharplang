@@ -41,9 +41,8 @@ validates and freezes the generated candidate order and interface requirements
 with the host's typed provider. Generated tests start two hosts with distinct
 settings and provider acquisitions and check that each publishes and releases
 its registry independently. Runtime tests reject duplicate candidate identities
-and actor types, fallback reuse and unbound interfaces before startup work. The
-existing default-only admission paths stay closed for specialized routes until
-#61 integrates selection. Candidate-only actors have no standalone route.
+and actor types, fallback reuse and unbound interfaces before startup work.
+Candidate-only actors have no standalone route.
 
 The [#242 targeted selection slice](implementation/issue-242-plan.md#check-and-select-the-first-targeted-specialization)
 checks registered `canHandle` bodies for Boolean expressions, immutable message
@@ -53,8 +52,8 @@ a typed callback that receives only the message. A ready host evaluates its
 frozen chain in order and returns the requested target, the first matching
 implementation or fallback, and the exact CLR Handle contract. A predicate
 fault refuses selection immediately. Tests execute generated callbacks on two
-hosts and count visits and faults in the runtime selector. Durable admission,
-retained selection and subscription delivery remain with their owning slices.
+hosts and count visits and faults in the runtime selector. Subscription
+selection remains with #242 and #69.
 
 The [#61 first SQLite intake slice](implementation/issue-61-plan.md#first-sqlite-targeted-intake)
 binds targeted `Dispatch` to one checked, ready default target. The trusted
@@ -67,6 +66,16 @@ and concurrent repeats, rollback, a lost acknowledgement and recovery with the
 original selection. The internal awaited path checks the live parent attempt
 and token in the acceptance transaction. Public `Invoke` and execution remain
 with their owning issues.
+
+The [#61 specialized SQLite intake slice](implementation/issue-61-plan.md#sqlite-intake-for-checked-specializations)
+binds explicit stable implementation identities to the checked candidate types.
+Targeted `Dispatch` admits one implementation from the host's frozen list and
+commits its pin with the same canonical request, detached ancestry and eligible
+state before returning the receipt. A predicate fault rejects the submission
+before any acceptance row is written. SQLite tests reopen the store in a new
+process after an uncertain acknowledgement and recover the same receipt and
+pin despite a changed recipe. A conflicting replay evaluates no predicate.
+Execution of specialized routes remains a separate integration step.
 
 The [#62 targeted SQLite ownership slice](implementation/issue-62-plan.md#first-sqlite-targeted-ownership-implementation)
 claims one eligible targeted invocation by its stored ID and commits a fresh

@@ -48,10 +48,10 @@ internal sealed class ActorSqliteTargetedIntake : ITargetedIntakeStore
         ActorSqliteApplicationBinding.EnableOwnership(connection, applicationId, enableRetry: true);
     }
 
-    public Guid Accept(TargetedRequest request, Func<string?> selectDefault, TargetedParentFence? parent)
+    public Guid Accept(TargetedRequest request, Func<string?> selectImplementation, TargetedParentFence? parent)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(selectDefault);
+        ArgumentNullException.ThrowIfNull(selectImplementation);
         if (request.ApplicationId != applicationId || request.PublicTargetKey is not null || request.BehaviorOptions.Length != 0)
             throw Reject(TargetedIntakeProblem.UnsupportedOperation, request);
         if (request.Operation == TargetedOperation.Dispatch ? parent is not null :
@@ -65,7 +65,7 @@ internal sealed class ActorSqliteTargetedIntake : ITargetedIntakeStore
             using var transaction = connection.BeginTransaction(deferred: false);
             if (ReadRetained(connection, transaction, request) is { } retained) return retained;
 
-            var selected = selectDefault() ?? throw Reject(TargetedIntakeProblem.UnknownTarget, request);
+            var selected = selectImplementation() ?? throw Reject(TargetedIntakeProblem.UnknownTarget, request);
             var now = ActorSqliteOwnershipClock.IsEnabled(connection, transaction)
                 ? ActorSqliteOwnershipClock.Observe(connection, transaction, clock)
                 : clock.GetUtcNow().UtcTicks;

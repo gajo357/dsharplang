@@ -121,3 +121,58 @@ owners. This slice selects no new public configuration or runtime API.
   production dispatcher with a recording store. The SQLite tests verify the
   actual app-bound store and real transaction boundaries. The PR records the
   combined local result and the exact-head hosted checks separately.
+
+## SQLite intake for checked specializations
+
+Base `3af0534ea8d763e753f923201053b5b16b054ade` on `main`.
+The [delivery order](https://github.com/gajo357/dsharplang/issues/101) joins
+[ordered recipe generation](https://github.com/gajo357/dsharplang/pull/781),
+[frozen candidate bindings](https://github.com/gajo357/dsharplang/pull/782) and
+[checked predicate selection](https://github.com/gajo357/dsharplang/pull/783)
+to the [existing SQLite admission](https://github.com/gajo357/dsharplang/pull/776).
+This slice admits the existing typed targeted `Dispatch` on a specialized
+route. It reuses the app-bound SQLite schema, opaque receipt and supported
+canonical message and result contracts from the first slice.
+
+1. Bind explicit stable implementation identities supplied by the trusted
+   embedding to the exact nominal candidate types in the frozen recipe.
+   Reject missing, extra and duplicate implementation bindings before provider
+   acquisition. Preserve default-only registration and host readiness checks.
+2. Keep selection inside the existing store's new-submission callback, after
+   exact retained request lookup. Evaluate the captured frozen predicates in
+   order and resolve the selected type to its bound identity. A predicate fault
+   is a targeted submission failure for the requested public identity. Capture
+   the selection boundary so an admitted commit can drain during host shutdown.
+3. Verify the generated typed dispatch through the checked runtime dispatcher,
+   plus real SQLite commits, rejected submissions, and replay across changed
+   registration. Update the implementation status. Affected code is
+   `src/DSharp.Runtime/CheckedApplicationHost.cs`,
+   `src/DSharp.Runtime/CheckedTargetedDispatcher.cs` and the selection callback
+   in `src/DSharp.Runtime.Sqlite/ActorSqliteTargetedIntake.cs`. Add feature tests
+   in `tests/features`, `tests/runtime-features` and `tests/sqlite-features`.
+
+| Slice acceptance | Planned evidence |
+| --- | --- |
+| Use checked host order and explicit identities | Generated `Dispatch` covers overlapping predicates and fallback with exact checked types. Runtime features reject incomplete or ambiguous bindings before store/provider acquisition. |
+| Commit a detached, pinned submission | A real SQLite read on another connection sees the requested and selected identities, canonical payload and contract, detached ancestry and eligible work before the receipt is delivered. |
+| Refuse before acceptance | A failing predicate skips later candidates and leaves no submission, invocation or eligibility row. Invalid payloads and targets keep their existing failure boundaries. |
+| Recover or reject retained requests | Reopen SQLite after deliberately suppressing the first acknowledgement. A changed recipe cannot reroute exact replay, and conflicting replay cannot evaluate a predicate or create extra work. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+`bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`,
+`bash scripts/verify-sqlite.sh`, focused tests, documentation validation and
+`git diff --check`. Record exact-head hosted trusted checks on the draft.
+Use `Refs #61` and `Refs #242`. Selected execution on specialized routes,
+public Invoke waiting and subscription delivery remain outside this slice.
+No new public syntax, APIs, dependencies or persistence format are required.
+
+### Specialized intake verification
+
+- The pinned .NET SDK 11.0.100 passed bootstrap, locked solution and SQLite
+  restore, and the Release solution build with zero warnings or errors.
+  Strict TRX validation confirmed nine focused compiler, seven runtime and two
+  real SQLite tests. The SQLite restart test uses a separate .NET test process
+  and opens the same committed application-bound file there.
+- Documentation validation passed across 260 files and 711 local links.
+  The local pinned MCR image pull returned `Forbidden`. The draft PR records
+  the full checks and separately links the exact-head hosted trusted results.
