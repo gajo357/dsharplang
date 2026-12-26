@@ -181,6 +181,12 @@ implementation IDs. A configured subset applies only to those targets. Real
 SQLite readback after reopening preserves the settings already accepted with
 each invocation and applies updated settings to new work.
 
+The [#65 expiry recovery slice](implementation/issue-65-plan.md#retain-an-expired-attempt-without-an-accepted-retry-policy)
+retains a terminal `lease_expired` fault when a checked SQLite executor observes
+an expired claim whose invocation has no accepted retry policy. Tests reopen
+the store with and without current retry settings, verify the exact lease
+deadline, and confirm one attempt under the original invocation and selection.
+
 An internal #58 dependency-graph validator snapshots local integer-indexed
 edges and rejects missing nodes or cycles with an index-only witness; the
 runtime test covers deep graphs without recursive traversal and input mutation

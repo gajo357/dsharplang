@@ -211,3 +211,49 @@ waits and ordering remain under their existing issue scopes. Keep #65 open.
   accepted-policy readback after reopening, and the existing execution and
   specialization retry regressions. Both reports recorded zero skips.
 - Full verifier results and exact-head hosted evidence are recorded in the PR.
+
+## Retain an expired attempt without an accepted retry policy
+
+Base `06962e93f02988e1f6b6468937345bbc61d645c8` on `main`.
+[#777](https://github.com/gajo357/dsharplang/pull/777) supplies SQLite ownership,
+[#779](https://github.com/gajo357/dsharplang/pull/779) joins it to generated
+execution, and [#780](https://github.com/gajo357/dsharplang/pull/780) pins the
+accepted fixed-delay policy. [#796](https://github.com/gajo357/dsharplang/pull/796)
+preserves optional policies and accepted snapshots. The executor currently
+leaves an expired claim running when its invocation has no policy snapshot.
+
+1. Add a SQLite feature test through the generated actor executor and a real
+   store. Admit and claim a submission without a policy, reopen it with and
+   without current retry settings, and exercise the exact lease deadline.
+2. In `ActorSqliteTargetedOwnership.cs` and `ActorSqliteTargetedExecutor.cs`,
+   let normal executor recovery commit a normalized terminal expiry when the
+   accepted snapshot has no retry policy. Use the existing ownership fence
+   and fixed-delay settings accepted with each invocation.
+3. Record the verified behavior in implementation status. Broader backoff,
+   jitter and waiter integration follow their existing issue scopes.
+
+| Slice acceptance | Planned evidence |
+| --- | --- |
+| Keep a live owner and fence its expiry | One tick before the deadline, SQLite still holds the owner with no recorded exit. At the deadline, the ordinary executor retains the normalized `lease_expired` fault under that attempt. |
+| Respect the accepted policy snapshot | A replacement host with current retry settings retains a single attempt under the original invocation and selected actor. A competing claim and stale recovery both fail. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+`bash scripts/verify-compiler.sh`, `bash scripts/verify-sqlite.sh`, a focused
+guarded test run, and `git diff --check`. Record exact-head hosted evidence
+and use `Refs #65` while the broader criteria remain open.
+
+### Unconfigured expiry verification
+
+- Both new cases built and failed on the merged base at the lease deadline
+  with `NotClaimed`. One case reopened with new
+  retry settings and the other kept the target unconfigured.
+- Bootstrap and locked SQLite restore passed under SDK `11.0.100`. The focused
+  guarded run passed all 12 cases with zero skips, including the existing
+  configured retry, stale owner and generated execution cases.
+- The standalone SQLite verifier passed 1 baseline and 101 feature tests
+  with zero skips.
+- The standalone compiler command passed locked solution restore, the Release
+  build with zero warnings or errors, and all 18 baseline tests. Its local
+  360-second budget expired in the first feature partition.
+- Documentation validation passed for 260 files and 728 local links.
+  Full-verifier results and hosted evidence are recorded in the draft.
