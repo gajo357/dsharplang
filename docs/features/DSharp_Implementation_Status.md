@@ -578,7 +578,7 @@ staged replacement. A cancelled second write leaves the flushed prefix of a
 direct overwrite. Cancelling before the staged file is moved preserves the old
 destination and removes the stage. Repeating the replacement with identical bytes
 leaves one destination with the expected content. In-place writes through a
-confined capability and generated actor integration remain open.
+confined capability and generated actor coverage for direct writes remain open.
 
 With two overlapping staged replacements in a test-owned directory, cancelling
 one removes its stage and preserves the other stage and the old destination.

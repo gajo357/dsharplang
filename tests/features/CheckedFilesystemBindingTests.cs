@@ -91,7 +91,8 @@ public sealed class CheckedFilesystemBindingTests
     }
 
     [Theory]
-    [InlineData("type Request { files: Files }\nactor Writer { Handle(message: Request): int { 0 } }", "DS2042")]
+    [InlineData("actor Writer { Handle(message: Files): int { 0 } }", "DS2042")]
+    [InlineData("type Request { files: Files }\nactor Writer { Handle(message: Request): int { 0 } }", "DS2015")]
     [InlineData("actor Writer(files: Files) { Handle(message: Unit): Files { files } }", "DS2042")]
     [InlineData("actor Writer(files: Files) { Handle(message: Unit): int { let escaped = files\n 0 } }", "DS2041")]
     public void ActorCannotMoveTheFilesystemBindingIntoData(string actor, string code)
@@ -259,17 +260,17 @@ public sealed class CheckedFilesystemBindingTests
         }
 
         sealed class FileBinding(ConfinedFilesystemReplacer capability, IReadOnlyDictionary<string, OperationGate> gates,
-            int lease, CancellationToken token) : Files
+            int bindingId, CancellationToken token) : Files
         {
             private bool released;
             internal ConfinedFilesystemReplacer Capability => capability;
 
             public async Task<int> __dsharp_method_replace(string name, string contents)
             {
-                if (lease == 0 || released) throw new InvalidOperationException("filesystem binding is outside its attempt");
+                if (bindingId == 0 || released) throw new InvalidOperationException("filesystem binding is outside its attempt");
                 if (gates.TryGetValue(name, out var control) && !control.Entered.Task.IsCompleted)
                 {
-                    control.Binding = lease;
+                    control.Binding = bindingId;
                     control.Entered.SetResult();
                     await control.Proceed.Task;
                 }
