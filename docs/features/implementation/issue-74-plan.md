@@ -1,5 +1,45 @@
 # Issue #74 — Layered configuration snapshot
 
+## Gate generated targeted dispatch on checked-host configuration
+
+Base `bc816aa2e3f025bf610692403d62ddb53cb79649` on `main`. The
+[#101 delivery queue](https://github.com/gajo357/dsharplang/issues/101)
+places the [#74](https://github.com/gajo357/dsharplang/issues/74)
+pre-admission proof after checked host startup. [#617](https://github.com/gajo357/dsharplang/pull/617)
+used a test-owned startup gate. [#775](https://github.com/gajo357/dsharplang/pull/775)
+landed the checked host and [#776](https://github.com/gajo357/dsharplang/pull/776)
+landed its checked targeted dispatcher. Use those actual runtime paths and the
+existing configuration registration and codecs from #74 and #78.
+
+1. Add `tests/features/ConfigAdmissionTests.cs` with one generated D# actor,
+   its typed provider declaration and a targeted `Dispatch` function. Start the
+   existing checked host from the generated recipe and wire its real targeted
+   dispatcher to a recording in-memory intake. Use only the existing managed
+   compiler and test assembly boundary.
+2. Use disposable base and profile JSON files, defaults and an explicitly
+   captured allowlisted setting. Check what each source contributes to the
+   provider's read-only snapshot and the result of the generated Handle. Try
+   a malformed selected file, a missing required value and a rejected domain
+   setting. Observe the exact safe error paths and verify the generated Dispatch
+   receives host-unavailable before any intake or Handle on failed startup.
+3. Record the verified behavior in the implementation status. Keep the
+   evidence scoped to the embedded host and its checked targeted admission.
+
+| #74 criterion | Planned evidence |
+| --- | --- |
+| AC1 | Defaults, base, selected profile and approved capture contribute distinct typed values. A competing value advances at each layer and an unrelated capture cannot override it. |
+| AC2 | Malformed selected value, missing required field and domain rejection return their typed paths with the fixture paths, source values and capture keys absent from the errors. |
+| AC3 | Failed startup opens no provider, runs no Handle and records no targeted submission. The ready control admits exactly one generated Dispatch, uses the immutable provider settings in Handle and releases its provider at shutdown. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+`bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`,
+the focused generated fixture with guarded TRX discovery and
+`git diff --check`. Repeat focused evidence and record actual local and
+exact-head hosted checks. The embedding uses the adopted private registration
+and immutable configuration snapshot. This slice needs no new syntax, package,
+public host API or provider schema, and leaves broader public configuration
+coverage tracked in #74.
+
 ## Reject malformed Unicode in approved captured configuration keys
 
 Base `88439f72123af9901c4903d450ac0ecac42dfd77` on `main`. The process resolver checks that approved names are well-formed UTF-16 before acquisition. Its captured counterpart accepts an approved key with an unpaired code unit and can publish a matching override. When the malformed key is registered but unused, file acquisition can mask the invalid declaration. [#74](https://github.com/gajo357/dsharplang/issues/74) [DEC-07](DEC-07.md#proposed-configuration-and-secret-resolution) [#572](https://github.com/gajo357/dsharplang/pull/572) [#574](https://github.com/gajo357/dsharplang/pull/574)
