@@ -211,3 +211,52 @@ The unchanged staging code accepted the new file and preserved all 145
 pre-existing runtime feature source files. `bash scripts/verify-runtime.sh`
 passed 2 baseline and 530 runtime feature tests in the guarded 290/240
 partitions with the repaired source.
+
+## Freeze checked specialization bindings
+
+Base `c26636d2e87e122e9aba23b3f0421af7bb064285` on `main`. The
+[#101 delivery order](https://github.com/gajo357/dsharplang/issues/101)
+puts this #58 slice after the checked flat recipe in
+[#781](https://github.com/gajo357/dsharplang/pull/781) and the checked
+host in [#775](https://github.com/gajo357/dsharplang/pull/775), and before
+[#242](https://github.com/gajo357/dsharplang/issues/242) selection. Reuse
+the #9 runtime harness, DEC-07 lifecycle, and existing #74 settings path.
+
+1. Extend the internal checked host declaration to carry the exact fallback
+   CLR type and the generated ordered candidate identities, actor types and
+   required interface types. Snapshot and validate the candidate list during
+   registration, before settings reads and acquisition. Reject conflicts with
+   the fallback, duplicate identities or actor types, and missing interface
+   bindings. The generated recipe already checks the common Handle and
+   predicate signatures.
+2. Freeze one route with its ordered, read-only candidate binding requirements
+   and the actual typed provider acquired for that host. Publish the snapshot
+   under the existing readiness gate. Release the provider through the
+   existing shutdown and rollback paths. Expose only immutable metadata for
+   route inspection and keep the provider inside the host.
+3. Keep specialized routes closed to the existing default-only attempt and
+   intake paths. A candidate has no standalone route. #242 owns predicate
+   purity, predicate execution, selection and its handoff to #61. No new
+   source syntax, public API, subscription surface or policy is decided here.
+
+| Slice acceptance | Verification |
+| --- | --- |
+| Validate before work | A runtime feature test rejects duplicate and fallback identities, duplicate actor types and an unbound interface before settings or provider work. |
+| Freeze ordered, host-local bindings | Execute the generated startup entry on two hosts with distinct settings and provider acquisitions. Gate acquisition, inspect order and types only after readiness, and verify shutdown and provider release are host-local. |
+| Preserve the admission boundary | Exercise immutability under changes to adapter input. Check that neither candidates nor the fallback can enter a default-only attempt path, and retain the existing default-target coverage. |
+
+Affected paths are `src/DSharp.Runtime/CheckedApplicationHost.cs`, new tests
+under `tests/runtime-features` and `tests/features`, and implementation
+status. Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+`bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, focused
+generated-host/runtime tests and `git diff --check`. Use `Refs #58` and record
+exact-head hosted verification. Remaining #58 acceptance includes dynamic
+registrations, subscriptions and route/policy integration.
+
+### Candidate binding verification
+
+The pinned .NET SDK 11.0.100 passed `bash .github/ai/bootstrap.sh` and
+`dotnet restore DSharp.slnx --locked-mode --disable-parallel` in a private
+source snapshot. Documentation validation checked 260 files and 709 local
+links, and `git diff --check` passed. The draft PR records the resulting
+compiler, runtime and exact-head hosted checks.

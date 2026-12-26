@@ -24,9 +24,8 @@ must share the default's exact Handle input and result, declare a synchronous
 interface binding. The [example](../../examples/ordered-startup-recipe.ds)
 declares two candidates. Generated tests inspect their nominal identities,
 resource types and source locations in order and execute the inert declaration.
-Candidate recipes omit the default-only execution callbacks until #58 can freeze
-their bindings. Predicate purity and selection belong to #242, and subscription
-registration remains in #54.
+Candidate recipes omit the default-only execution callbacks. Predicate purity
+and selection belong to #242, and subscription registration remains in #54.
 
 The [#58 checked host slice](implementation/issue-58-plan.md#start-one-checked-application)
 starts one default target with one eager interface provider. The internal host
@@ -36,6 +35,15 @@ attempt. Generated tests demonstrate separate settings and providers across two
 hosts, rejection before readiness, redacted startup and cleanup outcomes, and
 one provider release after each host drains its active attempts. Broader host
 registration and public dispatch remain with their owning issues.
+
+The [#58 specialization binding slice](implementation/issue-58-plan.md#freeze-checked-specialization-bindings)
+validates and freezes the generated candidate order and interface requirements
+with the host's typed provider. Generated tests start two hosts with distinct
+settings and provider acquisitions and check that each publishes and releases
+its registry independently. Runtime tests reject duplicate candidate identities
+and actor types, fallback reuse and unbound interfaces before startup work. The
+existing default-only admission paths stay closed for specialized routes until
+#242 adds selection. Candidate-only actors have no standalone route.
 
 The [#61 first SQLite intake slice](implementation/issue-61-plan.md#first-sqlite-targeted-intake)
 binds targeted `Dispatch` to one checked, ready default target. The trusted
