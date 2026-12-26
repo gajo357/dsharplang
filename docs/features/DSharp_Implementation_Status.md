@@ -590,6 +590,15 @@ each leave the completed prefix and close the acquired descriptor. A repeat
 create at the partial destination preserves its bytes. The attempt bindings
 release individually, and shutdown closes the configured directory.
 
+The [configured filesystem capability](implementation/issue-245-plan.md#share-one-configured-filesystem-capability-across-actor-attempts)
+shares one opened Linux x64 directory, a byte limit and an explicit operation
+set across checked actor attempts. A generated actor reads and replaces files
+in the opened directory after its configured path is renamed. Concurrent reads
+return separate immutable strings. A create-only host permits creation and
+refuses reads and replacement. Invalid operation settings fail startup, and
+host shutdown closes the directory descriptor. This capability is internal to
+the runtime and checked host.
+
 Filesystem tests use an owned temporary directory to compare direct writes with
 staged replacement. A cancelled second write leaves the flushed prefix of a
 direct overwrite. Cancelling before the staged file is moved preserves the old

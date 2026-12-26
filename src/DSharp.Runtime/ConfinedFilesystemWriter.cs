@@ -18,8 +18,12 @@ internal sealed class ConfinedFilesystemWriter : IDisposable
         this.maximumBytes = maximumBytes;
     }
 
-    internal async Task<int> WriteNewAsync(string fileName, IAsyncEnumerable<ImmutableArray<byte>> chunks,
-        CancellationToken cancellationToken = default)
+    internal Task<int> WriteNewAsync(string fileName, IAsyncEnumerable<ImmutableArray<byte>> chunks,
+        CancellationToken cancellationToken = default) =>
+        WriteNewAsync(root, maximumBytes, fileName, chunks, cancellationToken);
+
+    internal static async Task<int> WriteNewAsync(SafeFileHandle root, int maximumBytes, string fileName,
+        IAsyncEnumerable<ImmutableArray<byte>> chunks, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!ConfinedFilesystemPaths.IsDirectFileName(fileName))

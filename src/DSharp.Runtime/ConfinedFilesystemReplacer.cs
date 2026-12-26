@@ -20,8 +20,12 @@ internal sealed class ConfinedFilesystemReplacer : IDisposable
         this.maximumBytes = maximumBytes;
     }
 
-    internal async Task ReplaceAsync(string fileName, ImmutableArray<byte> contents,
-        CancellationToken cancellationToken = default)
+    internal Task ReplaceAsync(string fileName, ImmutableArray<byte> contents,
+        CancellationToken cancellationToken = default) =>
+        ReplaceAsync(root, maximumBytes, fileName, contents, cancellationToken);
+
+    internal static async Task ReplaceAsync(SafeFileHandle root, int maximumBytes, string fileName,
+        ImmutableArray<byte> contents, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!ConfinedFilesystemPaths.IsDirectFileName(fileName))

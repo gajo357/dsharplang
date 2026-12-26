@@ -22,7 +22,11 @@ internal sealed class ConfinedFilesystemReader : IDisposable
         this.maximumBytes = maximumBytes;
     }
 
-    internal async Task<ImmutableArray<byte>> ReadAsync(string relativePath, CancellationToken cancellationToken = default)
+    internal Task<ImmutableArray<byte>> ReadAsync(string relativePath, CancellationToken cancellationToken = default) =>
+        ReadAsync(root, maximumBytes, relativePath, cancellationToken);
+
+    internal static async Task<ImmutableArray<byte>> ReadAsync(SafeFileHandle root, int maximumBytes,
+        string relativePath, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(relativePath) || Path.IsPathRooted(relativePath) || !ConfinedFilesystemPaths.IsPathText(relativePath))
