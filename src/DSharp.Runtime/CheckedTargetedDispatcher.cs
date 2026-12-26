@@ -309,7 +309,9 @@ internal class CheckedTargetedDispatcher : IActorDispatcher
 
     internal TimeSpan RetentionHorizon => store.RetentionHorizon;
 
-    private protected bool UsesStore(ITargetedIntakeStore intake) => ReferenceEquals(store, intake);
+    internal bool UsesStore(ITargetedIntakeStore intake) => ReferenceEquals(store, intake);
+
+    internal CheckedTargetedRoute GetRoute(string localKey) => routes[localKey];
 
     internal bool Bind<TResource>(ICheckedHostAdmission host,
         IReadOnlyDictionary<string, CheckedHostRegistration<TResource>> declarations) where TResource : class
@@ -385,26 +387,14 @@ internal class CheckedTargetedDispatcher : IActorDispatcher
 
 internal sealed class CheckedTargetedDispatcher<TMessage, TResult> : CheckedTargetedDispatcher
 {
-    private readonly CheckedTargetedRoute<TMessage, TResult> route;
-
     internal CheckedTargetedDispatcher(string applicationId, TargetedIntakeRoute<TMessage, TResult> current, ITargetedIntakeStore store)
         : this(applicationId, current, store, FrozenDictionary<Type, string>.Empty) { }
 
     internal CheckedTargetedDispatcher(string applicationId, TargetedIntakeRoute<TMessage, TResult> current,
         ITargetedIntakeStore store, IReadOnlyDictionary<Type, string> specializationIds)
-        : this(applicationId, store, new CheckedTargetedRoute<TMessage, TResult>(
+        : base(applicationId, store, [new CheckedTargetedRoute<TMessage, TResult>(
             current ?? throw new ArgumentNullException(nameof(current)),
-            specializationIds ?? throw new ArgumentNullException(nameof(specializationIds)))) { }
-
-    private CheckedTargetedDispatcher(string applicationId, ITargetedIntakeStore store, CheckedTargetedRoute<TMessage, TResult> route)
-        : base(applicationId, store, [route]) => this.route = route;
-
-    internal TargetedIntakeRoute<TMessage, TResult> CurrentRoute => route.Route;
-
-    internal string SpecializationId(Type type) => route.SpecializationId(type);
-
-    internal TargetedIntakeRoute<TMessage, TResult>? RouteFor(ITargetedIntakeStore intake) =>
-        UsesStore(intake) ? CurrentRoute : null;
+            specializationIds ?? throw new ArgumentNullException(nameof(specializationIds)))]) { }
 
     internal IActorDispatcher ForSubmission(string id, TargetedIntakeRoute<TMessage, TResult> requested) =>
         ForRouteSubmission(id, requested);

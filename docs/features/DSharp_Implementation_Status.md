@@ -100,8 +100,8 @@ application-bound store. Generated D# dispatches a Unit message to one route
 and a record to a distinct specialized route. SQLite tests verify the committed
 request, selected identity, contract and detached eligibility before a receipt,
 and recover an exact retained request after its route is removed. A conflicting
-submission ID across routes is rejected. Multi-target execution remains with
-#64.
+submission ID across routes is rejected. The #64 executor described below
+consumes those pinned routes.
 
 The [#62 targeted SQLite ownership slice](implementation/issue-62-plan.md#first-sqlite-targeted-ownership-implementation)
 claims one eligible targeted invocation by its stored ID and commits a fresh
@@ -143,6 +143,16 @@ verify a retained block for removed or incompatible code, explicit release
 with the compatible recipe, a typed business error, a terminal handler fault,
 and scoped resource cleanup. Each execution consumes its recorded selection.
 Public wait integration remains separate work.
+
+The [#64 multiple-target executor](implementation/issue-64-plan.md#execute-multiple-pinned-targets-through-one-sqlite-host)
+uses the stored public target and implementation together to resolve one typed
+Handle in the ready host. The SQLite tests reopen one application store and
+execute a generated Unit-to-integer route and a generated record-to-string
+specialization through the same worker. Changed specialization order does not
+affect execution, and a removed route remains blocked even when a healthy
+route uses the same implementation ID. The compatible host can release that
+block explicitly. The host keeps its resources available while an active
+attempt drains, and the existing store and outcome fences apply to every route.
 
 The [#65 fixed-delay SQLite retry slice](implementation/issue-65-plan.md#first-fixed-delay-sqlite-retry-slice)
 snapshots explicit target-wide settings with each accepted invocation. The same

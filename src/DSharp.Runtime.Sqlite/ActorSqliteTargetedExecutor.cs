@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 namespace DSharp.Runtime.Sqlite;
 
 internal enum ActorSqliteExecutionStatus { HostUnavailable, NotClaimed, OwnershipLost, Blocked, Exited }
@@ -5,13 +7,13 @@ internal enum ActorSqliteExecutionStatus { HostUnavailable, NotClaimed, Ownershi
 internal sealed record ActorSqliteExecutionResult(ActorSqliteExecutionStatus Status,
     ActorSqliteAttemptExit? Exit = null, ActorSqliteExecutionBlock? Block = null);
 
-internal sealed class ActorSqliteTargetedExecutor<TResource, TMessage, TResult> where TResource : class
+internal class ActorSqliteTargetedExecutor<TResource> where TResource : class
 {
-    private readonly CheckedApplicationHost<TResource, TMessage, TResult> host;
+    private readonly CheckedApplicationHost<TResource> host;
     private readonly ActorSqliteTargetedIntake intake;
     private readonly ActorSqliteTargetedOwnership ownership;
 
-    internal ActorSqliteTargetedExecutor(CheckedApplicationHost<TResource, TMessage, TResult> host,
+    internal ActorSqliteTargetedExecutor(CheckedApplicationHost<TResource> host,
         ActorSqliteTargetedIntake intake, TimeSpan leasePeriod)
     {
         ArgumentNullException.ThrowIfNull(host);
@@ -31,10 +33,10 @@ internal sealed class ActorSqliteTargetedExecutor<TResource, TMessage, TResult> 
     {
         var block = ownership.ReadBlock(invocationId);
         return Task.FromResult(block is not null && block.Id == blockId &&
-            GetBlockReason(execution, block.Work) is null && ownership.ReleaseBlock(block));
+            ResolveAttempt(execution, block.Work, out _) is null && ownership.ReleaseBlock(block));
     }, unavailable: false);
 
-    private async Task<ActorSqliteExecutionResult> RunAsync(CheckedTargetedExecution<TMessage, TResult> execution,
+    private async Task<ActorSqliteExecutionResult> RunAsync(FrozenDictionary<string, CheckedTargetedExecution> execution,
         string invocationId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -45,25 +47,18 @@ internal sealed class ActorSqliteTargetedExecutor<TResource, TMessage, TResult> 
             return ownership.RecoverConfiguredExpiry(invocationId) is { } expiry
                 ? new(ActorSqliteExecutionStatus.Exited, expiry) : new(ActorSqliteExecutionStatus.NotClaimed);
 
-        if (GetBlockReason(execution, claim.Work) is { } reason)
+        if (ResolveAttempt(execution, claim.Work, out var observe) is { } reason)
         {
             var block = ownership.Block(claim, reason);
             return block is null ? new(ActorSqliteExecutionStatus.OwnershipLost) : new(ActorSqliteExecutionStatus.Blocked, Block: block);
         }
 
-        var attempt = await ObserveAsync(execution, claim.Work, cancellationToken).ConfigureAwait(false);
-        TargetedCompletion? completion = null;
-        if (attempt.HasResult && attempt.CleanupException is null)
-        {
-            try { completion = new(execution.Route.Result.Encode(attempt.Result), execution.Route.Result.Metadata.Bytes); }
-            catch (Exception) { attempt = new(false, default, null, new InvalidOperationException("The targeted result could not be encoded."), null); }
-        }
-
+        var attempt = await observe!(claim.Work.Payload, cancellationToken).ConfigureAwait(false);
         var lease = claim.Lease;
         try
         {
-            var applied = completion is null ? ownership.ReportExecutionFault(lease, attempt, cancellationToken.IsCancellationRequested)
-                : ownership.CompleteEncoded(lease, completion);
+            var applied = attempt.HasResult ? ownership.CompleteEncoded(lease, attempt.Result)
+                : ownership.ReportExecutionFault(lease, attempt, cancellationToken.IsCancellationRequested);
             if (!applied) return new(ActorSqliteExecutionStatus.OwnershipLost);
         }
         catch (ActorSqliteOutcomeUncertainException)
@@ -77,25 +72,18 @@ internal sealed class ActorSqliteTargetedExecutor<TResource, TMessage, TResult> 
         return new(ActorSqliteExecutionStatus.Exited, exit);
     }
 
-    private static BlockReason? GetBlockReason(CheckedTargetedExecution<TMessage, TResult> execution, ActorSqlitePinnedWork work)
+    private static BlockReason? ResolveAttempt(FrozenDictionary<string, CheckedTargetedExecution> execution,
+        ActorSqlitePinnedWork work, out CheckedTargetedAttempt? observe)
     {
-        if (!execution.Implementations.ContainsKey(work.SelectedActorId)) return BlockReason.ImplementationUnavailable;
-        var route = execution.Route;
-        if (work.RequestedActorId != route.TargetId || !route.Input.CanDecode ||
-            !route.ContractMetadata.Span.SequenceEqual(work.Contract)) return BlockReason.Incompatible;
+        observe = null;
+        if (!execution.TryGetValue(work.RequestedActorId, out var route) ||
+            !route.Implementations.TryGetValue(work.SelectedActorId, out var selected)) return BlockReason.ImplementationUnavailable;
+        if (!route.CanDecode || !route.ContractMetadata.Span.SequenceEqual(work.Contract)) return BlockReason.Incompatible;
+        observe = selected;
         return null;
     }
-
-    private static Task<AttemptObservation<TResult>> ObserveAsync(CheckedTargetedExecution<TMessage, TResult> execution,
-        ActorSqlitePinnedWork work, CancellationToken cancellationToken)
-    {
-        TMessage message;
-        try { message = execution.Route.Input.Decode(work.Payload); }
-        catch (Exception)
-        {
-            return Task.FromResult(new AttemptObservation<TResult>(false, default,
-                new InvalidOperationException("The targeted input could not be decoded."), null, null));
-        }
-        return execution.Implementations[work.SelectedActorId](message, cancellationToken);
-    }
 }
+
+internal sealed class ActorSqliteTargetedExecutor<TResource, TMessage, TResult>(
+    CheckedApplicationHost<TResource, TMessage, TResult> host, ActorSqliteTargetedIntake intake, TimeSpan leasePeriod)
+    : ActorSqliteTargetedExecutor<TResource>(host, intake, leasePeriod) where TResource : class;

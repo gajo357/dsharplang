@@ -21,7 +21,7 @@ internal abstract record CheckedHostRegistration<TResource>(string Target, strin
     internal abstract IReadOnlyList<CheckedHostSpecialization> Specializations { get; init; }
     internal abstract CheckedHostRegistration<TResource>? Freeze(bool hasDispatcher);
     internal abstract Delegate? BindTargeted(CheckedTargetedRoute route);
-    internal abstract object? CreateTargetedExecution(TResource resource, IActorDispatcher? dispatcher);
+    internal abstract CheckedTargetedExecution CreateTargetedExecution(TResource resource, CheckedTargetedDispatcher dispatcher);
 }
 
 internal sealed record CheckedHostDeclaration<TResource, TMessage, TResult>(
@@ -55,22 +55,48 @@ internal sealed record CheckedHostDeclaration<TResource, TMessage, TResult>(
     internal override Delegate? BindTargeted(CheckedTargetedRoute route) =>
         (route as CheckedTargetedRoute<TMessage, TResult>)?.Bind(Specializations, Select);
 
-    internal override object? CreateTargetedExecution(TResource resource, IActorDispatcher? dispatcher)
+    internal override CheckedTargetedExecution CreateTargetedExecution(TResource resource, CheckedTargetedDispatcher dispatcher)
     {
-        if (dispatcher is not CheckedTargetedDispatcher<TMessage, TResult> targeted) return null;
-        var target = targeted.CurrentRoute;
-        var implementations = new Dictionary<string, CheckedAttempt<TMessage, TResult>>(StringComparer.Ordinal);
+        var binding = (CheckedTargetedRoute<TMessage, TResult>)dispatcher.GetRoute(Target);
+        var target = binding.Route;
+        var implementations = new Dictionary<string, CheckedTargetedAttempt>(StringComparer.Ordinal);
         if (CreateActor is not null && InvokeHandle is not null)
-            implementations.Add(target.ImplementationId, (message, token) => ObserveDefault(resource, dispatcher, message, token));
+            Add(target.ImplementationId, (message, token) => ObserveDefault(resource, dispatcher, message, token));
         foreach (var candidate in Specializations)
         {
             if (candidate.CreateActor is not Func<TResource, object?, object> create ||
                 candidate.InvokeHandle is not Func<object, TMessage, Task<TResult>> invoke) continue;
             var usesResource = candidate.ResourceTypes.Count != 0;
-            implementations.Add(targeted.SpecializationId(candidate.ActorType),
+            Add(binding.SpecializationId(candidate.ActorType),
                 (message, token) => Observe(resource, dispatcher, message, token, create, invoke, usesResource));
         }
-        return new CheckedTargetedExecution<TMessage, TResult>(target, implementations.ToFrozenDictionary(StringComparer.Ordinal));
+        return new(target.TargetId, target.Input.CanDecode, target.ContractMetadata,
+            implementations.ToFrozenDictionary(StringComparer.Ordinal));
+
+        void Add(string id, Func<TMessage, CancellationToken, Task<AttemptObservation<TResult>>> observe) =>
+            implementations.Add(id, (payload, token) => ObserveEncoded(target, payload, observe, token));
+    }
+
+    private static async Task<AttemptObservation<TargetedCompletion>> ObserveEncoded(TargetedIntakeRoute<TMessage, TResult> route,
+        byte[] payload, Func<TMessage, CancellationToken, Task<AttemptObservation<TResult>>> observe,
+        CancellationToken cancellationToken)
+    {
+        TMessage message;
+        try { message = route.Input.Decode(payload); }
+        catch (Exception)
+        {
+            return new(false, null, new InvalidOperationException("The targeted input could not be decoded."), null, null);
+        }
+
+        var attempt = await observe(message, cancellationToken).ConfigureAwait(false);
+        if (!attempt.HasResult || attempt.CleanupException is not null)
+            return new(false, null, attempt.SetupException, attempt.HandleException, attempt.CleanupException);
+
+        try { return new(true, new(route.Result.Encode(attempt.Result), route.Result.Metadata.Bytes), null, null, null); }
+        catch (Exception)
+        {
+            return new(false, null, null, new InvalidOperationException("The targeted result could not be encoded."), null);
+        }
     }
 
     private Task<AttemptObservation<TResult>> Observe(TResource resource, IActorDispatcher? dispatcher, TMessage message,
@@ -141,10 +167,10 @@ internal sealed record CheckedHostDeclaration<TResource, TMessage, TResult>(
     }
 }
 
-internal delegate Task<AttemptObservation<TResult>> CheckedAttempt<TMessage, TResult>(TMessage message, CancellationToken cancellationToken);
+internal delegate Task<AttemptObservation<TargetedCompletion>> CheckedTargetedAttempt(byte[] payload, CancellationToken cancellationToken);
 
-internal sealed record CheckedTargetedExecution<TMessage, TResult>(TargetedIntakeRoute<TMessage, TResult> Route,
-    FrozenDictionary<string, CheckedAttempt<TMessage, TResult>> Implementations);
+internal sealed record CheckedTargetedExecution(string TargetId, bool CanDecode, ReadOnlyMemory<byte> ContractMetadata,
+    FrozenDictionary<string, CheckedTargetedAttempt> Implementations);
 
 internal sealed class OpenedHostProvider<TResource> where TResource : class
 {
@@ -170,7 +196,7 @@ internal sealed record HostShutdownResult(bool CancellationCallbackFailed, bool 
 internal class CheckedApplicationHost<TResource> : ICheckedHostAdmission where TResource : class
 {
     private sealed record ReadyRegistry(FrozenDictionary<string, CheckedHostRegistration<TResource>> Routes,
-        TResource Resource, IActorDispatcher? Dispatcher, object? TargetedExecution);
+        TResource Resource, IActorDispatcher? Dispatcher, FrozenDictionary<string, CheckedTargetedExecution> TargetedExecution);
 
     private readonly object gate = new();
     private readonly CancellationTokenSource shutdownCancellation = new();
@@ -246,10 +272,11 @@ internal class CheckedApplicationHost<TResource> : ICheckedHostAdmission where T
             phase = HostStartupFailureKind.Provider;
             acquired = await open(provider, snapshot, token).ConfigureAwait(false)
                 ?? throw new InvalidOperationException("The provider returned no acquisition.");
-            // The original typed executor still consumes a single bound route.
-            var soleRoute = routes.Count == 1 ? routes.Values.Single() : null;
-            var ready = new ReadyRegistry(routes, acquired.Instance, dispatcher,
-                soleRoute?.CreateTargetedExecution(acquired.Instance, dispatcher));
+            var execution = dispatcher is CheckedTargetedDispatcher bound
+                ? routes.Values.Select(route => route.CreateTargetedExecution(acquired.Instance, bound))
+                    .ToFrozenDictionary(route => route.TargetId, StringComparer.Ordinal)
+                : FrozenDictionary<string, CheckedTargetedExecution>.Empty;
+            var ready = new ReadyRegistry(routes, acquired.Instance, dispatcher, execution);
 
             lock (gate)
             {
@@ -324,16 +351,15 @@ internal class CheckedApplicationHost<TResource> : ICheckedHostAdmission where T
         finally { LeaveAdmission(); }
     }
 
-    private protected async Task<T> TryRunBoundTargetedAsync<TMessage, TResult, T>(ITargetedIntakeStore store,
-        Func<CheckedTargetedExecution<TMessage, TResult>, Task<T>> execute, T unavailable)
+    internal async Task<T> TryRunTargetedAsync<T>(ITargetedIntakeStore store,
+        Func<FrozenDictionary<string, CheckedTargetedExecution>, Task<T>> execute, T unavailable)
     {
-        CheckedTargetedExecution<TMessage, TResult> execution;
+        FrozenDictionary<string, CheckedTargetedExecution> execution;
         lock (gate)
         {
-            if (registry is not { TargetedExecution: CheckedTargetedExecution<TMessage, TResult> targeted,
-                Dispatcher: CheckedTargetedDispatcher<TMessage, TResult> dispatcher } ||
-                dispatcher.RouteFor(store) is null) return unavailable;
-            execution = targeted;
+            if (registry is not { Dispatcher: CheckedTargetedDispatcher dispatcher } ready ||
+                !dispatcher.UsesStore(store)) return unavailable;
+            execution = ready.TargetedExecution;
             activeAttempts++;
         }
         try { return await execute(execution).ConfigureAwait(false); }
@@ -426,8 +452,4 @@ internal sealed class CheckedApplicationHost<TResource, TMessage, TResult> : Che
 
     internal Task<AttemptObservation<TResult>?> TryRunAsync(string target, TMessage message,
         CancellationToken cancellationToken = default) => TryRunRouteAsync<TMessage, TResult>(target, message, cancellationToken);
-
-    internal Task<T> TryRunTargetedAsync<T>(ITargetedIntakeStore store,
-        Func<CheckedTargetedExecution<TMessage, TResult>, Task<T>> execute, T unavailable) =>
-        TryRunBoundTargetedAsync<TMessage, TResult, T>(store, execute, unavailable);
 }
