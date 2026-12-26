@@ -44,7 +44,7 @@ internal class ActorSqliteTargetedExecutor<TResource> where TResource : class
         try { claim = ownership.Claim(invocationId); }
         catch (ActorSqliteClaimUncertainException uncertain) { claim = ownership.ReconcileClaim(uncertain); }
         if (claim is null)
-            return ownership.RecoverConfiguredExpiry(invocationId) is { } expiry
+            return ownership.RecoverExecutionExpiry(invocationId) is { } expiry
                 ? new(ActorSqliteExecutionStatus.Exited, expiry) : new(ActorSqliteExecutionStatus.NotClaimed);
 
         if (ResolveAttempt(execution, claim.Work, out var observe) is { } reason)

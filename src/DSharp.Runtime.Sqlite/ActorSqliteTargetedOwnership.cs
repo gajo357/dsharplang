@@ -137,15 +137,15 @@ internal sealed partial class ActorSqliteTargetedOwnership
     }
 
     internal bool RecoverExpired(ActorSqliteLease observed, TimeSpan? retryDelay = null)
-        => RecoverExpired(observed, retryDelay, requirePolicy: false);
+        => RecoverExpired(observed, retryDelay, retainUnconfiguredExit: false);
 
-    internal ActorSqliteAttemptExit? RecoverConfiguredExpiry(string invocationId)
+    internal ActorSqliteAttemptExit? RecoverExecutionExpiry(string invocationId)
     {
         var observed = ObserveRunning(invocationId);
         if (observed is null) return null;
         try
         {
-            if (!RecoverExpired(observed, null, requirePolicy: true)) return null;
+            if (!RecoverExpired(observed, null, retainUnconfiguredExit: true)) return null;
         }
         catch (ActorSqliteOutcomeUncertainException)
         {
@@ -156,7 +156,7 @@ internal sealed partial class ActorSqliteTargetedOwnership
         return ReadExit(observed) ?? throw new InvalidOperationException("The committed targeted expiry is unavailable.");
     }
 
-    private bool RecoverExpired(ActorSqliteLease observed, TimeSpan? retryDelay, bool requirePolicy)
+    private bool RecoverExpired(ActorSqliteLease observed, TimeSpan? retryDelay, bool retainUnconfiguredExit)
     {
         ValidateObservation(observed);
         if (retryDelay < TimeSpan.Zero || retryDelay == TimeSpan.MaxValue)
@@ -176,28 +176,29 @@ internal sealed partial class ActorSqliteTargetedOwnership
 
             using var command = ForInvocation(connection, transaction, observed.InvocationId);
             var policy = ActorSqliteRetryStore.Read(command);
-            if (policy is null && (requirePolicy || current.Value.Cancelled))
+            var retainExit = policy is not null || retainUnconfiguredExit;
+            if (!retainExit && current.Value.Cancelled)
             {
                 transaction.Commit();
                 return false;
             }
 
             BindLease(command, observed);
-            long? eligibleAt;
-            if (policy is not null)
+            long? eligibleAt = null;
+            if (!current.Value.Cancelled)
             {
-                eligibleAt = current.Value.Cancelled ? null : ActorSqliteRetryStore.NextEligibility(command, policy, now);
-                WriteExit(command, [], "dsharp-runtime-fault-1"u8.ToArray(), new(new("lease_expired", [], []), []));
+                if (policy is not null) eligibleAt = ActorSqliteRetryStore.NextEligibility(command, policy, now);
+                else if (retryDelay is { } delay) eligibleAt = ActorSqliteOwnershipClock.Deadline(now, delay);
             }
-            else
-                eligibleAt = retryDelay is { } delay ? ActorSqliteOwnershipClock.Deadline(now, delay) : null;
+            if (retainExit)
+                WriteExit(command, [], "dsharp-runtime-fault-1"u8.ToArray(), new(new("lease_expired", [], []), []));
 
             if (eligibleAt is { } next) ReleaseForRetry(command, next, "lease_expired");
             else SetTerminal(command, current.Value.Cancelled ? "cancelled" : "failed_lease_expired");
-            if (policy is not null) beforeOutcomeCommit?.Invoke();
-            committing = policy is not null;
+            if (retainExit) beforeOutcomeCommit?.Invoke();
+            committing = retainExit;
             transaction.Commit();
-            if (policy is not null) afterOutcomeCommit?.Invoke();
+            if (retainExit) afterOutcomeCommit?.Invoke();
             return true;
         }
         catch (Exception error) when (committing)
