@@ -173,6 +173,14 @@ test checks zero predicate visits after restart, retained fault history and
 terminal exhaustion. A resource-free specialization completes a typed business
 rejection while the other invocation awaits its retry deadline.
 
+The [#65 retry settings validation](implementation/issue-65-plan.md#validate-retry-settings-against-the-bound-public-targets)
+checks each SQLite retry policy against the startup registry's stable public
+target IDs before opening the host's resource provider or admitting work. The
+tests reject misspelled and case-mismatched IDs, local route names, and
+implementation IDs. A configured subset applies only to those targets. Real
+SQLite readback after reopening preserves the settings already accepted with
+each invocation and applies updated settings to new work.
+
 An internal #58 dependency-graph validator snapshots local integer-indexed
 edges and rejects missing nodes or cycles with an index-only witness; the
 runtime test covers deep graphs without recursive traversal and input mutation

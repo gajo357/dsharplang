@@ -13,6 +13,7 @@ internal interface ITargetedIntakeStore
 {
     TimeSpan RetentionHorizon { get; }
     void ValidateReady(string applicationId);
+    void ValidateReady(string applicationId, IReadOnlySet<string> publicTargetIds) => ValidateReady(applicationId);
     Guid Accept(TargetedRequest request, Func<string?> selectImplementation, TargetedParentFence? parent);
 }
 
@@ -279,6 +280,7 @@ internal class CheckedTargetedDispatcher : IActorDispatcher
     private readonly string applicationId;
     private readonly ITargetedIntakeStore store;
     private readonly FrozenDictionary<string, CheckedTargetedRoute> routes;
+    private readonly FrozenSet<string> publicTargetIds;
     private readonly object bindingGate = new();
     private BoundAdmission? admission;
 
@@ -305,6 +307,7 @@ internal class CheckedTargetedDispatcher : IActorDispatcher
         this.applicationId = applicationId;
         this.store = store;
         this.routes = localRoutes.ToFrozenDictionary(StringComparer.Ordinal);
+        publicTargetIds = targetIds.ToFrozenSet(StringComparer.Ordinal);
     }
 
     internal TimeSpan RetentionHorizon => store.RetentionHorizon;
@@ -328,7 +331,7 @@ internal class CheckedTargetedDispatcher : IActorDispatcher
         lock (bindingGate)
         {
             if (admission is not null) return false;
-            store.ValidateReady(applicationId);
+            store.ValidateReady(applicationId, publicTargetIds);
             Volatile.Write(ref admission, binding);
         }
         return true;

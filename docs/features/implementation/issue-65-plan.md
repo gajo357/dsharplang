@@ -166,3 +166,48 @@ SQLite failure-rejection pilot. Keep #65 open for the wider retry criteria.
   time. The fixture now advances that observer to the child's last committed
   deadline before it verifies stale ownership.
 - The draft records the full local and exact-head hosted verification results.
+
+## Validate retry settings against the bound public targets
+
+Base `e1614d39410284c6db19fd46ba2390941d441ea1` on `main`.
+[#795](https://github.com/gajo357/dsharplang/pull/795) executes several checked
+targets in one SQLite host. [#780](https://github.com/gajo357/dsharplang/pull/780)
+persists a retry policy under the stable public target ID, but startup currently
+validates the policy values without checking that the configured target exists.
+A valid-looking typo or a stale policy key silently leaves the intended work
+without a policy.
+
+1. In `src/DSharp.Runtime/CheckedTargetedDispatcher.cs`, pass the immutable
+   set of stable public target IDs to store readiness after all typed route
+   bindings match and before publishing admission.
+2. In `src/DSharp.Runtime.Sqlite/ActorSqliteTargetedIntake.cs`, require each
+   configured policy key to match a bound public target before upgrading the
+   store. Policies remain optional per target. Preserve the standalone intake
+   validation entry point and previously accepted policies.
+3. Add runtime coverage under `tests/runtime-features/` and real SQLite
+   coverage under `tests/sqlite-features/`, then update implementation status.
+
+| Slice acceptance | Planned evidence |
+| --- | --- |
+| Validate exact public identities before readiness | A checked two-route host supplies both immutable stable IDs and rejects a store validation failure before opening the provider or acknowledging a submission. Local route keys and implementation IDs are distinct. |
+| Reject misconfiguration without changing the database | A real SQLite store rejects a misspelled or differently cased ID and a local route or implementation name without upgrading its schema. |
+| Allow optional policies and keep accepted policy snapshots | A valid subset of policies applies to just its public target. A reopened SQLite store keeps previously accepted settings when current policy settings change and applies the new settings only to new work. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+`bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`,
+`bash scripts/verify-sqlite.sh`, focused guarded test runs, and
+`git diff --check`. Record actual results and exact-head hosted verification.
+
+The adopted explicit fixed-delay contract covers this slice. Jitter, public
+waits and ordering remain under their existing issue scopes. Keep #65 open.
+
+### Target policy verification
+
+- The pinned .NET SDK 11.0.100 passed bootstrap, locked solution and SQLite
+  restores, and the Release solution build with zero warnings or errors.
+- The guarded focused runtime run passed eight cases, including readiness
+  validation and the existing multi-target admission regressions. The guarded
+  real SQLite run passed ten cases, including refusal before migration, exact
+  accepted-policy readback after reopening, and the existing execution and
+  specialization retry regressions. Both reports recorded zero skips.
+- Full verifier results and exact-head hosted evidence are recorded in the PR.

@@ -32,7 +32,9 @@ internal sealed class ActorSqliteTargetedIntake : ITargetedIntakeStore
 
     internal ActorSqliteTargetedOwnership OpenOwnership(TimeSpan leasePeriod) => new(path, applicationId, leasePeriod, clock);
 
-    public void ValidateReady(string expectedApplicationId)
+    public void ValidateReady(string expectedApplicationId) => ValidateReady(expectedApplicationId, null);
+
+    public void ValidateReady(string expectedApplicationId, IReadOnlySet<string>? publicTargetIds)
     {
         if (expectedApplicationId != applicationId)
             throw new InvalidOperationException("The configured store belongs to a different application.");
@@ -42,6 +44,8 @@ internal sealed class ActorSqliteTargetedIntake : ITargetedIntakeStore
         foreach (var (target, policy) in retryPolicies)
         {
             CheckedTargetedIdentity.Validate(target);
+            if (publicTargetIds is not null && !publicTargetIds.Contains(target))
+                throw new InvalidOperationException("A retry policy must reference a registered public target.");
             ArgumentNullException.ThrowIfNull(policy);
             policy.Validate(now);
         }
