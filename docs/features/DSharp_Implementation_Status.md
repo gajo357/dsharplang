@@ -208,7 +208,14 @@ access. Well-formed Unicode filenames can be read through the selected profile.
 A test host uses resolved settings in a generated D# actor after a volatile
 claim. An invalid profile and a domain rejection leave their submissions absent
 and start no actor. Validated settings determine the generated handler's result.
-Production host registration and startup admission remain pending.
+The [checked-host configuration test](implementation/issue-74-plan.md#gate-generated-targeted-dispatch-on-checked-host-configuration)
+starts the embedded host with a generated registration. The generated Handle
+reads the typed defaults, base file, selected profile and approved capture
+through its provider, and a later file edit leaves that snapshot intact.
+Malformed or missing values, domain rejection and an unapproved capture
+produce redacted configuration errors before the host opens a provider or
+accepts generated Dispatch. Dispatch also stays closed during the provider's
+startup and opens after readiness. The fixture records intake in memory.
 
 The #9 setup adds a managed runtime project and test-only manual clock and
 scripted randomness harness. #267 adds a typed dispatcher interface, route and
