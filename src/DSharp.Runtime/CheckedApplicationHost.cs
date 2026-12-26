@@ -94,22 +94,26 @@ internal sealed class CheckedApplicationHost<TResource, TMessage, TResult> : ICh
     internal CheckedSelection Select(string target, TMessage message)
     {
         ReadyRoute route;
-        Type fallback;
         lock (gate)
         {
-            if (registry is null || !registry.TryGetValue(target, out route!) ||
-                route.Declaration.DefaultActorType is not { } actorType ||
-                route.Declaration.Specializations is [{ CanHandle: null }, ..])
+            if (registry is null || !registry.TryGetValue(target, out route!))
                 return new(CheckedSelectionStatus.Unavailable, target);
-            fallback = actorType;
             activeAttempts++;
         }
+        try { return EvaluateSelection(route.Declaration, message); }
+        finally { LeaveAdmission(); }
+    }
 
+    private static CheckedSelection EvaluateSelection(CheckedHostDeclaration<TResource, TMessage, TResult> declaration,
+        TMessage message)
+    {
+        var target = declaration.Target;
+        // Metadata-only declarations can start for inspection, but cannot select.
+        if (declaration.DefaultActorType is not { } fallback || declaration.Specializations is [{ CanHandle: null }, ..])
+            return new(CheckedSelectionStatus.Unavailable, target);
         try
         {
-            // Startup accepts either a complete list of checked predicates or
-            // the earlier metadata-only declaration. Only the former may select.
-            foreach (var candidate in route.Declaration.Specializations)
+            foreach (var candidate in declaration.Specializations)
                 if (((Func<TMessage, bool>)candidate.CanHandle!)(message))
                     return new(CheckedSelectionStatus.Selected, target, candidate.Actor, candidate.ActorType, typeof(TMessage), typeof(TResult));
             return new(CheckedSelectionStatus.Selected, target, target, fallback, typeof(TMessage), typeof(TResult));
@@ -118,7 +122,6 @@ internal sealed class CheckedApplicationHost<TResource, TMessage, TResult> : ICh
         {
             return new(CheckedSelectionStatus.PredicateFault, target);
         }
-        finally { LeaveAdmission(); }
     }
 
     internal async Task<HostStartupFailure?> StartAsync<TProvider>(TProvider provider,
@@ -162,8 +165,10 @@ internal sealed class CheckedApplicationHost<TResource, TMessage, TResult> : ICh
                 candidate.ResourceTypes.Count == 0 ? Array.Empty<int>() : new[] { binding })];
             if (!HostDependencyGraph.TryCreate(dependencies, out _, out _))
                 return new(HostStartupFailureKind.Registration);
-            if (defaultOnly && dispatcher is ICheckedTargetedDispatcher targeted &&
-                !targeted.Bind(this, declaration.Target, typeof(TMessage), typeof(TResult)))
+            var frozenDeclaration = declaration with { Specializations = specializations };
+            if (dispatcher is ICheckedTargetedDispatcher targeted &&
+                !targeted.Bind(this, declaration.Target, typeof(TResult), specializations,
+                    (TMessage message) => EvaluateSelection(frozenDeclaration, message)))
                 return new(HostStartupFailureKind.Registration);
 
             phase = HostStartupFailureKind.Configuration;
@@ -178,7 +183,7 @@ internal sealed class CheckedApplicationHost<TResource, TMessage, TResult> : ICh
             // candidates whose validated dependency points to that slot.
             var frozen = new Dictionary<string, ReadyRoute>(StringComparer.Ordinal)
             {
-                [declaration.Target] = new(declaration with { Specializations = specializations }, acquired.Instance, dispatcher)
+                [declaration.Target] = new(frozenDeclaration, acquired.Instance, dispatcher)
             }.ToFrozenDictionary(StringComparer.Ordinal);
 
             lock (gate)
@@ -275,7 +280,7 @@ internal sealed class CheckedApplicationHost<TResource, TMessage, TResult> : ICh
     {
         lock (gate)
         {
-            if (registry?.Values.Single() is not { IsDefaultOnly: true }) return false;
+            if (registry?.Values.Single().Dispatcher is not ICheckedTargetedDispatcher) return false;
             activeAttempts++;
         }
         try { submit(); return true; }

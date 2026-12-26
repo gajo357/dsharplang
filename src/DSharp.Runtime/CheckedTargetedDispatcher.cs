@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Reflection;
 using System.Text.Json;
 
@@ -10,20 +11,21 @@ internal interface ICheckedHostAdmission
 
 internal interface ICheckedTargetedDispatcher : IActorDispatcher
 {
-    bool Bind(ICheckedHostAdmission host, string target, Type message, Type result);
+    bool Bind<TInput>(ICheckedHostAdmission host, string target, Type result,
+        IReadOnlyList<CheckedHostSpecialization> specializations, Func<TInput, CheckedSelection> select);
 }
 
 internal interface ITargetedIntakeStore
 {
     TimeSpan RetentionHorizon { get; }
     void ValidateReady(string applicationId);
-    Guid Accept(TargetedRequest request, Func<string?> selectDefault, TargetedParentFence? parent);
+    Guid Accept(TargetedRequest request, Func<string?> selectImplementation, TargetedParentFence? parent);
 }
 
 internal enum TargetedIntakeProblem
 {
     HostUnavailable, MissingContext, InvalidPayload, UnknownTarget, Conflict,
-    ParentNotOwned, StoreUnavailable, AcknowledgementUnknown, UnsupportedOperation
+    ParentNotOwned, StoreUnavailable, AcknowledgementUnknown, UnsupportedOperation, PredicateFault
 }
 
 internal sealed class TargetedIntakeException(TargetedIntakeProblem problem, string? requestedTarget = null)
@@ -224,21 +226,30 @@ internal sealed class TargetedIntakeRoute<TMessage, TResult>
 
 internal sealed class CheckedTargetedDispatcher<TMessage, TResult> : ICheckedTargetedDispatcher
 {
+    private sealed record BoundAdmission(ICheckedHostAdmission Host, Func<TMessage, CheckedSelection> Select);
+
     private readonly string applicationId;
     private readonly TargetedIntakeRoute<TMessage, TResult> current;
     private readonly ITargetedIntakeStore store;
-    private ICheckedHostAdmission? host;
+    private readonly FrozenDictionary<Type, string> specializationIds;
+    private BoundAdmission? admission;
 
     internal CheckedTargetedDispatcher(string applicationId, TargetedIntakeRoute<TMessage, TResult> current, ITargetedIntakeStore store)
+        : this(applicationId, current, store, FrozenDictionary<Type, string>.Empty) { }
+
+    internal CheckedTargetedDispatcher(string applicationId, TargetedIntakeRoute<TMessage, TResult> current,
+        ITargetedIntakeStore store, IReadOnlyDictionary<Type, string> specializationIds)
     {
         CheckedTargetedIdentity.Validate(applicationId);
         ArgumentNullException.ThrowIfNull(current);
         ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(specializationIds);
         if (store.RetentionHorizon <= TimeSpan.Zero || store.RetentionHorizon == TimeSpan.MaxValue)
             throw new ArgumentOutOfRangeException(nameof(store), "A finite positive submission retention horizon is required.");
         this.applicationId = applicationId;
         this.current = current;
         this.store = store;
+        this.specializationIds = specializationIds.ToFrozenDictionary();
     }
 
     internal TimeSpan RetentionHorizon => store.RetentionHorizon;
@@ -246,11 +257,21 @@ internal sealed class CheckedTargetedDispatcher<TMessage, TResult> : ICheckedTar
     internal TargetedIntakeRoute<TMessage, TResult>? RouteFor(ITargetedIntakeStore intake) =>
         ReferenceEquals(store, intake) ? current : null;
 
-    bool ICheckedTargetedDispatcher.Bind(ICheckedHostAdmission owner, string target, Type message, Type result)
+    bool ICheckedTargetedDispatcher.Bind<TInput>(ICheckedHostAdmission owner, string target, Type result,
+        IReadOnlyList<CheckedHostSpecialization> specializations, Func<TInput, CheckedSelection> select)
     {
-        if (target != current.LocalKey || message != typeof(TMessage) || result != typeof(TResult)) return false;
+        if (target != current.LocalKey || typeof(TInput) != typeof(TMessage) || result != typeof(TResult) ||
+            select is not Func<TMessage, CheckedSelection> checkedSelect || specializations.Count != specializationIds.Count)
+            return false;
+        var identities = new HashSet<string>(StringComparer.Ordinal) { current.ImplementationId };
+        foreach (var candidate in specializations)
+        {
+            if (candidate.CanHandle is null || !specializationIds.TryGetValue(candidate.ActorType, out var id) ||
+                !identities.Add(id)) return false;
+            CheckedTargetedIdentity.Validate(id);
+        }
         store.ValidateReady(applicationId);
-        return Interlocked.CompareExchange(ref host, owner, null) is null;
+        return Interlocked.CompareExchange(ref admission, new(owner, checkedSelect), null) is null;
     }
 
     internal IActorDispatcher ForSubmission(string id, TargetedIntakeRoute<TMessage, TResult> requested)
@@ -275,9 +296,9 @@ internal sealed class CheckedTargetedDispatcher<TMessage, TResult> : ICheckedTar
     private InvocationReceipt Accept(string id, TargetedIntakeRoute<TMessage, TResult> requested, TMessage message,
         TargetedParentFence? parent = null)
     {
-        var admittedHost = Volatile.Read(ref host);
+        var bound = Volatile.Read(ref admission);
         var invocation = Guid.Empty;
-        if (admittedHost is null || !admittedHost.TryRun(() =>
+        if (bound is null || !bound.Host.TryRun(() =>
         {
             byte[] payload;
             try { payload = requested.Input.Encode(message); }
@@ -285,11 +306,23 @@ internal sealed class CheckedTargetedDispatcher<TMessage, TResult> : ICheckedTar
             var operation = parent is null ? TargetedOperation.Dispatch : TargetedOperation.Invoke;
             var request = new TargetedRequest(applicationId, id, operation, requested.TargetId,
                 payload, requested.ContractMetadata.ToArray(), [], parent?.InvocationId, parent?.AttemptId);
-            invocation = store.Accept(request, () => requested.TargetId == current.TargetId &&
-                requested.LocalKey == current.LocalKey && requested.ContractMetadata.Span.SequenceEqual(current.ContractMetadata.Span)
-                ? current.ImplementationId : null, parent);
+            invocation = store.Accept(request, () => SelectImplementation(bound, requested, message), parent);
         })) throw new TargetedIntakeException(TargetedIntakeProblem.HostUnavailable, requested.TargetId);
         return new InvocationReceipt(invocation);
+    }
+
+    private string? SelectImplementation(BoundAdmission bound, TargetedIntakeRoute<TMessage, TResult> requested, TMessage message)
+    {
+        if (requested.TargetId != current.TargetId || requested.LocalKey != current.LocalKey ||
+            !requested.ContractMetadata.Span.SequenceEqual(current.ContractMetadata.Span)) return null;
+        if (specializationIds.Count == 0) return current.ImplementationId;
+
+        var selection = bound.Select(message);
+        if (selection.Status == CheckedSelectionStatus.PredicateFault)
+            throw new TargetedIntakeException(TargetedIntakeProblem.PredicateFault, requested.TargetId);
+        if (selection.Status != CheckedSelectionStatus.Selected) return null;
+        return selection.SelectedActor == current.LocalKey ? current.ImplementationId
+            : specializationIds.GetValueOrDefault(selection.ActorType!);
     }
 
     public Task<InvocationReceipt> Dispatch<T, R>(ActorRoute<T, R> route, T message) =>
