@@ -551,7 +551,19 @@ rename. The destination is left intact if publication fails. Tests exercise
 repeat replacement, independent destinations, old and new readers, input
 rejection, cancellation before acquisition and cleanup after a real rename
 failure. This verifies atomic visibility for the destination entry. Platform
-support beyond Linux x64, production binding and restart durability remain open.
+support beyond Linux x64 and restart durability remain open.
+
+The [checked filesystem binding test](implementation/issue-245-plan.md#bind-an-atomic-replacement-capability-to-a-checked-actor)
+uses a generated D# actor with a host-owned replacement capability configured
+for one Linux x64 directory. Overlapping calls get separate attempt bindings
+and return UTF-8 byte counts. A cancelled call creates no file, a non-leaf name
+is refused, and a failed publication preserves the existing directory and
+removes its stage. Each attempt binding releases, and the host releases the
+shared capability at shutdown. Repeating the same replacement leaves one
+complete file at its destination. The compiler rejects placing the filesystem
+interface in actor messages or results and aliasing the dependency in Handle.
+This proof uses the checked host's internal executor. Durable actor retry
+and restart evidence for the filesystem effect remain #245 work.
 
 An internal Linux x64 writer creates one new direct file within the opened
 directory and writes bounded immutable chunks. Existing entries are refused.
