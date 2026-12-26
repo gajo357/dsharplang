@@ -242,6 +242,72 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  interop-verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          path: trusted
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: trusted/global.json
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Bootstrap the reviewed interop verifier on its exact first base
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          verifier=.github/ai/verify-interop.mjs
+          test "$(git -C trusted rev-parse HEAD)" = "$BASE_SHA"
+          test "$(git -C candidate rev-parse HEAD)" = "$CANDIDATE_SHA"
+          for root in trusted candidate; do
+            for path in "$root" "$root/.github" "$root/.github/ai"; do
+              test -d "$path" && test ! -L "$path"
+            done
+          done
+          test ! -L "trusted/$verifier"
+          if [[ ! -f "trusted/$verifier" ]]; then
+            test "$BASE_SHA" = 084e9a15647e28d9deb86e1790bbdd4816fe7471
+            test -f "candidate/$verifier" && test ! -L "candidate/$verifier"
+            echo '6ceadd2df2fec593e8de430362510743ef2feea08c87d2e1bdeff5637fd3fa47  candidate/.github/ai/verify-interop.mjs' | sha256sum --check --status
+            node "candidate/$verifier" bootstrap trusted candidate "$BASE_SHA"
+          fi
+      - name: Build the independent compiler and background runtime
+        working-directory: trusted
+        env:
+          NUGET_PACKAGES: ${{ runner.temp }}/interop-test-packages
+        run: |
+          dotnet restore DSharp.slnx --locked-mode
+          dotnet build DSharp.slnx --no-restore -c Release
+          dotnet restore src/DSharp.Runtime/DSharp.Runtime.csproj --locked-mode
+          dotnet build src/DSharp.Runtime/DSharp.Runtime.csproj --no-restore -c Release
+      - name: Verify the locked local fixture in the offline SDK container
+        env:
+          AI_NUGET_CACHE: ${{ runner.temp }}/interop-test-packages
+        run: bash trusted/scripts/verify-interop.sh candidate "${{ runner.temp }}/interop-reports"
+      - name: Prove the offline verifier rejects a named interop test failure
+        run: node trusted/.github/ai/interop-pilot.mjs trusted candidate "${{ runner.temp }}/interop-pilot" "${{ runner.temp }}/interop-test-packages"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: interop-verification
+          path: |
+            ${{ runner.temp }}/interop-reports
+            ${{ runner.temp }}/interop-pilot
+          if-no-files-found: error
+          retention-days: 14
+
   sqlite-verification:
     runs-on: ubuntu-latest
     timeout-minutes: 30
