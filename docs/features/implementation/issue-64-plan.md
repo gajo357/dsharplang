@@ -119,3 +119,56 @@ exact-head hosted verification.
   existing committed-claim process restart test passed together after the repair.
 - The local Docker pull of the unchanged pinned MCR SDK image returned
   `Forbidden`. The draft records the full pinned-SDK and hosted verifier results.
+
+## Execute a pinned specialization in SQLite
+
+Base `69b396a732e15d11f8c7284f3edf7acb6504096f` on `main`.
+[#781](https://github.com/gajo357/dsharplang/pull/781)–[#784](https://github.com/gajo357/dsharplang/pull/784)
+provide ordered checked recipes, frozen candidate bindings, pure predicate
+selection and real SQLite admission. [#779](https://github.com/gajo357/dsharplang/pull/779)
+provides scoped generated execution and fenced completion for the default
+actor. Apply that path to the recipe selected by the stored implementation ID.
+
+1. Emit typed creation and `Handle` delegates for the fallback and its checked
+   specializations. Carry them as internal metadata, retaining the existing
+   registration syntax, typed Handle contract and single interface slot.
+2. Freeze a host execution catalog from the same stable IDs used by intake.
+   Construct the exact recorded actor in a fresh scope after claim. Acquire an
+   attempt resource only when its recipe needs the interface. Admission and
+   startup still run no actor bodies.
+3. Resolve a claimed pin and verify its stored target and canonical contracts
+   through the existing SQLite completion and block paths. Handle failures,
+   missing IDs and incompatible contracts without another selection. A
+   compatible ready recipe can release a retained block through the existing
+   fenced operation.
+
+Affected source is `src/DSharp.Compiler/Compiler.cs`, `StartupRecipes.cs`,
+`src/DSharp.Runtime/CheckedApplicationHost.cs`, `CheckedTargetedDispatcher.cs`
+and `src/DSharp.Runtime.Sqlite/ActorSqliteTargetedExecutor.cs`. Add independent
+compiler, runtime and real SQLite feature tests. Keep codec, persistence,
+trusted verification and dependency contracts. Use `Refs #64` and leave public
+Invoke, specialized retry integration (#65) and subscription delivery to their
+owners. No new public-contract decision is needed for this bounded path.
+
+| Slice acceptance | Planned evidence |
+| --- | --- |
+| Use checked generated candidate bodies | Run emitted C# with resource-backed and resource-free candidates as well as the fallback. Verify the scoped dispatcher and the exact selected body's result. |
+| Use the persisted pin after restart | Stop and reopen the SQLite host, reverse the candidate order and let the ready executor use the original ID without running predicates. Check one attempt, its typed result and scoped cleanup. |
+| Preserve fences and incompatibility | Remove the selected implementation and change its contract in separate cases. Observe retained blocked work and zero alternate bodies. Restore a compatible ID and explicitly release the block. |
+| Preserve outcome and resource boundaries | Complete a typed business error as an answer, retain a handler fault without fallback and check exact scope acquisition and release. Keep existing stale-ownership coverage. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+`bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`,
+`bash scripts/verify-sqlite.sh`, strict focused TRX checks, documentation and
+`git diff --check`. Record the exact-head trustworthy hosted checks on the draft.
+
+### Specialized execution verification
+
+- The pinned .NET SDK 11.0.100 passed bootstrap and locked Release build.
+  The emitted C# also built through `dsharp compile`. The SQLite test fixture
+  uses that generated output with its namespace isolated from older fixtures.
+- The five focused runtime checks passed, including rejection of ill-typed,
+  unpaired and multicast execution bindings before provider acquisition.
+- Documentation validation passed across 260 files and 712 local links.
+  The pinned MCR image pull returned `Forbidden` in the saved environment.
+  The draft PR records the remaining direct SDK runs and hosted checks.

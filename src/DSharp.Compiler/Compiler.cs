@@ -10065,36 +10065,51 @@ public static class CSharpEmitter
             static string Literal(string value) => System.Text.Json.JsonSerializer.Serialize(value);
             static string Location(StartupSource source) => FormattableString.Invariant(
                 $"new({Literal(source.Path)}, {source.Span.Start}, {source.Span.Length}, {source.Span.Line}, {source.Span.Column})");
+            void EmitExecutionRecipe(BoundActorDeclaration actor, BoundFunction actorHandle, string indent, bool castDelegates)
+            {
+                var actorType = $"{container}.{actorTypes[actor.ImplementationName]}";
+                var arguments = Enumerable.Repeat("resource", actor.Dependencies.Count).ToList();
+                if (actorHandle.RequiresDispatcher)
+                    arguments.Insert(0, "(global::DSharp.Runtime.IActorDispatcher)dispatcher");
+                output.Append(indent).Append("RequiresDispatcher = ").Append(actorHandle.RequiresDispatcher ? "true" : "false")
+                    .Append(",\n").Append(indent).Append("CreateActor = ");
+                if (castDelegates) output.Append($"(global::System.Func<{resourceType}, object, object>)(");
+                output.Append("static (resource, dispatcher) => new ").Append(actorType).Append('(')
+                    .Append(string.Join(", ", arguments)).Append(')');
+                if (castDelegates) output.Append(')');
+                output.Append(",\n").Append(indent).Append("InvokeHandle = ");
+                if (castDelegates)
+                    output.Append($"(global::System.Func<object, {CType(actorHandle.ParameterTypes[^1])}, global::System.Threading.Tasks.Task<{CType(actorHandle.ReturnType)}>>)(");
+                output.Append("static (actor, message) => ((").Append(actorType).Append(")actor).__dsharp_handle(message)");
+                if (castDelegates) output.Append(')');
+                output.Append(",\n");
+            }
             var handleSource = new StartupSource(startup.Actor.SourcePath, startup.Actor.HandleSpan);
             output.Append("    public static ").Append(recipeType).Append(' ').Append(recipeMember).Append(" { get; } = new(\n        ")
                 .Append(Literal(startup.Actor.Name)).Append(", ").Append(Literal(startup.ResourceInterface)).Append(", ")
                 .Append(Literal(startup.Actor.InputType)).Append(", ").Append(Literal(startup.Actor.ResultType)).Append(",\n        typeof(")
                 .Append(container).Append('.').Append(startupActorType).Append("),\n        ")
                 .Append(Location(startup.EntrySource)).Append(", ").Append(Location(startup.BindingSource)).Append(",\n        ")
-                .Append(Location(startup.RegistrationSource)).Append(", ").Append(Location(handleSource)).Append(")\n    {\n")
-                .Append("        RequiresDispatcher = ").Append(handle.RequiresDispatcher ? "true" : "false").Append(",\n");
-            if (startup.Specializations.Count == 0)
-            {
-                output.Append("        CreateActor = static (resource, dispatcher) => new ").Append(container).Append('.').Append(startupActorType).Append('(');
-                if (handle.RequiresDispatcher) output.Append("(global::DSharp.Runtime.IActorDispatcher)dispatcher, ");
-                output.Append("resource),\n        InvokeHandle = static (actor, message) => ((").Append(container).Append('.').Append(startupActorType)
-                    .Append(")actor).__dsharp_handle(message)\n");
-            }
-            else
+                .Append(Location(startup.RegistrationSource)).Append(", ").Append(Location(handleSource)).Append(")\n    {\n");
+            EmitExecutionRecipe(startup.Actor, handle, "        ", castDelegates: false);
+            if (startup.Specializations.Count != 0)
             {
                 output.Append("        Specializations = global::System.Array.AsReadOnly(new ").Append(hostingType)
                     .Append(".SpecializationRecipe[]\n        {\n");
                 foreach (var item in startup.Specializations)
                 {
                     var candidateType = actorTypes[item.Actor.ImplementationName];
-                    var candidateHandle = new StartupSource(item.Actor.SourcePath, item.Actor.HandleSpan);
+                    var candidateHandle = module.Functions.Single(function => function.Name == item.Actor.ImplementationName);
+                    var candidateSource = new StartupSource(item.Actor.SourcePath, item.Actor.HandleSpan);
                     var resources = Enumerable.Repeat($"typeof({resourceType})", item.Actor.Dependencies.Count);
                     output.Append("            new(").Append(Literal(item.Actor.Name)).Append(", typeof(").Append(container)
                         .Append('.').Append(candidateType).Append("), global::System.Array.AsReadOnly(new global::System.Type[] { ")
                         .Append(string.Join(", ", resources)).Append(" }),\n                ").Append(Location(item.RegistrationSource))
-                        .Append(", ").Append(Location(candidateHandle)).Append(", ").Append(Location(item.PredicateSource)).Append(")\n")
-                        .Append("                { CanHandle = (global::System.Func<").Append(CType(handle.ParameterTypes[^1]))
-                        .Append(", bool>)").Append(container).Append(".@").Append(item.PredicateImplementation).Append(" },\n");
+                        .Append(", ").Append(Location(candidateSource)).Append(", ").Append(Location(item.PredicateSource)).Append(")\n")
+                        .Append("                {\n                    CanHandle = (global::System.Func<").Append(CType(handle.ParameterTypes[^1]))
+                        .Append(", bool>)").Append(container).Append(".@").Append(item.PredicateImplementation).Append(",\n");
+                    EmitExecutionRecipe(item.Actor, candidateHandle, "                    ", castDelegates: true);
+                    output.Append("                },\n");
                 }
                 output.Append("        })\n");
             }

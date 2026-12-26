@@ -254,6 +254,10 @@ internal sealed class CheckedTargetedDispatcher<TMessage, TResult> : ICheckedTar
 
     internal TimeSpan RetentionHorizon => store.RetentionHorizon;
 
+    internal TargetedIntakeRoute<TMessage, TResult> CurrentRoute => current;
+
+    internal string SpecializationId(Type type) => specializationIds[type];
+
     internal TargetedIntakeRoute<TMessage, TResult>? RouteFor(ITargetedIntakeStore intake) =>
         ReferenceEquals(store, intake) ? current : null;
 

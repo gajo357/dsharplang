@@ -75,7 +75,6 @@ state before returning the receipt. A predicate fault rejects the submission
 before any acceptance row is written. SQLite tests reopen the store in a new
 process after an uncertain acknowledgement and recover the same receipt and
 pin despite a changed recipe. A conflicting replay evaluates no predicate.
-Execution of specialized routes remains a separate integration step.
 
 The [#62 targeted SQLite ownership slice](implementation/issue-62-plan.md#first-sqlite-targeted-ownership-implementation)
 claims one eligible targeted invocation by its stored ID and commits a fresh
@@ -107,8 +106,16 @@ retained block. A host with the same implementation identity and schemas can
 release that exact block. Real SQLite tests execute generated work across a
 process restart, retain business answers and normalized faults, and show that a
 stale Handle cleans up without replacing the winning outcome. The embedding
-host supplies the lease period and invocation ID. Public waits, retry policy
-and specialization remain with their owning issues.
+host supplies the lease period and invocation ID.
+
+The [#64 specialized SQLite executor](implementation/issue-64-plan.md#execute-a-pinned-specialization-in-sqlite)
+matches the stored stable implementation ID to a generated factory and Handle
+in the ready host. A process restart with reversed recipe order runs the
+original actor without evaluating any predicate. Real SQLite tests also
+verify a retained block for removed or incompatible code, explicit release
+with the compatible recipe, a typed business error, a terminal handler fault,
+and scoped resource cleanup. Each execution consumes its recorded selection.
+The specialized retry and public wait integration remain separate work.
 
 The [#65 fixed-delay SQLite retry slice](implementation/issue-65-plan.md#first-fixed-delay-sqlite-retry-slice)
 snapshots explicit target-wide settings with each accepted invocation. The same

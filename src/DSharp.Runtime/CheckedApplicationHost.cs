@@ -5,6 +5,9 @@ namespace DSharp.Runtime;
 internal sealed record CheckedHostSpecialization(string Actor, Type ActorType, IReadOnlyList<Type> ResourceTypes)
 {
     internal Delegate? CanHandle { get; init; }
+    internal bool RequiresDispatcher { get; init; }
+    internal Delegate? CreateActor { get; init; }
+    internal Delegate? InvokeHandle { get; init; }
 }
 
 internal enum CheckedSelectionStatus { Unavailable, Selected, PredicateFault }
@@ -26,8 +29,10 @@ internal sealed record CheckedHostDeclaration<TResource, TMessage, TResult>(
     internal Func<TResource, AttemptResourceScope, CancellationToken, ValueTask<TResource>>? AcquireAttemptResource { get; init; }
 }
 
+internal delegate Task<AttemptObservation<TResult>> CheckedAttempt<TMessage, TResult>(TMessage message, CancellationToken cancellationToken);
+
 internal sealed record CheckedTargetedExecution<TMessage, TResult>(TargetedIntakeRoute<TMessage, TResult> Route,
-    Func<TMessage, CancellationToken, Task<AttemptObservation<TResult>>> Observe);
+    FrozenDictionary<string, CheckedAttempt<TMessage, TResult>> Implementations);
 
 internal sealed class OpenedHostProvider<TResource> where TResource : class
 {
@@ -56,18 +61,39 @@ internal sealed class CheckedApplicationHost<TResource, TMessage, TResult> : ICh
         TResource Resource, IActorDispatcher? Dispatcher)
     {
         internal bool IsDefaultOnly => Declaration.Specializations.Count == 0;
+        internal CheckedTargetedExecution<TMessage, TResult>? TargetedExecution { get; init; }
 
-        internal Task<AttemptObservation<TResult>> Observe(TMessage message, CancellationToken cancellationToken)
+        internal Task<AttemptObservation<TResult>> ObserveDefault(TMessage message, CancellationToken cancellationToken)
+            => Observe(message, cancellationToken, Declaration.CreateActor!, Declaration.InvokeHandle!, usesResource: true);
+
+        internal ReadyRoute WithTargetedExecution(CheckedTargetedDispatcher<TMessage, TResult> dispatcher)
+        {
+            var target = dispatcher.CurrentRoute;
+            var implementations = new Dictionary<string, CheckedAttempt<TMessage, TResult>>(StringComparer.Ordinal);
+            if (Declaration.CreateActor is not null && Declaration.InvokeHandle is not null)
+                implementations.Add(target.ImplementationId, ObserveDefault);
+            foreach (var candidate in Declaration.Specializations)
+            {
+                if (candidate.CreateActor is not Func<TResource, object?, object> create ||
+                    candidate.InvokeHandle is not Func<object, TMessage, Task<TResult>> invoke) continue;
+                var usesResource = candidate.ResourceTypes.Count != 0;
+                implementations.Add(dispatcher.SpecializationId(candidate.ActorType),
+                    (message, token) => Observe(message, token, create, invoke, usesResource));
+            }
+            return this with { TargetedExecution = new(target, implementations.ToFrozenDictionary(StringComparer.Ordinal)) };
+        }
+
+        private Task<AttemptObservation<TResult>> Observe(TMessage message, CancellationToken cancellationToken,
+            Func<TResource, object?, object> create, Func<object, TMessage, Task<TResult>> invoke, bool usesResource)
         {
             var attemptResource = Resource;
             return ScopedAttemptExecutor.ObserveOwned(message, async (scope, token) =>
             {
                 token.ThrowIfCancellationRequested();
-                if (Declaration.AcquireAttemptResource is { } acquire)
+                if (usesResource && Declaration.AcquireAttemptResource is { } acquire)
                     attemptResource = await acquire(Resource, scope, token).ConfigureAwait(false)
                         ?? throw new InvalidOperationException("The attempt resource binding returned no resource.");
-            }, _ => Declaration.CreateActor!(attemptResource, Dispatcher),
-                (instance, input, _) => Declaration.InvokeHandle!(instance, input), cancellationToken);
+            }, _ => create(attemptResource, Dispatcher), (instance, input, _) => invoke(instance, input), cancellationToken);
         }
     }
 
@@ -151,11 +177,12 @@ internal sealed class CheckedApplicationHost<TResource, TMessage, TResult> : ICh
             token.ThrowIfCancellationRequested();
             var declaration = configure(provider);
             if (declaration is null || string.IsNullOrEmpty(declaration.Target) || string.IsNullOrEmpty(declaration.ResourceInterface) ||
-                !typeof(TResource).IsInterface || SnapshotSpecializations(declaration) is not { } specializations)
+                !typeof(TResource).IsInterface || SnapshotSpecializations(declaration, dispatcher is not null) is not { } specializations)
                 return new(HostStartupFailureKind.Registration);
             var defaultOnly = specializations.Count == 0;
-            if (defaultOnly && (declaration.CreateActor is null || declaration.InvokeHandle is null ||
-                declaration.RequiresDispatcher && dispatcher is null))
+            if ((declaration.CreateActor is null) != (declaration.InvokeHandle is null) ||
+                defaultOnly && declaration.CreateActor is null ||
+                declaration.CreateActor is not null && declaration.RequiresDispatcher && dispatcher is null)
                 return new(HostStartupFailureKind.Registration);
 
             // Settings precede the provider. The actor depends on that exact
@@ -181,9 +208,12 @@ internal sealed class CheckedApplicationHost<TResource, TMessage, TResult> : ICh
                 ?? throw new InvalidOperationException("The provider returned no acquisition.");
             // The single typed resource slot serves the fallback and all
             // candidates whose validated dependency points to that slot.
+            var ready = new ReadyRoute(frozenDeclaration, acquired.Instance, dispatcher);
+            if (dispatcher is CheckedTargetedDispatcher<TMessage, TResult> targetedDispatcher)
+                ready = ready.WithTargetedExecution(targetedDispatcher);
             var frozen = new Dictionary<string, ReadyRoute>(StringComparer.Ordinal)
             {
-                [declaration.Target] = new(frozenDeclaration, acquired.Instance, dispatcher)
+                [declaration.Target] = ready
             }.ToFrozenDictionary(StringComparer.Ordinal);
 
             lock (gate)
@@ -211,7 +241,7 @@ internal sealed class CheckedApplicationHost<TResource, TMessage, TResult> : ICh
     }
 
     private static IReadOnlyList<CheckedHostSpecialization>? SnapshotSpecializations(
-        CheckedHostDeclaration<TResource, TMessage, TResult> declaration)
+        CheckedHostDeclaration<TResource, TMessage, TResult> declaration, bool hasDispatcher)
     {
         var candidates = declaration.Specializations.ToArray();
         if (candidates.Length == 0) return Array.Empty<CheckedHostSpecialization>();
@@ -234,6 +264,13 @@ internal sealed class CheckedApplicationHost<TResource, TMessage, TResult> : ICh
                 if (predicate.GetType() != typeof(Func<TMessage, bool>) || predicate.GetInvocationList().Length != 1) return null;
                 predicateCount++;
             }
+            if (candidate.CreateActor is not null || candidate.InvokeHandle is not null)
+            {
+                if (candidate.CreateActor is not Func<TResource, object?, object> create ||
+                    candidate.InvokeHandle is not Func<object, TMessage, Task<TResult>> invoke ||
+                    create.GetInvocationList().Length != 1 || invoke.GetInvocationList().Length != 1 ||
+                    candidate.RequiresDispatcher && !hasDispatcher) return null;
+            }
             candidates[index] = candidate with { ResourceTypes = Array.AsReadOnly(resources) };
         }
         return predicateCount == 0 || predicateCount == candidates.Length ? Array.AsReadOnly(candidates) : null;
@@ -255,7 +292,7 @@ internal sealed class CheckedApplicationHost<TResource, TMessage, TResult> : ICh
         }
         try
         {
-            return await route.Observe(message, cancellationToken).ConfigureAwait(false);
+            return await route.ObserveDefault(message, cancellationToken).ConfigureAwait(false);
         }
         finally { LeaveAdmission(); }
     }
@@ -267,9 +304,9 @@ internal sealed class CheckedApplicationHost<TResource, TMessage, TResult> : ICh
         lock (gate)
         {
             var registered = registry?.Values.Single();
-            if (registered is not { IsDefaultOnly: true, Dispatcher: CheckedTargetedDispatcher<TMessage, TResult> dispatcher } ||
-                dispatcher.RouteFor(store) is not { } route) return unavailable;
-            execution = new(route, registered.Observe);
+            if (registered is not { TargetedExecution: { } targeted, Dispatcher: CheckedTargetedDispatcher<TMessage, TResult> dispatcher } ||
+                dispatcher.RouteFor(store) is null) return unavailable;
+            execution = targeted;
             activeAttempts++;
         }
         try { return await execute(execution).ConfigureAwait(false); }
