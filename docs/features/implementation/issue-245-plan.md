@@ -1,5 +1,51 @@
 # Issue #245: scoped filesystem resource
 
+## Repeat a confined replacement after a SQLite restart
+
+Base `72bcc752f2b5b80c3f66e7a97e7655fb4ed4bbc3` on `main`. The
+[#101 queue](https://github.com/gajo357/dsharplang/issues/101) calls for
+generated provider and durable retry evidence. [#788](https://github.com/gajo357/dsharplang/pull/788)
+supplies the checked filesystem binding. The [generated SQLite executor](https://github.com/gajo357/dsharplang/pull/779)
+and [fixed-delay retry](https://github.com/gajo357/dsharplang/pull/780) are merged.
+
+1. Compile a D# actor that accepts a file name and text, performs an atomic
+   replacement through its bound interface and returns a record with the byte
+   count. Add its emitted C# and source to `tests/sqlite-features/` following the
+   existing generated fixture pattern. Keep the SQLite harness and internal
+   runtime assembly boundaries.
+2. Run one accepted invocation against a real Linux directory and SQLite file.
+   Inject a classified Handle fault after the replacement. Check that the
+   attempt released its binding, the file contains the complete UTF-8 payload,
+   and the data store retained a reschedule with an empty diagnostic payload.
+3. Stop the first host and run the same invocation in a fresh process. Before
+   the fixed delay expires there should be no new attempt. At the due time the
+   original selection can replace the same destination and commit the typed
+   result. Check both attempts, the new binding's release, and the final file.
+
+| #245 criterion | Planned evidence |
+| --- | --- |
+| Retry a filesystem effect | The first attempt publishes then faults. A different process runs the same accepted invocation at its due time and records its completed result. |
+| Preserve attempt ownership and immutable output | Each host opens its configured directory and each attempt releases its own binding. Persist the byte count or sanitized fault data. |
+| Distinguish partial writes from deliberate replacement | Both attempts leave one complete destination and no stage. The direct-write tests in this plan cover partial writes, separately from SQLite. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+`bash scripts/verify-compiler.sh`, `bash scripts/verify-sqlite.sh`,
+the focused SQLite test with guarded TRX discovery, and `git diff --check`.
+Record local results and exact-head hosted verification. This test needs no
+new syntax, dependency, public API or verifier changes. The fixture covers a
+process restart after a committed reschedule. Power-loss durability and atomic
+coordination of SQLite with filesystem publication are outside this slice.
+
+### SQLite restart verification
+
+- The pinned SDK 11.0.100 passed bootstrap and locked restores for the core
+  solution and SQLite test project. `dsharp compile` built the D# source in the
+  generated fixture. Only the namespace was changed to isolate its C# types.
+- The focused `ActorSqliteFilesystemRetryTests` passed with one discovered case
+  and no skips in the guarded TRX. The test observed the committed reschedule,
+  both attempt exits, exact UTF-8 contents and the persisted six-byte result.
+- The draft records the full compiler, SQLite and trusted verification results.
+
 ## Bind an atomic replacement capability to a checked actor
 
 Base `3a6dcfb0f9c0dd8c53d055e0b9b16c1a86a6553a` on `main`.
