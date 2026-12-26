@@ -582,12 +582,20 @@ already written and releases the descriptor. Independent writes retain their
 own files and counts. This create-only operation is separate from atomic
 replacement and production actor binding.
 
+The [generated direct-write test](implementation/issue-245-plan.md#observe-partial-direct-writes-in-a-generated-actor-attempt)
+binds this writer through the checked host on Linux x64. A peer finishes and
+returns its UTF-8 byte count while the first write holds its file open.
+Cancellation after a completed chunk and an independent byte-limit failure
+each leave the completed prefix and close the acquired descriptor. A repeat
+create at the partial destination preserves its bytes. The attempt bindings
+release individually, and shutdown closes the configured directory.
+
 Filesystem tests use an owned temporary directory to compare direct writes with
 staged replacement. A cancelled second write leaves the flushed prefix of a
 direct overwrite. Cancelling before the staged file is moved preserves the old
 destination and removes the stage. Repeating the replacement with identical bytes
 leaves one destination with the expected content. In-place writes through a
-confined capability and generated actor coverage for direct writes remain open.
+confined capability remain open.
 
 With two overlapping staged replacements in a test-owned directory, cancelling
 one removes its stage and preserves the other stage and the old destination.
