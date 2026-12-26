@@ -1,5 +1,58 @@
 # Issue 58: host registry and startup graph plan
 
+## Freeze multiple explicit actor targets
+
+Base `4acfbd6b573c29265ffbae068d0942ec71a728dc` on `main`.
+[#792](https://github.com/gajo357/dsharplang/pull/792) emits separately typed
+actor declarations from one checked startup entry. This slice extends the
+[#775](https://github.com/gajo357/dsharplang/pull/775) host lifecycle and
+[#782](https://github.com/gajo357/dsharplang/pull/782) specialization binding
+to consume those declarations as one host-local registry. Use the merged #17
+lifecycle, #9 runtime harness, and #74 settings resolver.
+
+1. Validate every explicit target and specialization chain on a snapshot of
+   the declarations. Reject an empty set, duplicate target keys and a recipe
+   that uses a different provider or nominal binding. Validate the complete
+   dependency graph before reading settings or opening the provider.
+2. Keep each route's typed callbacks and freeze all routes together after one
+   successful provider acquisition. Look up exact target keys and message and
+   result types. Use the existing selection and isolated attempt code.
+3. Reuse the same startup, admission, shutdown and cleanup paths for the
+   original single-target caller. Keep the existing SQLite targeted dispatcher
+   bound to one route. Multi-target durable dispatch, subscriptions, multiple
+   provider bindings and policy integration retain their separate scopes.
+
+| Acceptance criterion | Planned evidence |
+| --- | --- |
+| Validate all routes before startup work | Runtime features reject an empty registry, duplicate keys and a mismatched provider or nominal binding before reading settings or acquiring a provider. |
+| Freeze a full host-local registry | A generated fixture starts two separate hosts, holds one at provider acquisition, and checks exact lookups, distinct Handle contracts, explicit candidate registration, and host-local results once ready. |
+| Preserve isolation and shutdown | Runtime coverage mutates adapter input after validation, holds an admitted attempt across shutdown, and checks provider release after that attempt drains. Generated coverage checks zero actor work during startup. Existing single-target and SQLite regressions still run. |
+
+Update `src/DSharp.Runtime/CheckedApplicationHost.cs`, add compiler and runtime
+feature files, and update implementation status. Run `bash .github/ai/bootstrap.sh`,
+`bash .github/ai/verify.sh`, `bash scripts/verify-compiler.sh`,
+`bash scripts/verify-runtime.sh`, focused compiler and runtime tests with checked
+TRX reports, and `git diff --check`. Use `Refs #58` because subscription,
+provider-group and policy integration remain open.
+
+### Multiple-target verification
+
+- SDK 11.0.100 passed bootstrap, locked restore and the Release solution build
+  with zero warnings or errors. The guarded focused compiler run passed all 14
+  tests, including executed generated C# on two hosts with distinct settings,
+  providers and Handle contracts.
+- The guarded focused runtime run passed all 14 tests. The new cases cover
+  pre-acquisition rejection, immutable snapshots, separate route progress and
+  shutdown draining. The first run caught a fixture returning the shared
+  provider as both actor instances. The fixture now creates a fresh actor for
+  each attempt and keeps the executor's instance-reuse guard in place.
+- Documentation validation covered 260 files and 724 local links. The draft
+  PR records full local and hosted results for the submitted head.
+- The first hosted SQLite run found that reflective callers of the original
+  host could see both startup overloads. Give the new route operations distinct
+  method names so SQLite still finds one `StartAsync` by name. Preserve the
+  existing SQLite tests and trusted verifier, and rerun them on the repaired head.
+
 Base: `c416520380ec51cebadea22ea503542fedcd790e`.
 Issue: [#58](https://github.com/gajo357/dsharplang/issues/58).
 

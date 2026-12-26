@@ -34,8 +34,7 @@ specialization can also be an independent public target when it has its own
 registration. The generated startup entry publishes the whole declaration set
 together, and the embedding host looks up each declaration by its exact target
 and CLR types. The [example](../../examples/multiple-startup-targets.ds) shows
-both registrations. Subscription declarations and the multi-target runtime
-registry remain with #54 and #58.
+both registrations. Subscription declarations remain with #54.
 
 The [#58 checked host slice](implementation/issue-58-plan.md#start-one-checked-application)
 starts one default target with one eager interface provider. The internal host
@@ -53,6 +52,15 @@ settings and provider acquisitions and check that each publishes and releases
 its registry independently. Runtime tests reject duplicate candidate identities
 and actor types, fallback reuse and unbound interfaces before startup work.
 Candidate-only actors have no standalone route.
+
+The [#58 multiple-target host slice](implementation/issue-58-plan.md#freeze-multiple-explicit-actor-targets)
+freezes separately typed actor routes together after validating their shared
+interface binding and opening one provider per host. Generated tests resolve
+routes by exact target and Handle types, select an explicitly registered
+specialization, and exercise distinct Handle contracts against each host's
+own settings. Runtime tests exercise invalid route sets, snapshot isolation
+and provider release after admitted attempts drain. Multi-target durable
+dispatch, subscriptions and multiple provider bindings remain open.
 
 The [#242 targeted selection slice](implementation/issue-242-plan.md#check-and-select-the-first-targeted-specialization)
 checks registered `canHandle` bodies for Boolean expressions, immutable message
