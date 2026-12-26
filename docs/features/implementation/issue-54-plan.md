@@ -43,6 +43,19 @@ Subscription syntax and identity, multiple provider bindings, a multi-target
 runtime registry, durable identity, HTTP and policy metadata remain with their
 owners. Use `Refs #54` and leave the issue open.
 
+### Multiple-target verification
+
+- The first pinned SDK build completed with zero warnings or errors. The new
+  generated actor case, both new refusal cases, and 51 unchanged focused
+  cases passed. The guard rejected the one failing legacy row that expected
+  two distinct default targets to fail. The same branch changes that row to
+  reject repeating a target after registering a different one. The other
+  malformed, incompatible and duplicate registration cases still run.
+- `dsharp check examples/multiple-startup-targets.ds` passed. Documentation
+  validation covered 260 files and 723 local links before this evidence
+  update. [Draft #792](https://github.com/gajo357/dsharplang/pull/792) records
+  the final focused and hosted verification for the repaired head.
+
 ## Verification of this proposal
 
 - The current CLI accepted a typed actor with an empty `main`; an illustrative

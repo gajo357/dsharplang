@@ -67,7 +67,7 @@ public sealed class StartupRecipeTests
     [InlineData("config.Register<ReadNumber>()", "Missing startup resource binding")]
     [InlineData("config.Bind(provider)\nconfig.Bind(provider)\nconfig.Register<ReadNumber>()", "Duplicate startup resource binding")]
     [InlineData("config.Bind(provider)\nconfig.Register<ReadNumber>()\nconfig.Register<ReadNumber>()", "Duplicate startup registration")]
-    [InlineData("config.Bind(provider)\nconfig.Register<ReadNumber>()\nconfig.Register<Another>()", "supports one default")]
+    [InlineData("config.Bind(provider)\nconfig.Register<ReadNumber>()\nconfig.Register<Another>()\nconfig.Register<Another>()", "Duplicate startup registration")]
     [InlineData("config.Bind(provider)\nconfig.Register<Reader>()", "declared actor type")]
     [InlineData("config.Bind(provider)\nconfig.Register<Unknown>()", "declared actor type")]
     [InlineData("config.Bind(provider)\nconfig.Register<ReadNumber>(provider)", "one explicit actor type")]
