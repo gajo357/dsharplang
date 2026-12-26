@@ -3,7 +3,7 @@ using Xunit;
 
 namespace DSharp.Tests;
 
-public sealed class MultipleTargetExecutionGeneratedTests
+public sealed class PinnedMultipleTargetRecipesTests
 {
     [Fact]
     public void EmitsTypedExecutionRecipesForBothTargets()

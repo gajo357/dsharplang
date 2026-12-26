@@ -231,3 +231,12 @@ Use `Refs #64` while its broader integration remains open.
   `git diff --check` passed. Local checks used a private SDK snapshot with
   `UseAppHost=false`.
   The draft records the remaining local gates and exact-head hosted results.
+- The initial hosted Compiler job passed 18 baseline and 752 feature tests.
+  Its A–M feature report exceeded the unchanged 512000-byte cap. The new
+  compiler test now runs in the existing N–Z partition under
+  `PinnedMultipleTargetRecipesTests`. Its source, assertions and generated
+  fixture are identical. Both partition filters, all previously merged tests
+  and the report size guard still apply.
+- The full local SQLite verifier passed 1 baseline and 94 feature tests, and
+  the full local runtime verifier passed 2 baseline and 560 feature tests.
+  The compiler partition repair only changes the new test class name.
