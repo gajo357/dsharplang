@@ -267,7 +267,13 @@ public sealed class ActorSqliteSpecializedExecutionTests
         var profiles = Array.CreateInstance(profile, 1);
         profiles.SetValue(New(profile, "default", null), 0);
         var bindings = Array.CreateInstance(parameters[2].ParameterType.GetGenericArguments().Single(), 0);
-        return ctor.Invoke([Schema(), profiles, bindings, null, (ReadOnlyMemory<byte>)"{}"u8.ToArray(), null]);
+        var settings = Expression.New(ctor, Expression.Constant(Schema()),
+            Expression.Convert(Expression.Constant(profiles), parameters[1].ParameterType),
+            Expression.Convert(Expression.Constant(bindings), parameters[2].ParameterType),
+            Expression.Default(parameters[3].ParameterType),
+            Expression.Convert(Expression.Constant((ReadOnlyMemory<byte>)"{}"u8.ToArray()), parameters[4].ParameterType),
+            Expression.Default(parameters[5].ParameterType));
+        return Expression.Lambda<Func<object>>(settings).Compile()();
     }
 
     private sealed record ReadyHost(object Binding, Provider Provider, object Router, object Route, Executor Worker) : IAsyncDisposable
