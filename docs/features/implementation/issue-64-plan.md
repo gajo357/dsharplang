@@ -172,3 +172,62 @@ Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
 - Documentation validation passed across 260 files and 712 local links.
   The pinned MCR image pull returned `Forbidden` in the saved environment.
   The draft PR records the remaining direct SDK runs and hosted checks.
+
+## Execute multiple pinned targets through one SQLite host
+
+Base `545109a847f3d5e51dd717d76f3c9a6c9b1bee7a` on `main`.
+The [delivery queue](https://github.com/gajo357/dsharplang/issues/101) places
+[#64](https://github.com/gajo357/dsharplang/issues/64) after admission and
+owned outcomes. [#794](https://github.com/gajo357/dsharplang/pull/794) admits
+multiple checked routes into one application-bound SQLite store. [#777](https://github.com/gajo357/dsharplang/pull/777)
+and [#778](https://github.com/gajo357/dsharplang/pull/778) provide the existing
+route-independent claims and fenced outcomes. [#779](https://github.com/gajo357/dsharplang/pull/779)
+and [#785](https://github.com/gajo357/dsharplang/pull/785) proved execution for
+a single public route, including its specializations.
+
+1. Freeze execution delegates for every checked declaration in the ready
+   host. Use the same route bindings, stable target and implementation IDs,
+   typed codecs and per-attempt scope as admission and single-route execution.
+2. Let one SQLite executor claim an invocation by ID, find its requested
+   target and pinned implementation in the ready host, and check its retained
+   contract before decoding or running that exact Handle. Keep typed work
+   within its route and hand an encoded completion or the original fault
+   stages to the existing fenced outcome transaction.
+3. Keep the ready-host/store lifetime gate, expiry and uncertain-commit
+   recovery. Reuse the existing unavailable and incompatible block reasons
+   and exact-block release. Retain the existing single-route entry point.
+   Changes are scoped to the checked host and dispatcher, the SQLite executor,
+   additive feature tests, this plan and implementation status.
+
+| Slice acceptance | Planned evidence |
+| --- | --- |
+| One executor runs distinctly typed public targets | Generated compiler coverage distinguishes Unit and record Handle delegates. Real SQLite closes and reopens the host, then one executor persists exact typed results for both pinned routes. |
+| Resolve only the recorded target and implementation | SQLite tests reverse specialization order, reuse an implementation ID on another target, and verify no new predicate or alternate Handle runs. |
+| Missing or incompatible code blocks without harming healthy work | Execute beside an absent route, observe the retained block without fallback, and explicitly release it from a compatible host. Keep the existing incompatible-contract, stale-owner and retry regressions. |
+| Keep startup, shutdown and resource lifetime scoped | Runtime and SQLite tests verify the host/store gate and scoped actor setup and cleanup while the host drains. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+`bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`,
+`bash scripts/verify-sqlite.sh`, focused guarded feature runs and
+`git diff --check`. Record actual local and exact-head hosted results.
+The existing contracts cover this slice. Public Invoke waits, subscriptions,
+new policy forms and provider schema or dependency changes are outside it.
+Use `Refs #64` while its broader integration remains open.
+
+### Multiple-target execution verification
+
+- Pinned SDK 11.0.100 passed `bash .github/ai/bootstrap.sh`, locked
+  restores of `DSharp.slnx` and the SQLite test project, and the Release
+  solution build with zero warnings or errors. The generated SQLite fixture
+  was emitted from the compiler feature test's D# source with that SDK and
+  compiled before staging under the SQLite fixture namespace. Both focused
+  compiler cases passed, covering generated recipe metadata and dispatch.
+- Focused runtime tests passed all six cases with zero skips, including
+  the store binding and shutdown drain. Focused SQLite tests passed all 13
+  cases with zero skips, including both generated multi-target scenarios,
+  existing single-target and specialized execution, and retry regressions.
+  TRX validation confirmed nonzero results and zero skips in all three suites.
+- Documentation validation passed across 260 files and 726 local links.
+  `git diff --check` passed. Local checks used a private SDK snapshot with
+  `UseAppHost=false`.
+  The draft records the remaining local gates and exact-head hosted results.
