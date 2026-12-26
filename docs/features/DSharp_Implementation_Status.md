@@ -59,8 +59,8 @@ interface binding and opening one provider per host. Generated tests resolve
 routes by exact target and Handle types, select an explicitly registered
 specialization, and exercise distinct Handle contracts against each host's
 own settings. Runtime tests exercise invalid route sets, snapshot isolation
-and provider release after admitted attempts drain. Multi-target durable
-dispatch, subscriptions and multiple provider bindings remain open.
+and provider release after admitted attempts drain. Subscriptions and multiple
+provider bindings remain open.
 
 The [#242 targeted selection slice](implementation/issue-242-plan.md#check-and-select-the-first-targeted-specialization)
 checks registered `canHandle` bodies for Boolean expressions, immutable message
@@ -93,6 +93,15 @@ state before returning the receipt. A predicate fault rejects the submission
 before any acceptance row is written. SQLite tests reopen the store in a new
 process after an uncertain acknowledgement and recover the same receipt and
 pin despite a changed recipe. A conflicting replay evaluates no predicate.
+
+The [#61 multiple-target SQLite slice](implementation/issue-61-plan.md#sqlite-admission-for-multiple-checked-targets)
+binds a complete set of exact typed public routes to one ready host and
+application-bound store. Generated D# dispatches a Unit message to one route
+and a record to a distinct specialized route. SQLite tests verify the committed
+request, selected identity, contract and detached eligibility before a receipt,
+and recover an exact retained request after its route is removed. A conflicting
+submission ID across routes is rejected. Multi-target execution remains with
+#64.
 
 The [#62 targeted SQLite ownership slice](implementation/issue-62-plan.md#first-sqlite-targeted-ownership-implementation)
 claims one eligible targeted invocation by its stored ID and commits a fresh

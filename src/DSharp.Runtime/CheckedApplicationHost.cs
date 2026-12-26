@@ -20,7 +20,7 @@ internal abstract record CheckedHostRegistration<TResource>(string Target, strin
 {
     internal abstract IReadOnlyList<CheckedHostSpecialization> Specializations { get; init; }
     internal abstract CheckedHostRegistration<TResource>? Freeze(bool hasDispatcher);
-    internal abstract bool BindTargeted(ICheckedHostAdmission host, ICheckedTargetedDispatcher dispatcher);
+    internal abstract Delegate? BindTargeted(CheckedTargetedRoute route);
     internal abstract object? CreateTargetedExecution(TResource resource, IActorDispatcher? dispatcher);
 }
 
@@ -52,8 +52,8 @@ internal sealed record CheckedHostDeclaration<TResource, TMessage, TResult>(
         TMessage message, CancellationToken cancellationToken) =>
         Observe(resource, dispatcher, message, cancellationToken, CreateActor!, InvokeHandle!, usesResource: true);
 
-    internal override bool BindTargeted(ICheckedHostAdmission host, ICheckedTargetedDispatcher dispatcher) =>
-        dispatcher.Bind(host, Target, typeof(TResult), Specializations, (TMessage message) => Select(message));
+    internal override Delegate? BindTargeted(CheckedTargetedRoute route) =>
+        (route as CheckedTargetedRoute<TMessage, TResult>)?.Bind(Specializations, Select);
 
     internal override object? CreateTargetedExecution(TResource resource, IActorDispatcher? dispatcher)
     {
@@ -235,10 +235,7 @@ internal class CheckedApplicationHost<TResource> : ICheckedHostAdmission where T
             if (FreezeRoutes(provider, declarations, dispatcher is not null) is not { } routes)
                 return new(HostStartupFailureKind.Registration);
 
-            // The existing durable dispatcher owns one exact route.
-            var soleRoute = routes.Count == 1 ? routes.Values.Single() : null;
-            if (dispatcher is ICheckedTargetedDispatcher targeted &&
-                (soleRoute is null || !soleRoute.BindTargeted(this, targeted)))
+            if (dispatcher is CheckedTargetedDispatcher targeted && !targeted.Bind(this, routes))
                 return new(HostStartupFailureKind.Registration);
 
             phase = HostStartupFailureKind.Configuration;
@@ -249,6 +246,8 @@ internal class CheckedApplicationHost<TResource> : ICheckedHostAdmission where T
             phase = HostStartupFailureKind.Provider;
             acquired = await open(provider, snapshot, token).ConfigureAwait(false)
                 ?? throw new InvalidOperationException("The provider returned no acquisition.");
+            // The original typed executor still consumes a single bound route.
+            var soleRoute = routes.Count == 1 ? routes.Values.Single() : null;
             var ready = new ReadyRegistry(routes, acquired.Instance, dispatcher,
                 soleRoute?.CreateTargetedExecution(acquired.Instance, dispatcher));
 
@@ -345,7 +344,7 @@ internal class CheckedApplicationHost<TResource> : ICheckedHostAdmission where T
     {
         lock (gate)
         {
-            if (registry?.Dispatcher is not ICheckedTargetedDispatcher) return false;
+            if (registry?.Dispatcher is not CheckedTargetedDispatcher) return false;
             activeAttempts++;
         }
         try { submit(); return true; }
