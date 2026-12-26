@@ -31,7 +31,7 @@ internal sealed class ActorSqliteTargetedExecutor<TResource, TMessage, TResult> 
     {
         var block = ownership.ReadBlock(invocationId);
         return Task.FromResult(block is not null && block.Id == blockId &&
-            GetBlockReason(execution.Route, block.Work) is null && ownership.ReleaseBlock(block));
+            GetBlockReason(execution, block.Work) is null && ownership.ReleaseBlock(block));
     }, unavailable: false);
 
     private async Task<ActorSqliteExecutionResult> RunAsync(CheckedTargetedExecution<TMessage, TResult> execution,
@@ -45,7 +45,7 @@ internal sealed class ActorSqliteTargetedExecutor<TResource, TMessage, TResult> 
             return ownership.RecoverConfiguredExpiry(invocationId) is { } expiry
                 ? new(ActorSqliteExecutionStatus.Exited, expiry) : new(ActorSqliteExecutionStatus.NotClaimed);
 
-        if (GetBlockReason(execution.Route, claim.Work) is { } reason)
+        if (GetBlockReason(execution, claim.Work) is { } reason)
         {
             var block = ownership.Block(claim, reason);
             return block is null ? new(ActorSqliteExecutionStatus.OwnershipLost) : new(ActorSqliteExecutionStatus.Blocked, Block: block);
@@ -77,9 +77,10 @@ internal sealed class ActorSqliteTargetedExecutor<TResource, TMessage, TResult> 
         return new(ActorSqliteExecutionStatus.Exited, exit);
     }
 
-    private static BlockReason? GetBlockReason(TargetedIntakeRoute<TMessage, TResult> route, ActorSqlitePinnedWork work)
+    private static BlockReason? GetBlockReason(CheckedTargetedExecution<TMessage, TResult> execution, ActorSqlitePinnedWork work)
     {
-        if (work.SelectedActorId != route.ImplementationId) return BlockReason.ImplementationUnavailable;
+        if (!execution.Implementations.ContainsKey(work.SelectedActorId)) return BlockReason.ImplementationUnavailable;
+        var route = execution.Route;
         if (work.RequestedActorId != route.TargetId || !route.Input.CanDecode ||
             !route.ContractMetadata.Span.SequenceEqual(work.Contract)) return BlockReason.Incompatible;
         return null;
@@ -95,6 +96,6 @@ internal sealed class ActorSqliteTargetedExecutor<TResource, TMessage, TResult> 
             return Task.FromResult(new AttemptObservation<TResult>(false, default,
                 new InvalidOperationException("The targeted input could not be decoded."), null, null));
         }
-        return execution.Observe(message, cancellationToken);
+        return execution.Implementations[work.SelectedActorId](message, cancellationToken);
     }
 }

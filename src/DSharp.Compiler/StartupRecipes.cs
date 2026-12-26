@@ -217,6 +217,9 @@ internal static class StartupRecipes
                     Source Registration, Source Handle, Source Predicate)
                 {
                     internal global::System.Delegate CanHandle { get; init; }
+                    internal bool RequiresDispatcher { get; init; }
+                    internal global::System.Delegate CreateActor { get; init; }
+                    internal global::System.Delegate InvokeHandle { get; init; }
                 }
 
                 public sealed record StartupRecipe<TResource, TMessage, TResult>(string Target, string ResourceInterface,
