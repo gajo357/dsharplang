@@ -562,8 +562,17 @@ removes its stage. Each attempt binding releases, and the host releases the
 shared capability at shutdown. Repeating the same replacement leaves one
 complete file at its destination. The compiler rejects placing the filesystem
 interface in actor messages or results and aliasing the dependency in Handle.
-This proof uses the checked host's internal executor. Durable actor retry
-and restart evidence for the filesystem effect remain #245 work.
+This proof uses the checked host's internal executor.
+
+The [SQLite filesystem retry test](implementation/issue-245-plan.md#repeat-a-confined-replacement-after-a-sqlite-restart)
+uses a generated D# actor to replace a file and then reports a retryable fault.
+SQLite retains the reschedule with empty diagnostic data. A fresh process
+honors the original retry time and actor selection, repeats the same replacement,
+and commits the typed byte count. Each attempt releases its binding and the
+configured directory capability closes with its host. The final directory
+contains one complete destination and no staging file. This verifies repeat-safe
+contents for the tested operation across process restart. Filesystem power-loss
+durability and atomic coordination with SQLite remain open.
 
 An internal Linux x64 writer creates one new direct file within the opened
 directory and writes bounded immutable chunks. Existing entries are refused.
