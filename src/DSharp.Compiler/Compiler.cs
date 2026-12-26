@@ -9,6 +9,7 @@ public sealed record Compilation(string? CSharp, IReadOnlyList<Diagnostic> Diagn
 {
     public IReadOnlyList<BoundActorDeclaration> Actors { get; init; } = Array.Empty<BoundActorDeclaration>();
     public BoundStartupRecipe? Startup { get; init; }
+    public IReadOnlyList<BoundStartupRecipe> StartupTargets { get; init; } = Array.Empty<BoundStartupRecipe>();
     public bool RequiresRuntime { get; init; }
 }
 public sealed record SourceFile(string Path, string Text);
@@ -458,6 +459,7 @@ public sealed record BoundModule(string Name, IReadOnlyList<BoundFunction> Funct
     public IReadOnlyList<BoundInterfaceImplementation> Implementations { get; init; } = Array.Empty<BoundInterfaceImplementation>();
     public IReadOnlyList<BoundActorDeclaration> Actors { get; init; } = Array.Empty<BoundActorDeclaration>();
     public BoundStartupRecipe? Startup { get; init; }
+    internal IReadOnlyList<BoundStartupRecipe> StartupTargets { get; init; } = Array.Empty<BoundStartupRecipe>();
 }
 public sealed record BoundActorRoute(string ActorIdentity, string Key, string InputType, string ResultType);
 public sealed record BoundMessageContract(string MessageType, string Key);
@@ -9375,7 +9377,7 @@ public static class Binder
         } while (requirementsChanged);
         var byName = functions.ToDictionary(function => function.Name, StringComparer.Ordinal);
         var startupPredicates = new List<BoundFunction>();
-        var startup = syntax.Startup is null ? null : StartupRecipes.Bind(syntax.Startup, syntax, boundActors, ActorDisplayType, actor =>
+        var startupTargets = syntax.Startup is null ? [] : StartupRecipes.Bind(syntax.Startup, syntax, boundActors, ActorDisplayType, actor =>
         {
             var method = actorMethodsByBody[actor.ImplementationName].Methods["canHandle"];
             var predicate = byName[method.Id];
@@ -9408,7 +9410,8 @@ public static class Binder
                     { IsOwnedFactory = OwnedTransfer(method.ReturnType.Text) }).ToArray())).ToArray(),
             Implementations = boundImplementations,
             Actors = boundActors,
-            Startup = startup,
+            Startup = startupTargets.Count == 1 ? startupTargets[0] : null,
+            StartupTargets = startupTargets,
             Records = syntax.Records.Select(record => new BoundRecordDeclaration(record.Name.Text,
                 record.Fields.Select(field => new BoundRecordField(field.Name.Text, field.Type.Text)).ToArray())
                 { TypeParameters = record.TypeParameters.Select(parameter => parameter.Text).ToArray() }).ToArray(),
@@ -9497,7 +9500,10 @@ public static class CSharpEmitter
             .ToDictionary(item => item.MessageType, item => item.Name, StringComparer.Ordinal);
         var unitType = "__DSharp_Unit";
         while (!globalNames.Add(unitType)) unitType += "_";
-        var hostingType = module.Startup is null ? null : UniqueGlobal("__DSharp_Hosting");
+        var startupTargets = module.StartupTargets.Count == 0 && module.Startup is { } standaloneStartup
+            ? [standaloneStartup] : module.StartupTargets;
+        var startupEntry = startupTargets.FirstOrDefault();
+        var hostingType = startupEntry is null ? null : UniqueGlobal("__DSharp_Hosting");
         var actorTypes = module.Actors.Select((actor, index) => (actor.ImplementationName,
                 Name: UniqueGlobal("__DSharp_Actor_" + index.ToString(CultureInfo.InvariantCulture))))
             .ToDictionary(actor => actor.ImplementationName, actor => actor.Name, StringComparer.Ordinal);
@@ -10052,16 +10058,15 @@ public static class CSharpEmitter
             }
             output.Append("}\n\n");
         }
-        void EmitStartupEntry(BoundStartupRecipe startup, IEnumerable<string> sourceMembers)
+        (string Member, string Declaration) EmitStartupRecipe(BoundStartupRecipe startup,
+            HashSet<string> occupiedMembers, int index)
         {
-            SetTypeParameters(Array.Empty<string>(), Array.Empty<bool>());
             var startupActorType = actorTypes[startup.Actor.ImplementationName];
             var handle = module.Functions.Single(function => function.Name == startup.Actor.ImplementationName);
             var resourceType = CType(startup.InterfaceIdentity);
-            var recipeType = $"{hostingType}.StartupRecipe<{resourceType}, {CType(handle.ParameterTypes[^1])}, {CType(handle.ReturnType)}>";
-            var recipeMember = "__DSharp_Startup";
-            var occupiedMembers = sourceMembers.ToHashSet(StringComparer.Ordinal);
-            while (occupiedMembers.Contains(recipeMember)) recipeMember += "_";
+            var typeArguments = $"<{resourceType}, {CType(handle.ParameterTypes[^1])}, {CType(handle.ReturnType)}>";
+            var recipeMember = index == 0 ? "__DSharp_Startup" : "__DSharp_Startup_" + index.ToString(CultureInfo.InvariantCulture);
+            while (!occupiedMembers.Add(recipeMember)) recipeMember += "_";
             static string Literal(string value) => System.Text.Json.JsonSerializer.Serialize(value);
             static string Location(StartupSource source) => FormattableString.Invariant(
                 $"new({Literal(source.Path)}, {source.Span.Start}, {source.Span.Length}, {source.Span.Line}, {source.Span.Column})");
@@ -10085,7 +10090,8 @@ public static class CSharpEmitter
                 output.Append(",\n");
             }
             var handleSource = new StartupSource(startup.Actor.SourcePath, startup.Actor.HandleSpan);
-            output.Append("    public static ").Append(recipeType).Append(' ').Append(recipeMember).Append(" { get; } = new(\n        ")
+            output.Append("    public static ").Append(hostingType).Append(".StartupRecipe").Append(typeArguments)
+                .Append(' ').Append(recipeMember).Append(" { get; } = new(\n        ")
                 .Append(Literal(startup.Actor.Name)).Append(", ").Append(Literal(startup.ResourceInterface)).Append(", ")
                 .Append(Literal(startup.Actor.InputType)).Append(", ").Append(Literal(startup.Actor.ResultType)).Append(",\n        typeof(")
                 .Append(container).Append('.').Append(startupActorType).Append("),\n        ")
@@ -10114,10 +10120,25 @@ public static class CSharpEmitter
                 output.Append("        })\n");
             }
             output.Append("    };\n");
+            return (recipeMember, $"{hostingType}.Declaration{typeArguments}");
+        }
+        void EmitStartupEntry(BoundStartupRecipe startup, IEnumerable<string> sourceMembers)
+        {
+            SetTypeParameters(Array.Empty<string>(), Array.Empty<bool>());
+            var occupiedMembers = sourceMembers.ToHashSet(StringComparer.Ordinal);
+            var declarations = startupTargets.Select((target, index) => EmitStartupRecipe(target, occupiedMembers, index)).ToArray();
             output.Append("    public static ").Append(unitType).Append(" @").Append(startup.Entry).Append('(')
                 .Append(hostingType).Append(".ApplicationConfig config, ").Append(hostingType).Append(".ResourceProvider<")
-                .Append(resourceType).Append("> provider)\n    {\n        global::System.ArgumentNullException.ThrowIfNull(config);\n        config.Declare(")
-                .Append(recipeMember).Append(", provider);\n        return default;\n    }\n");
+                .Append(CType(startup.InterfaceIdentity)).Append("> provider)\n    {\n")
+                .Append("        global::System.ArgumentNullException.ThrowIfNull(config);\n")
+                .Append("        global::System.ArgumentNullException.ThrowIfNull(provider);\n")
+                .Append("        config.Declare(new global::System.Collections.Generic.Dictionary<string, object>(global::System.StringComparer.Ordinal)\n        {\n");
+            foreach (var declaration in declarations)
+            {
+                output.Append("            [").Append(declaration.Member).Append(".Target] = new ")
+                    .Append(declaration.Declaration).Append('(').Append(declaration.Member).Append(", provider),\n");
+            }
+            output.Append("        });\n        return default;\n    }\n");
         }
         if (hostingType is not null) StartupRecipes.EmitHostingTypes(output, hostingType);
         if (exports is null)
@@ -10136,7 +10157,7 @@ public static class CSharpEmitter
                     .Append(baseName).Append("\n{\n");
                 foreach (var export in group)
                 {
-                    if (module.Startup is { } startup && export.InternalName == startup.EntryIdentity)
+                    if (startupEntry is { } startup && export.InternalName == startup.EntryIdentity)
                     {
                         EmitStartupEntry(startup, group.Select(item => item.Name));
                         continue;
@@ -11444,7 +11465,11 @@ public static class DSharpCompiler
             }
             var resolved = MultiFileResolver.Resolve(new[] { parsed });
             var resolvedBound = Binder.Bind(resolved.Unified, path);
-            return new(CSharpEmitter.Emit(resolvedBound, resolved.Exports), []) { Actors = resolvedBound.Actors, Startup = resolvedBound.Startup, RequiresRuntime = resolvedBound.ActorRoutes.Count > 0 || resolvedBound.MessageContracts.Count > 0 };
+            return new(CSharpEmitter.Emit(resolvedBound, resolved.Exports), [])
+            {
+                Actors = resolvedBound.Actors, Startup = resolvedBound.Startup, StartupTargets = resolvedBound.StartupTargets,
+                RequiresRuntime = resolvedBound.ActorRoutes.Count > 0 || resolvedBound.MessageContracts.Count > 0
+            };
         }
         catch (SourceError error) { return new(null, [error.Diagnostic]); }
     }
@@ -11463,7 +11488,11 @@ public static class DSharpCompiler
             }
             var resolved = MultiFileResolver.Resolve(parsed);
             var resolvedBound = Binder.Bind(resolved.Unified, sources[0].Path);
-            return new(CSharpEmitter.Emit(resolvedBound, resolved.Exports), []) { Actors = resolvedBound.Actors, Startup = resolvedBound.Startup, RequiresRuntime = resolvedBound.ActorRoutes.Count > 0 || resolvedBound.MessageContracts.Count > 0 };
+            return new(CSharpEmitter.Emit(resolvedBound, resolved.Exports), [])
+            {
+                Actors = resolvedBound.Actors, Startup = resolvedBound.Startup, StartupTargets = resolvedBound.StartupTargets,
+                RequiresRuntime = resolvedBound.ActorRoutes.Count > 0 || resolvedBound.MessageContracts.Count > 0
+            };
         }
         catch (SourceError error) { return new(null, new[] { error.Diagnostic }); }
     }

@@ -21,9 +21,11 @@ public sealed record BoundStartupRecipe(string Module, string Entry, BoundActorD
 
 internal sealed record StartupSpecializationSyntax(Token Registration, Token Actor);
 
-internal sealed record StartupFunctionSyntax(string Module, Token Name, string EntryIdentity,
-    Token ProviderInterface, Token Binding, Token Registration, Token Actor,
+internal sealed record StartupTargetSyntax(Token Registration, Token Actor,
     IReadOnlyList<StartupSpecializationSyntax> Specializations);
+
+internal sealed record StartupFunctionSyntax(string Module, Token Name, string EntryIdentity,
+    Token ProviderInterface, Token Binding, IReadOnlyList<StartupTargetSyntax> Targets);
 
 internal static class StartupRecipes
 {
@@ -51,8 +53,8 @@ internal static class StartupRecipes
             throw Error(providerParameter.Name, "Startup parameters must have distinct names.");
 
         Token? binding = null;
-        MemberCallSyntax? registration = null;
-        IReadOnlyList<StartupSpecializationSyntax> specializations = [];
+        var targets = new List<StartupTargetSyntax>();
+        var registered = new HashSet<string>(StringComparer.Ordinal);
         foreach (var statement in function.Body.Statements)
         {
             var reversed = new List<StartupSpecializationSyntax>();
@@ -89,13 +91,10 @@ internal static class StartupRecipes
                     break;
                 case "Register":
                     RequireActorArgument(call);
-                    if (registration is not null)
-                        throw Error(call.Member, registration.TypeArguments[0].Text == call.TypeArguments[0].Text
-                            ? "Duplicate startup registration for this actor."
-                            : "This startup entry supports one default actor registration.");
-                    registration = call;
+                    if (!registered.Add(call.TypeArguments[0].Text))
+                        throw Error(call.Member, "Duplicate startup registration for this actor.");
                     reversed.Reverse();
-                    specializations = reversed;
+                    targets.Add(new(call.Member, call.TypeArguments[0], reversed));
                     break;
                 default:
                     throw Error(call.Member, "This startup entry supports only Bind and Register on ApplicationConfig.");
@@ -104,14 +103,13 @@ internal static class StartupRecipes
 
         if (function.Body.Result is not UnitSyntax)
             throw Error(function.Body.Result.Token, "The startup entry must finish with Unit. Use Bind and Register as statements.");
-        if (registration is null)
-            throw Error(sourceName, "The startup entry requires one default actor registration.");
+        if (targets.Count == 0)
+            throw Error(sourceName, "The startup entry requires at least one default actor registration.");
         if (binding is null)
-            throw Error(registration.Member, "Missing startup resource binding for the actor dependency.");
+            throw Error(targets[0].Registration, "Missing startup resource binding for the actor dependency.");
 
         return new(module, sourceName, function.Name.Text,
-            providerParameter.Type with { Text = provider.Arguments[0].ToString() }, binding, registration.Member,
-            registration.TypeArguments[0], specializations);
+            providerParameter.Type with { Text = provider.Arguments[0].ToString() }, binding, targets);
     }
 
     private static void RequireActorArgument(MemberCallSyntax call)
@@ -120,21 +118,33 @@ internal static class StartupRecipes
             throw Error(call.Member, $"{call.Member.Text} requires one explicit actor type and no value arguments.");
     }
 
-    public static BoundStartupRecipe Bind(StartupFunctionSyntax startup, ModuleSyntax module,
+    public static IReadOnlyList<BoundStartupRecipe> Bind(StartupFunctionSyntax startup, ModuleSyntax module,
         IReadOnlyList<BoundActorDeclaration> actors, Func<string, string> displayType,
         Func<BoundActorDeclaration, BoundFunction> createPredicateBody, string path)
     {
         var actorIndexes = module.Actors.Select((actor, index) => (actor.Name.Text, Index: index))
             .ToDictionary(item => item.Text, item => item.Index, StringComparer.Ordinal);
-        if (!actorIndexes.TryGetValue(startup.Actor.Text, out var actorIndex))
-            throw Error(startup.Actor, "Register requires a declared actor type.", path);
-
-        var actor = module.Actors[actorIndex];
-        if (actor.Dependencies.Count != 1)
-            throw Error(startup.Actor, "This startup entry requires an actor with one interface dependency.", path);
         var resourceInterface = startup.ProviderInterface.Text;
         if (!module.Interfaces.Any(contract => contract.Name.Text == resourceInterface))
             throw Error(startup.ProviderInterface, "ResourceProvider<T> requires a declared interface type.", path);
+
+        var recipes = new List<BoundStartupRecipe>();
+        foreach (var target in startup.Targets)
+            recipes.Add(BindTarget(startup, target, module, actors, actorIndexes, displayType, createPredicateBody, path));
+        return recipes.AsReadOnly();
+    }
+
+    private static BoundStartupRecipe BindTarget(StartupFunctionSyntax startup, StartupTargetSyntax target,
+        ModuleSyntax module, IReadOnlyList<BoundActorDeclaration> actors, IReadOnlyDictionary<string, int> actorIndexes,
+        Func<string, string> displayType, Func<BoundActorDeclaration, BoundFunction> createPredicateBody, string path)
+    {
+        if (!actorIndexes.TryGetValue(target.Actor.Text, out var actorIndex))
+            throw Error(target.Actor, "Register requires a declared actor type.", path);
+
+        var actor = module.Actors[actorIndex];
+        if (actor.Dependencies.Count != 1)
+            throw Error(target.Actor, "This startup entry requires an actor with one interface dependency.", path);
+        var resourceInterface = startup.ProviderInterface.Text;
         var required = actor.Dependencies[0].Type.Text;
         if (required != resourceInterface)
             throw Error(startup.Binding, $"The actor requires a resource binding for '{displayType(required)}'; the startup provider binds '{displayType(resourceInterface)}'.", path);
@@ -143,7 +153,7 @@ internal static class StartupRecipes
         var defaultHandle = actor.Methods.Single(method => method.Name.Text == "Handle");
         var checkedSpecializations = new List<BoundStartupSpecialization>();
         var seen = new HashSet<int> { actorIndex };
-        foreach (var item in startup.Specializations)
+        foreach (var item in target.Specializations)
         {
             if (!actorIndexes.TryGetValue(item.Actor.Text, out var index))
                 throw Error(item.Actor, "SpecializeWith requires a declared actor type.", path);
@@ -173,7 +183,7 @@ internal static class StartupRecipes
                 { PredicateImplementation = implementation.Name });
         }
         return new(startup.Module, startup.Name.Text, actors[actorIndex], displayType(resourceInterface),
-            Location(startup.Name), Location(startup.Binding), Location(startup.Registration))
+            Location(startup.Name), Location(startup.Binding), Location(target.Registration))
         {
             Specializations = checkedSpecializations.AsReadOnly(),
             EntryIdentity = startup.EntryIdentity,
@@ -241,18 +251,28 @@ internal static class StartupRecipes
 
                 public sealed class ApplicationConfig
                 {
-                    private object declaration;
+                    private global::System.Collections.Generic.Dictionary<string, object> declarations;
 
-                    public Declaration<TResource, TMessage, TResult> GetDeclaration<TResource, TMessage, TResult>() =>
-                        global::System.Threading.Volatile.Read(ref declaration) as Declaration<TResource, TMessage, TResult>
-                            ?? throw new global::System.InvalidOperationException("No startup declaration matches the requested types.");
-
-                    internal void Declare<TResource, TMessage, TResult>(StartupRecipe<TResource, TMessage, TResult> recipe,
-                        ResourceProvider<TResource> provider)
+                    public Declaration<TResource, TMessage, TResult> GetDeclaration<TResource, TMessage, TResult>()
                     {
-                        global::System.ArgumentNullException.ThrowIfNull(provider);
-                        var value = new Declaration<TResource, TMessage, TResult>(recipe, provider);
-                        if (global::System.Threading.Interlocked.CompareExchange(ref declaration, value, null) is not null)
+                        var current = global::System.Threading.Volatile.Read(ref declarations);
+                        return (current?.Count == 1 ? global::System.Linq.Enumerable.Single(current.Values) : null)
+                            as Declaration<TResource, TMessage, TResult>
+                            ?? throw new global::System.InvalidOperationException("No startup declaration matches the requested types.");
+                    }
+
+                    public Declaration<TResource, TMessage, TResult> GetDeclaration<TResource, TMessage, TResult>(string target)
+                    {
+                        global::System.ArgumentNullException.ThrowIfNull(target);
+                        var current = global::System.Threading.Volatile.Read(ref declarations);
+                        return current is not null && current.TryGetValue(target, out var value) &&
+                            value is Declaration<TResource, TMessage, TResult> declaration
+                            ? declaration : throw new global::System.InvalidOperationException("No startup declaration matches the requested target and types.");
+                    }
+
+                    internal void Declare(global::System.Collections.Generic.Dictionary<string, object> recipes)
+                    {
+                        if (global::System.Threading.Interlocked.CompareExchange(ref declarations, recipes, null) is not null)
                             throw new global::System.InvalidOperationException("This startup receiver has already been configured.");
                     }
                 }

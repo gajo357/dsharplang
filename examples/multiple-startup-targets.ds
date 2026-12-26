@@ -1,0 +1,20 @@
+module MultipleStartupTargets
+import DSharp.Hosting
+
+interface Reader { read(): int }
+
+actor CurrentValue(reader: Reader) {
+    Handle(message: Unit): int { reader.read() }
+}
+
+actor NextValue(reader: Reader) {
+    canHandle(message: Unit): bool { true }
+    Handle(message: Unit): int { reader.read() + 1 }
+}
+
+fn configure(config: ApplicationConfig, reader: ResourceProvider<Reader>): Unit {
+    config.Bind(reader)
+    config.Register<CurrentValue>().SpecializeWith<NextValue>()
+    config.Register<NextValue>()
+    ()
+}
