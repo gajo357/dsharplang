@@ -1,5 +1,60 @@
 # Issue #245: scoped filesystem resource
 
+## Bind an atomic replacement capability to a checked actor
+
+Base `3a6dcfb0f9c0dd8c53d055e0b9b16c1a86a6553a` on `main`.
+The [#101 queue](https://github.com/gajo357/dsharplang/issues/101) calls for
+generated provider evidence in [#245](https://github.com/gajo357/dsharplang/issues/245).
+Use the merged [checked startup](https://github.com/gajo357/dsharplang/pull/775),
+[configuration check](https://github.com/gajo357/dsharplang/pull/787), and
+[confined replacement](https://github.com/gajo357/dsharplang/pull/772).
+Use the existing [#45 ownership boundary](https://github.com/gajo357/dsharplang/issues/45)
+and the [#77 resource decision](issue-77-decision.md#accepted-boundaries).
+
+1. Add `tests/features/CheckedFilesystemBindingTests.cs`. Compile an actor
+   that declares an ordinary interface and awaits one bounded replacement.
+   Execute the generated registration in the checked host. Its typed provider
+   owns one confined Linux directory capability, opened from the validated
+   configuration. Give each attempt an owned interface instance carrying its
+   cancellation token while sharing the host's directory capability.
+2. Run overlapping attempts against independent names under one root. Exercise
+   cancellation after entering the interface and before file acquisition, a
+   real publication failure against an existing directory, and rejection of a
+   non-leaf name. Check immutable byte counts, cleanup, redacted error text,
+   unchanged contents on failure, and host release. Repeat a successful
+   replacement with the same input and confirm its final effect.
+3. Check that a filesystem interface cannot appear in a generated actor
+   message, result or returned dependency. Record the measured behavior in
+   `docs/features/DSharp_Implementation_Status.md`.
+
+| #245 criterion | Planned evidence |
+| --- | --- |
+| Typed configured binding and concurrent operations | Generated registration binds the typed provider. Overlapping attempts share the configured authority and keep independent results and ownership. |
+| Scoped operations and escape rejection | Successful, denied, failed and cancelled attempts release their bindings. The failed publication leaves the existing directory and no stage. Compile-time failures keep the interface out of actor data. |
+| Repeat-safe replacement | The same generated operation produces one complete file on repetition. The existing direct-write proof owns partial effects. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+`bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, the focused
+feature test with guarded TRX discovery, and `git diff --check`. Record actual
+local results and link exact-head hosted verification. The fixture calls the
+existing checked internal executor and needs no new syntax, runtime API,
+dependency or verifier change. Durable retry and process restart through
+SQLite remain a subsequent #245 integration, using the landed #64/#65 path.
+
+### Checked filesystem verification
+
+- The pinned SDK 11.0.100 on Linux x64 passed the focused generated-host case
+  and four compile rejection cases in a guarded TRX. The generated actor
+  returned the correct independent byte counts for overlapping requests. Its
+  cancelled call created no file, its invalid path left the sibling file
+  intact, and its failed publication left the original directory and no stage.
+- A repeated replacement yielded the same complete file. All six attempt
+  bindings and the host-owned capability released. The compiler refused
+  the interface in direct and record message inputs, as an actor result and
+  as a local alias of the dependency.
+- The draft records the standalone compiler and runtime checks and the
+  base-owned hosted verification.
+
 ## Write one new file directly within its opened directory
 
 Base `b606ce70966a82f6794a6701eae0727c1c33ea7d` on `main`. [#245](https://github.com/gajo357/dsharplang/issues/245) and the [accepted #77 resource boundary](issue-77-decision.md#accepted-boundaries) require real partial-write behavior in addition to explicit atomic replacement. The [existing fixture](https://github.com/gajo357/dsharplang/pull/586) shows the distinction with ordinary file paths. Merged [#771](https://github.com/gajo357/dsharplang/pull/771) and [#772](https://github.com/gajo357/dsharplang/pull/772) supply the private Linux x64 handle-relative read and replacement capabilities. The [existing isolated runtime setup](https://github.com/gajo357/dsharplang/pull/253) covers internal runtime code and additive tests without project changes.
