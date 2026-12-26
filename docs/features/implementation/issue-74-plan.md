@@ -40,6 +40,20 @@ and immutable configuration snapshot. This slice needs no new syntax, package,
 public host API or provider schema, and leaves broader public configuration
 coverage tracked in #74.
 
+### Checked-host verification
+
+- Pinned SDK 11.0.100 passed bootstrap, locked solution restore and Release
+  build. The new generated case passed three runs with one passing discovery
+  in each guarded TRX.
+- A malformed selected file, an absent required field, a domain rejection and
+  an unapproved capture gave the exact expected redacted errors. Generated
+  Dispatch returned host-unavailable after each failed startup and while the
+  successful provider was opening. The ready control returned a receipt for
+  one recorded submission, read back the original typed settings after a file
+  edit and released its provider once.
+- Documentation and whitespace validation passed. The draft records broader
+  local and exact-head hosted verification separately.
+
 ## Reject malformed Unicode in approved captured configuration keys
 
 Base `88439f72123af9901c4903d450ac0ecac42dfd77` on `main`. The process resolver checks that approved names are well-formed UTF-16 before acquisition. Its captured counterpart accepts an approved key with an unpaired code unit and can publish a matching override. When the malformed key is registered but unused, file acquisition can mask the invalid declaration. [#74](https://github.com/gajo357/dsharplang/issues/74) [DEC-07](DEC-07.md#proposed-configuration-and-secret-resolution) [#572](https://github.com/gajo357/dsharplang/pull/572) [#574](https://github.com/gajo357/dsharplang/pull/574)
