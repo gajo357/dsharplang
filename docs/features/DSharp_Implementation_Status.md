@@ -115,7 +115,7 @@ original actor without evaluating any predicate. Real SQLite tests also
 verify a retained block for removed or incompatible code, explicit release
 with the compatible recipe, a typed business error, a terminal handler fault,
 and scoped resource cleanup. Each execution consumes its recorded selection.
-The specialized retry and public wait integration remain separate work.
+Public wait integration remains separate work.
 
 The [#65 fixed-delay SQLite retry slice](implementation/issue-65-plan.md#first-fixed-delay-sqlite-retry-slice)
 snapshots explicit target-wide settings with each accepted invocation. The same
@@ -127,6 +127,14 @@ process with changed host settings, preserve the originally accepted policy,
 and verify terminal business errors and effect opt-out. The embedding supplies
 the policy and the targeted invocation; checked policy syntax, other backoff
 forms, public waits and target/key ordering remain planned.
+
+The [#65 specialization retry test](implementation/issue-65-plan.md#restart-a-retry-of-a-pinned-specialization)
+reopens SQLite in a separate process with reversed candidate order and changed
+host retry settings. The original actor runs at each stored deadline under
+the originally accepted policy, with a fresh lease and scoped resource. The
+test checks zero predicate visits after restart, retained fault history and
+terminal exhaustion. A resource-free specialization completes a typed business
+rejection while the other invocation awaits its retry deadline.
 
 An internal #58 dependency-graph validator snapshots local integer-indexed
 edges and rejects missing nodes or cycles with an index-only witness; the

@@ -109,3 +109,60 @@ verification and actual local results.
 - The pinned MCR SDK image pull returned `Forbidden` in the local environment.
   The draft PR records the direct SDK results and links the hosted isolated
   verification for the exact head.
+
+## Restart a retry of a pinned specialization
+
+Base `e8622904d1b53a1564856a3756c191638b6c818a` on `main`.
+[#780](https://github.com/gajo357/dsharplang/pull/780) provides accepted
+fixed-delay policies and the shared fenced retry budget. The ordered recipe,
+frozen binding, selection and intake slices in
+[#781](https://github.com/gajo357/dsharplang/pull/781) through
+[#784](https://github.com/gajo357/dsharplang/pull/784) precede
+[#785](https://github.com/gajo357/dsharplang/pull/785), which executes the
+stored specialization from the ready host. The existing suites verify these
+paths separately. This slice exercises their combination in real SQLite.
+
+1. Use the existing generated fallback and two overlapping specialization
+   recipes. Accept a message under the public target's explicit three-attempt
+   fixed-delay policy. Let its selected actor report a classified transient
+   Handle fault after acquiring an attempt resource.
+2. Reopen the same store in a separate process with reversed specialization
+   order and different host retry settings. Replay the submission, exercise
+   the exact persisted eligibility with a controlled UTC clock and run the
+   stored implementation to exhaustion. Check ownership tokens, retained
+   fault history, and resource release at each attempt boundary.
+3. While the first invocation is delayed, run a separate message that matches
+   only the resource-free actor. Verify a business error completes once and
+   releases no attempt resource. Check the predicate count and exact bodies
+   reached on both sides of restart.
+
+Add `tests/sqlite-features/ActorSqliteSpecializedRetryTests.cs` and update the
+implementation status. Keep the generated recipes, other tests, production
+interfaces and trusted runners unchanged if the test confirms the existing
+integration. Use the existing SQLite assembly's access boundary for core
+bindings. Keyed ordering, public waits and external effect reconciliation
+retain their owning issues. This scope needs no additional contract decision.
+
+| Slice acceptance | Planned evidence |
+| --- | --- |
+| Persist target policy and selection | A fresh process honors the original policy and actor even though its current settings disable retries and a different actor would match first. Replay recovers the original ID without a predicate visit. |
+| Enforce elapsed delay and attempt ownership | One tick early is ineligible. At eligibility a new attempt gets a distinct ID and token, runs only the stored body, and reads back a normalized fault. Earlier leases cannot renew or replace the current owner. |
+| Bound work and preserve business outcomes | Each acquired resource is released before exit. A resource-free typed rejection completes while the other invocation has no active owner. The third transient fault is terminal and the original fault history remains visible. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+`bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`,
+`bash scripts/verify-sqlite.sh`, focused strict SQLite TRX validation, and
+`git diff --check`. Record exact-head hosted trusted verification and the
+SQLite failure-rejection pilot. Keep #65 open for the wider retry criteria.
+
+### Specialized retry verification
+
+- The focused real SQLite test passed on SDK 11.0.100 and its TRX discovered
+  one passing case. A child process recovered the original receipt, consumed
+  the two stored retry deadlines and exhausted the original budget. Both
+  processes observed the same selected implementation and distinct leases.
+  The retained first and second fault exits kept their original eligibility.
+- The source-clock test initially attempted a parent renewal at its pre-restart
+  time. The fixture now advances that observer to the child's last committed
+  deadline before it verifies stale ownership.
+- The draft records the full local and exact-head hosted verification results.
