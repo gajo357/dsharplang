@@ -176,3 +176,63 @@ No new public syntax, APIs, dependencies or persistence format are required.
 - Documentation validation passed across 260 files and 711 local links.
   The local pinned MCR image pull returned `Forbidden`. The draft PR records
   the full checks and separately links the exact-head hosted trusted results.
+
+## SQLite admission for multiple checked targets
+
+Base `fd060cfb8affeea07f04758505c74ce14dc1976c` on `main`. The
+[#101 delivery order](https://github.com/gajo357/dsharplang/issues/101),
+[#792 declarations](https://github.com/gajo357/dsharplang/pull/792) and
+[#793 host registry](https://github.com/gajo357/dsharplang/pull/793) let
+[#61](https://github.com/gajo357/dsharplang/issues/61) use several public
+routes around one shared provider. Reuse [#776](https://github.com/gajo357/dsharplang/pull/776)
+and [#784](https://github.com/gajo357/dsharplang/pull/784) for the real
+SQLite transaction and pinned specialization choice.
+
+1. Bind one application-local dispatcher to the complete frozen route set.
+   Require one exact typed descriptor per registered target. Reject missing,
+   extra, mistyped or ambiguous route bindings before settings, provider or
+   store work. Accept distinct input and result contracts and allow repeated
+   contract identities only when their canonical definitions agree.
+2. Handle one trusted operation ID and one typed request descriptor per
+   contextual dispatch. Find retained SQLite requests by stable application
+   and submission identity before consulting the current route. For a new
+   request, use only the exact bound route and evaluate its frozen predicates
+   inside the existing commitment boundary. Retain both contract descriptors,
+   detached ancestry and the pinned implementation under the existing schema.
+3. Reuse the existing single-route dispatcher and its execution handoff.
+   Change internal runtime wiring in `CheckedApplicationHost.cs` and
+   `CheckedTargetedDispatcher.cs`. Add generated compiler, runtime and SQLite
+   feature files and record tested behavior in implementation status. A
+   multi-target worker, public Invoke waits, subscriptions, new syntax and
+   changes to persistence format remain outside this admission slice.
+
+| Slice acceptance | Planned evidence |
+| --- | --- |
+| Require a complete, exact binding before startup work | Runtime tests keep store validation and provider acquisition closed on malformed routes and prove host-local admission before and after readiness. |
+| Commit the correct typed route, including a specialization | Generated D# invokes independently typed public routes through one dispatcher. Real SQLite verifies both payloads and requested and selected identities with detached, queued work visible when receipts return. |
+| Keep retained retries independent of current routing | Real SQLite tests reopen with a removed route, reconcile a lost acknowledgement without choosing a new actor, and reject a conflicting submission ID across routes. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+`bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`,
+`bash scripts/verify-sqlite.sh`, focused guarded test runs and `git diff --check`.
+Record pinned SDK equivalents and exact-head hosted checks separately. Use
+`Refs #61` and keep its broader acceptance open.
+
+### Multiple-target verification
+
+- SDK 11.0.100 passed `bash .github/ai/bootstrap.sh`, locked restore of
+  `DSharp.slnx` and `tests/DSharp.Runtime.Sqlite.Tests/DSharp.Runtime.Sqlite.Tests.csproj`,
+  and `dotnet build DSharp.slnx --no-restore -c Release -m:1` with zero warnings
+  and errors. Local verification used a private source snapshot with
+  `UseAppHost=false`.
+- The guarded focused runs passed four compiler tests, 16 runtime tests and
+  seven SQLite tests with zero skips. The generated fixture checks distinct
+  receipts and target-specific specialization. The SQLite test checks three
+  committed requests, an uncertain acknowledgement, and a reopen after
+  removing one route. A matching replay retains the original invocation,
+  while a cross-route submission ID conflict and a new request for the removed
+  route are rejected. The initial fixture runs caught a nullable receipt ID
+  mismatch and reflected span construction. Both fixes are in the new tests.
+- Documentation validation checked 260 files and 725 local links.
+  `git diff --check` passed. The draft records the full local and hosted
+  checks for the submitted head.
