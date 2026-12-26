@@ -1,5 +1,57 @@
 # Issue #245: scoped filesystem resource
 
+## Observe partial direct writes in a generated actor attempt
+
+Base `9590737435c32b638a283a390d7d6d287df2e584` on `main`.
+The [#101 queue](https://github.com/gajo357/dsharplang/issues/101) calls for
+generated filesystem provider evidence after checked host binding and durable
+retry are available. [#773](https://github.com/gajo357/dsharplang/pull/773)
+supplies the internal Linux x64 create-only writer. The generated cases in
+[#788](https://github.com/gajo357/dsharplang/pull/788) and
+[#789](https://github.com/gajo357/dsharplang/pull/789) exercise atomic
+replacement. The ordinary direct write still needs generated actor evidence.
+
+1. Add `tests/features/CheckedFilesystemDirectWriteTests.cs`. Compile a D#
+   actor that awaits a write through an ordinary interface and returns the
+   byte count. Bind a configured directory and the internal direct writer
+   through the checked startup recipe. Give each attempt an owned interface
+   instance that carries its cancellation token.
+2. Pause one write after its first chunk has completed. Observe its bytes and
+   open descriptor. Run a peer against a distinct name while the first waits.
+   Cancel the first attempt before its second chunk is written. Verify the
+   cancellation, partial file and descriptor release. Inject a separate write
+   failure by crossing the configured byte limit after one completed chunk.
+3. Verify a second call cannot recreate the partial destination and that the
+   host releases the configured directory after its attempts finish. Record
+   the observed behavior in `docs/features/DSharp_Implementation_Status.md`.
+
+| #245 criterion | Planned evidence |
+| --- | --- |
+| Typed binding and concurrent operation ownership | A generated call completes for its own file while a peer holds a different descriptor. Each attempt releases its own binding and the host releases the directory. |
+| Cleanup after cancellation and failure | The interrupted attempts return no result and leave no open file descriptor. The unrelated successful attempt returns its exact UTF-8 byte count. |
+| Partial writes and repeat behavior | The completed prefix remains visible, later chunks are absent, and another create at the same name is refused without altering the prefix. Reapplying atomic replacement across SQLite restart remains covered by #789. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+`bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, the focused
+compiler feature test with guarded TRX discovery, and `git diff --check`.
+Record actual results and exact-head hosted checks. This slice uses the existing
+compiler, runtime operation and assembly boundaries. Production provider APIs,
+confined in-place updates and platform guarantees beyond Linux x64 remain open.
+
+### Generated direct-write verification
+
+- Bootstrap and the locked solution restore passed on SDK 11.0.100. The
+  runtime Release build succeeded without warnings. The focused compiler
+  feature ran the generated host on Linux x64. Its guarded TRX reported one
+  passed case with zero skips.
+- The peer returned all three UTF-8 bytes while the interrupted write still
+  held its descriptor. Cancellation preserved only the completed prefix and
+  released the descriptor. Exceeding the byte limit also preserved only the
+  first chunk and released its descriptor. A repeated create was refused and
+  preserved the existing bytes. All four attempt bindings released before
+  shutdown closed the configured directory.
+- The draft records full compiler, runtime and base-owned verifier results.
+
 ## Repeat a confined replacement after a SQLite restart
 
 Base `72bcc752f2b5b80c3f66e7a97e7655fb4ed4bbc3` on `main`. The
