@@ -1,5 +1,48 @@
 # Issue 54: explicit actor registration recipes
 
+## Declare separate public targets in one startup entry
+
+Base `93978634e7c674e54972f6064576e80dde4fa2f8` on `main`. The
+[registration decision](issue-54-target-registration-decision.md) permits a
+specialization to become a public target through a separate registration.
+[#774](https://github.com/gajo357/dsharplang/pull/774) and
+[#781](https://github.com/gajo357/dsharplang/pull/781) currently emit one
+checked target per entry. [#782](https://github.com/gajo357/dsharplang/pull/782)
+and [#783](https://github.com/gajo357/dsharplang/pull/783) establish the
+existing host and selection seams. This compiler slice uses the current
+`Bind`, `Register` and `SpecializeWith` forms and one nominal provider binding.
+
+1. Keep complete registration statements in source order. Resolve defaults by
+   nominal actor identity, reject duplicate defaults and validate each chain
+   independently with the existing Handle, predicate and resource checks.
+2. Expose the ordered recipes through compiler inspection and emit each typed
+   recipe. Publish the generated declarations together on the supplied receiver.
+   Look up multi-target declarations by exact target and CLR types. Preserve
+   the existing single-target inspection and lookup APIs for their callers.
+3. Add a new compiler feature file and example. Exercise generated C# with
+   a separately registered specialization, same-contract targets, a distinct
+   contract, a rejected unknown target and a second configuration attempt.
+   Verify that declaration acquires no provider and calls no predicate or
+   handler. Preserve the old malformed and duplicate registration coverage.
+
+| Acceptance criterion | Planned evidence |
+| --- | --- |
+| Explicit nominal targets and typed recipes | Check cross-module declarations, source order and locations, same-contract targets with different identities and an independently typed target. |
+| Duplicate, incompatible and missing declarations | Check repeated nominal targets using different spellings, an incompatible binding in a later entry, wrong typed lookup and omitted candidate-only target. |
+| Inert and isolated setup | Execute the generated entry and check one complete declaration set, unsuccessful reconfiguration, and zero provider or actor work. |
+
+Change `StartupRecipes.cs`, compiler binding/emission and the new startup
+feature tests and example. The older single-default rejection case conflicts
+with the accepted `Register` composition in this slice. Keep the independent
+duplicate and incompatible binding assertions. Verify with
+`bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+`bash scripts/verify-compiler.sh`, guarded focused compiler tests and
+`git diff --check`.
+
+Subscription syntax and identity, multiple provider bindings, a multi-target
+runtime registry, durable identity, HTTP and policy metadata remain with their
+owners. Use `Refs #54` and leave the issue open.
+
 ## Verification of this proposal
 
 - The current CLI accepted a typed actor with an empty `main`; an illustrative

@@ -27,6 +27,16 @@ resource types and source locations in order and execute the inert declaration.
 Candidate recipes omit the default-only execution callbacks. Subscription
 registration remains in #54.
 
+The [multiple-target startup slice](implementation/issue-54-plan.md#declare-separate-public-targets-in-one-startup-entry)
+allows separate `Register` statements to share the entry's one interface
+binding. Compiler inspection returns the typed recipes in source order. A
+specialization can also be an independent public target when it has its own
+registration. The generated startup entry publishes the whole declaration set
+together, and the embedding host looks up each declaration by its exact target
+and CLR types. The [example](../../examples/multiple-startup-targets.ds) shows
+both registrations. Subscription declarations and the multi-target runtime
+registry remain with #54 and #58.
+
 The [#58 checked host slice](implementation/issue-58-plan.md#start-one-checked-application)
 starts one default target with one eager interface provider. The internal host
 validates the generated declaration and dependency graph, resolves immutable
