@@ -66,3 +66,66 @@ integration depend on their actual owning prerequisites.
   failure/clean pilots remain required. No source, tests, dependencies or
   trusted guards changed. These checks do not establish #242 selection or
   predicate-purity behavior.
+
+## Check and select the first targeted specialization
+
+Base `646841189ead9f5fd9ee2ff4d20bdcf5415be5cb` on `main`. The
+[#101 delivery order](https://github.com/gajo357/dsharplang/issues/101)
+and [#242 decision](https://github.com/gajo357/dsharplang/issues/242)
+authorize this slice after the checked flat recipes in
+[#781](https://github.com/gajo357/dsharplang/pull/781) and their frozen
+host-local bindings in [#782](https://github.com/gajo357/dsharplang/pull/782).
+Reuse the reviewed #557 plan, #51 actor contracts, and #9 verification.
+
+1. Check each registered `canHandle` after ordinary type binding. Admit
+   Boolean literals and composition, immutable message field reads and
+   comparisons over supported non-null scalar operands. Reject unproven
+   operations and all helper calls. Keep the exact signature validation and
+   report a purity error at the predicate declaration.
+2. Emit a typed, message-only predicate on each generated candidate recipe.
+   Reuse the checked expression and the ordinary emitter. Startup describes
+   and freezes the ordered predicates with candidate bindings without
+   evaluating them or constructing actors.
+3. Select from a ready host's frozen route, evaluating each visited predicate
+   once. Return the requested target and the selected nominal and typed
+   Handle contract metadata. Use the fallback only after all candidates
+   return false. A predicate fault returns a routing refusal before any
+   actor attempt. The existing default-only intake remains closed to
+   specialized routes until #61 uses the selector and persists its decision.
+
+Affected code is `src/DSharp.Compiler/StartupRecipes.cs`,
+`src/DSharp.Compiler/Compiler.cs` and `src/DSharp.Runtime/CheckedApplicationHost.cs`.
+Add compiler and runtime feature coverage in `tests/features` and
+`tests/runtime-features` and update implementation status. #61 owns
+stable embedding identifiers, durable submission and retention. #64/#65
+own executing and retrying retained selections. Subscription selection and
+publication remain in #242/#69. There are no new syntax, public API or
+storage decisions in this slice.
+
+| Slice acceptance | Planned verification |
+| --- | --- |
+| Exact, pure predicates | Compiler features accept immutable field comparisons and Boolean composition and reject resource reads, helper calls, dispatch, mutation and comparisons outside the admitted scalar subset. The existing signature checks remain covered. |
+| Ordered, isolated selection | Execute the generated predicates on real frozen host recipes with two matches, all false and different host-local candidate orders. Check the requested and selected identities and Handle types. |
+| Faults and lifecycle | Runtime counters prove single evaluation and first-match short-circuit. A throwing predicate refuses routing without visiting later candidates. Check unready, stopped and standalone candidate routes and that no actor or provider method runs during selection. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+`bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`,
+focused compiler/runtime tests, documentation validation and `git diff --check`.
+Record any local execution limits and the exact-head hosted trusted checks.
+Use `Refs #242` because durable intake and subscriptions remain outstanding.
+
+The focused compiler check reproduced the former #58 fixture's resource
+predicate rejection at `canHandle` (`DS2049`). The fixture now uses a Boolean
+literal while keeping its provider-dependent Handle and every binding and
+lifecycle assertion. The new predicate tests assert rejection of a resource
+read in the registered `canHandle` body.
+
+### Local verification
+
+The pinned .NET SDK 11.0.100 passed bootstrap, locked restore and the Release
+solution build with zero warnings or errors. The focused compiler filter passed
+29 tests with strict TRX validation, including the generated selector and both
+earlier generated recipe fixtures. Documentation validation checked 260 files
+and 710 links. The local pinned MCR Docker pull returned `Forbidden`. The draft
+PR records the full compiler and runtime checks and the exact-head hosted
+trusted verification.

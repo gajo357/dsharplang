@@ -16,7 +16,7 @@ public sealed class FrozenStartupRecipeTests
             interface Reader { read(): int }
             actor Worker(reader: Reader) { Handle(message: Unit): int { reader.read() } }
             actor WithReader(reader: Reader) {
-                canHandle(message: Unit): bool { reader.read() > 0 }
+                canHandle(message: Unit): bool { false }
                 Handle(message: Unit): int { reader.read() }
             }
             actor WithoutReader {

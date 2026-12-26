@@ -9374,7 +9374,22 @@ public static class Binder
             }
         } while (requirementsChanged);
         var byName = functions.ToDictionary(function => function.Name, StringComparer.Ordinal);
-        return new(syntax.Name.Text, syntax.Functions.Select(function => byName[function.Name.Text]).Concat(usedResultHelpers.Select(name => byName[name])).ToArray())
+        var startupPredicates = new List<BoundFunction>();
+        var startup = syntax.Startup is null ? null : StartupRecipes.Bind(syntax.Startup, syntax, boundActors, ActorDisplayType, actor =>
+        {
+            var method = actorMethodsByBody[actor.ImplementationName].Methods["canHandle"];
+            var predicate = byName[method.Id];
+            var messageOnly = predicate with
+            {
+                Name = FreshSynthetic("__dsharp_startup_predicate_"),
+                Parameters = [predicate.Parameters[^1]],
+                ParameterTypes = [predicate.ParameterTypes[^1]]
+            };
+            startupPredicates.Add(messageOnly);
+            return messageOnly;
+        }, path);
+        return new(syntax.Name.Text, syntax.Functions.Select(function => byName[function.Name.Text])
+            .Concat(usedResultHelpers.Select(name => byName[name])).Concat(startupPredicates).ToArray())
         {
             ActorRoutes = actorRoutes.Values.ToArray(),
             MessageContracts = messageContracts.Values.ToArray(),
@@ -9393,7 +9408,7 @@ public static class Binder
                     { IsOwnedFactory = OwnedTransfer(method.ReturnType.Text) }).ToArray())).ToArray(),
             Implementations = boundImplementations,
             Actors = boundActors,
-            Startup = syntax.Startup is null ? null : StartupRecipes.Bind(syntax.Startup, syntax, boundActors, ActorDisplayType, path),
+            Startup = startup,
             Records = syntax.Records.Select(record => new BoundRecordDeclaration(record.Name.Text,
                 record.Fields.Select(field => new BoundRecordField(field.Name.Text, field.Type.Text)).ToArray())
                 { TypeParameters = record.TypeParameters.Select(parameter => parameter.Text).ToArray() }).ToArray(),
@@ -10067,7 +10082,6 @@ public static class CSharpEmitter
             }
             else
             {
-                // The default-only host must fail registration until it can freeze the candidate bindings.
                 output.Append("        Specializations = global::System.Array.AsReadOnly(new ").Append(hostingType)
                     .Append(".SpecializationRecipe[]\n        {\n");
                 foreach (var item in startup.Specializations)
@@ -10078,7 +10092,9 @@ public static class CSharpEmitter
                     output.Append("            new(").Append(Literal(item.Actor.Name)).Append(", typeof(").Append(container)
                         .Append('.').Append(candidateType).Append("), global::System.Array.AsReadOnly(new global::System.Type[] { ")
                         .Append(string.Join(", ", resources)).Append(" }),\n                ").Append(Location(item.RegistrationSource))
-                        .Append(", ").Append(Location(candidateHandle)).Append(", ").Append(Location(item.PredicateSource)).Append("),\n");
+                        .Append(", ").Append(Location(candidateHandle)).Append(", ").Append(Location(item.PredicateSource)).Append(")\n")
+                        .Append("                { CanHandle = (global::System.Func<").Append(CType(handle.ParameterTypes[^1]))
+                        .Append(", bool>)").Append(container).Append(".@").Append(item.PredicateImplementation).Append(" },\n");
                 }
                 output.Append("        })\n");
             }

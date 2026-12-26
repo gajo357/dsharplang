@@ -2,7 +2,15 @@ using System.Collections.Frozen;
 
 namespace DSharp.Runtime;
 
-internal sealed record CheckedHostSpecialization(string Actor, Type ActorType, IReadOnlyList<Type> ResourceTypes);
+internal sealed record CheckedHostSpecialization(string Actor, Type ActorType, IReadOnlyList<Type> ResourceTypes)
+{
+    internal Delegate? CanHandle { get; init; }
+}
+
+internal enum CheckedSelectionStatus { Unavailable, Selected, PredicateFault }
+
+internal sealed record CheckedSelection(CheckedSelectionStatus Status, string RequestedTarget,
+    string? SelectedActor = null, Type? ActorType = null, Type? MessageType = null, Type? ResultType = null);
 
 internal sealed record CheckedHostDeclaration<TResource, TMessage, TResult>(
     string Target,
@@ -81,6 +89,36 @@ internal sealed class CheckedApplicationHost<TResource, TMessage, TResult> : ICh
     internal IReadOnlyList<CheckedHostSpecialization>? GetSpecializations(string target)
     {
         lock (gate) return registry is not null && registry.TryGetValue(target, out var route) ? route.Declaration.Specializations : null;
+    }
+
+    internal CheckedSelection Select(string target, TMessage message)
+    {
+        ReadyRoute route;
+        Type fallback;
+        lock (gate)
+        {
+            if (registry is null || !registry.TryGetValue(target, out route!) ||
+                route.Declaration.DefaultActorType is not { } actorType ||
+                route.Declaration.Specializations is [{ CanHandle: null }, ..])
+                return new(CheckedSelectionStatus.Unavailable, target);
+            fallback = actorType;
+            activeAttempts++;
+        }
+
+        try
+        {
+            // Startup accepts either a complete list of checked predicates or
+            // the earlier metadata-only declaration. Only the former may select.
+            foreach (var candidate in route.Declaration.Specializations)
+                if (((Func<TMessage, bool>)candidate.CanHandle!)(message))
+                    return new(CheckedSelectionStatus.Selected, target, candidate.Actor, candidate.ActorType, typeof(TMessage), typeof(TResult));
+            return new(CheckedSelectionStatus.Selected, target, target, fallback, typeof(TMessage), typeof(TResult));
+        }
+        catch (Exception)
+        {
+            return new(CheckedSelectionStatus.PredicateFault, target);
+        }
+        finally { LeaveAdmission(); }
     }
 
     internal async Task<HostStartupFailure?> StartAsync<TProvider>(TProvider provider,
@@ -177,6 +215,7 @@ internal sealed class CheckedApplicationHost<TResource, TMessage, TResult> : ICh
 
         var names = new HashSet<string>(StringComparer.Ordinal) { declaration.Target };
         var actorTypes = new HashSet<Type> { fallback };
+        var predicateCount = 0;
         for (var index = 0; index < candidates.Length; index++)
         {
             var candidate = candidates[index];
@@ -185,9 +224,14 @@ internal sealed class CheckedApplicationHost<TResource, TMessage, TResult> : ICh
                 return null;
             var resources = candidate.ResourceTypes.ToArray();
             if (resources.Any(type => type != typeof(TResource))) return null;
+            if (candidate.CanHandle is { } predicate)
+            {
+                if (predicate.GetType() != typeof(Func<TMessage, bool>) || predicate.GetInvocationList().Length != 1) return null;
+                predicateCount++;
+            }
             candidates[index] = candidate with { ResourceTypes = Array.AsReadOnly(resources) };
         }
-        return Array.AsReadOnly(candidates);
+        return predicateCount == 0 || predicateCount == candidates.Length ? Array.AsReadOnly(candidates) : null;
     }
 
     private bool IsStopping()
