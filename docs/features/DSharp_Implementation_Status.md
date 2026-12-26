@@ -187,6 +187,12 @@ an expired claim whose invocation has no accepted retry policy. Tests reopen
 the store with and without current retry settings, verify the exact lease
 deadline, and confirm one attempt under the original invocation and selection.
 
+The [#65 retry crash proof](implementation/issue-65-plan.md#recover-a-retry-after-process-death-at-the-expiry-commit)
+terminates a SQLite recovery process on each side of its expiry commit. The
+replacement executor observes rollback or the committed retry deadline, honors
+the accepted delay after settings change, and completes one fresh attempt under
+the pinned actor. The expired attempt retains its fault.
+
 An internal #58 dependency-graph validator snapshots local integer-indexed
 edges and rejects missing nodes or cycles with an index-only witness; the
 runtime test covers deep graphs without recursive traversal and input mutation
