@@ -257,3 +257,44 @@ and use `Refs #65` while the broader criteria remain open.
   360-second budget expired in the first feature partition.
 - Documentation validation passed for 260 files and 728 local links.
   Full-verifier results and hosted evidence are recorded in the draft.
+
+## Recover a retry after process death at the expiry commit
+
+Base `51abde1d6dfa6890700f83bfa33cd7a0d9169ef1` on `main`.
+[#777](https://github.com/gajo357/dsharplang/pull/777) supplies fenced claims,
+[#779](https://github.com/gajo357/dsharplang/pull/779) supplies the generated
+executor, [#780](https://github.com/gajo357/dsharplang/pull/780) supplies the
+accepted fixed-delay policy, and [#797](https://github.com/gajo357/dsharplang/pull/797)
+retains expiry faults. Existing process-death proof at the SQLite outcome fence
+covers ordinary completion. The configured expiry recovery commits a fault,
+retry history and new eligibility together. Verify that boundary under process
+loss before relying on the retry after restart.
+
+1. Add `tests/sqlite-features/ActorSqliteExpiryCrashRecoveryTests.cs`. Use the
+   generated startup fixture to admit an invocation, claim it, and expire it
+   using a controlled clock. Start a separate process with the existing SQLite
+   outcome commit hooks and terminate it when it reaches the selected hook.
+2. Reopen the database with different current policy settings. Check which
+   writes survived and use the normal generated executor to recover or claim
+   at the exact persisted deadlines. Verify the final typed result and attempt
+   history. Keep the existing assembly and trusted verification boundaries.
+3. Record the observed behavior in implementation status. The accepted fixed
+   delay and existing ownership protocol are sufficient for these checks.
+
+| Slice acceptance | Planned evidence |
+| --- | --- |
+| Incomplete expiry transition rolls back | Process death before commit leaves the prior owner and no fault or retry history. A fresh executor recovers the same lease and commits one delayed retry with the accepted policy. |
+| Committed retry survives a lost response | Process death after commit preserves the fault and eligibility. A later observer leaves that deadline in place and does not repeat the recovery, even with different current settings. |
+| The retry owns one new attempt | Before eligibility nothing runs. At eligibility only the pinned actor runs and completes under a fresh attempt, while earlier tokens cannot update ownership. The first attempt still retains its fault. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+`bash scripts/verify-compiler.sh`, `bash scripts/verify-sqlite.sh`, a guarded
+focused SQLite run, and `git diff --check`. Record actual local and exact-head
+hosted results. Keep #65 open for its wider policy and waiting criteria.
+
+### Expiry crash verification
+
+- Bootstrap and locked SQLite restore passed under SDK `11.0.100`.
+- Both process-death cases and six neighboring retry cases passed the focused
+  SQLite run. The report guard found eight tests and zero skips.
+- The draft records complete local and exact-head hosted verification.
