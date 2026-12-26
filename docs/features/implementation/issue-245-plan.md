@@ -23,6 +23,8 @@ identity and an explicit operation policy shared by its attempts.
    generated actor with the resource, use a renamed fixture root to distinguish
    opened authority from the configured spelling, and exercise independent
    concurrent calls, operation denial, clean shutdown and invalid setup.
+   Add `tests/runtime-features/ConfinedFilesystemResourceTests.cs` to exercise
+   the shared byte limit and cancellation directly through the runtime API.
 3. Record verified behavior in implementation status. Use the existing compiler
    and runtime projects and test harnesses. Public spelling and error types,
    other platforms, in-place updates and power-loss guarantees stay outside
@@ -33,6 +35,7 @@ identity and an explicit operation policy shared by its attempts.
 | Configured path and operation confinement | A generated read and replacement reach the original opened directory after the configured path changes. Disabled creation and a read outside the root are refused. A shadow directory remains untouched. |
 | Concurrent ownership and immutable results | Two generated attempts return separate immutable text results while sharing one root. File and directory descriptors release at their respective boundaries. |
 | Invalid startup and cleanup | An invalid operation set opens no root and admits no actor work. Shutdown closes the configured root and admission for the valid host. |
+| Bounded and cancelled operations | The runtime tests exercise exact-fit and oversized operations through the combined resource. Failed or cancelled creation preserves completed bytes. A refused or cancelled replacement preserves the destination. A peer can still use the shared root. |
 
 Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
 `bash scripts/verify-compiler.sh`, `bash scripts/verify-runtime.sh`, the focused
@@ -50,8 +53,12 @@ generated test and confined-operation regressions with guarded TRX reports, and
   refused the other operations. Invalid operation sets and a zero byte limit
   left admission closed. File descriptors closed after each operation and the
   directory descriptor closed on host shutdown.
-- The draft records the confined-operation regression and broader verifier
-  outcomes, including separate local and hosted evidence.
+- The first trusted run reported that runtime source changes require a new
+  runtime feature test. The same branch now adds two runtime cases. The
+  base-owned stager accepted the added test file and preserved 154 existing
+  feature files. The guarded filesystem TRX passed all 14 cases with zero
+  skips, including the shared-limit and cancellation cases. The draft records
+  the broader verifier outcomes.
 
 ## Observe partial direct writes in a generated actor attempt
 
