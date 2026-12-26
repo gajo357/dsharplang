@@ -193,6 +193,15 @@ replacement executor observes rollback or the committed retry deadline, honors
 the accepted delay after settings change, and completes one fresh attempt under
 the pinned actor. The expired attempt retains its fault.
 
+The optional [#527 managed setup](implementation/issue-527-plan.md#implement-the-locked-managed-fixture-and-its-verification)
+builds two copies of the repository-owned `DSharp.ManagedProbe` fixture for
+`net11.0`. Its BCL inspector checks the exact managed file and metadata
+before either consumer restore. Separate local locked restores from the
+inspected package each execute the addition result `42`. Its dedicated
+verifier stages the reviewed fixture and additive tests for the pinned offline
+SDK container. Package declarations and CLR adapters remain with #87 and its
+successors.
+
 An internal #58 dependency-graph validator snapshots local integer-indexed
 edges and rejects missing nodes or cycles with an index-only witness; the
 runtime test covers deep graphs without recursive traversal and input mutation

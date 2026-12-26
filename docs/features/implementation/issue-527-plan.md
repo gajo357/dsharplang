@@ -50,3 +50,57 @@ not implement a verifier, enable arbitrary packages or select public D# syntax.
   proposal's path and overlay language was clarified after this run without
   changing compiler or test source. Exact-head hosted trusted checks remain
   required. The pre-existing untracked checkout `r/` digest stayed unchanged.
+
+## Implement the locked managed fixture and its verification
+
+Base `084e9a15647e28d9deb86e1790bbdd4816fe7471` on `main`.
+The merged [#528 proposal](https://github.com/gajo357/dsharplang/pull/528)
+and the [#527 setup decision](https://github.com/gajo357/dsharplang/issues/527)
+approve the exact fixture, test and verifier paths. The #9 runtime test setup,
+#16 interop design and #46 module support are merged. #87 depends on this setup.
+
+1. Add the managed probe, the exact local consumer and the BCL inspector under
+   `tests/interop-fixtures/`. Build the inspector from repository source. Pack
+   the probe in two independent directories, validate and normalize both
+   archives, compare their bytes and check the expected hash. Establish the
+   exact dependency-free consumer lock for that inspected package.
+2. Add an optional baseline and feature test under `tests/DSharp.Interop.Tests/`
+   and `tests/interop-features/`. Restore the locked consumer twice from the
+   inspected private feed with distinct caches and execute its addition probe.
+   Preserve independent compiler and background runtime builds.
+3. Add the scoped shell verifier, trusted staging, pilot and CI job. Stage
+   only reviewed baseline inputs and additive C# feature tests. Compare existing
+   files, reject symlinks, and keep the one-time bootstrap tied to this base.
+   Run package operations within a network-disabled pinned SDK container.
+   Require guarded baseline and feature reports and exercise a named failure
+   followed by a clean run.
+
+| Acceptance | Evidence |
+| --- | --- |
+| Exact local fixture | Independent normalized archive bytes match the reviewed SHA-256; the consumer has only the locked direct dependency; two clean cache restores each run the result 42. |
+| Pre-restore inspection | Bounded inspector accepts only the reviewed managed fixture layout and metadata; benign validation tests exercise changed input and unexpected ZIP entries without executing package code. |
+| Trusted verification | Staging tests exercise additive overlay, preservation of existing tests and trusted inputs, symlink rejection, and exact bootstrap. The isolated verifier rejects a named failing test then passes after its removal. |
+| Isolation | The job reports locked compiler-only and background-only builds beside the optional offline setup. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+`bash scripts/verify-compiler.sh`, `bash scripts/verify-interop.sh`, focused
+automation tests and `git diff --check`. Record exact local and hosted results.
+Package syntax, arbitrary graph and source policy, and CLR adapters stay with
+#87 and its successors. The hosted run must corroborate the fixture hash.
+
+### Managed fixture verification
+
+- SDK `11.0.100` passed bootstrap. The BCL inspector compiled without
+  warnings, checked the exact five-entry layout, and normalized independent
+  clean packs to SHA-256
+  `b9fde247b3018c83ba08aa3e23684b086575dd6b637ef4364d955971514fbd11`.
+- The consumer's lock contains one direct `DSharp.ManagedProbe` dependency,
+  requested at `[1.0.0, 1.0.0]` and resolved to `1.0.0`. Two private caches
+  each restored from the inspected local feed and executed result `42`.
+  The inspector rejected a changed digest and an unexpected ordinary readme.
+- The guarded pinned-SDK runs found one baseline and four feature tests,
+  with every test passing. Seven focused automation tests passed. Documentation
+  validation passed for 260 files and 730 local links.
+- The local `bash scripts/verify-interop.sh` completed its trusted locked
+  restore. The pinned MCR image download returned `Forbidden` before the
+  container ran. The draft records the isolated hosted check and pilot.

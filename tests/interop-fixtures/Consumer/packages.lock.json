@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net11.0": {
+      "DSharp.ManagedProbe": {
+        "type": "Direct",
+        "requested": "[1.0.0, 1.0.0]",
+        "resolved": "1.0.0",
+        "contentHash": "Zb8MnAN9v8OotArat4UAMADIhJZlyxA5xB4x5XQKM45NlYuwivGCokmcZY6PWqiBwaZEcidMMyYPNwhVzTZHYw=="
+      }
+    }
+  }
+}
