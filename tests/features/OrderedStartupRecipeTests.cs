@@ -219,7 +219,7 @@ public sealed class OrderedStartupRecipeTests
         Require(first.ActorType != second.ActorType && first.ActorType != recipe.ActorType && second.ActorType != recipe.ActorType);
         Require(first.ResourceTypes.Count == 1 && first.ResourceTypes[0] == recipe.ResourceType && second.ResourceTypes.Count == 0);
         Require(first.Registration.Path == "startup.ds" && first.Predicate.Path == "actors.ds" && first.Handle.Path == "actors.ds");
-        Require(recipe.CreateActor is null && recipe.InvokeHandle is null);
+        Require(recipe.CreateActor is not null && recipe.InvokeHandle is not null);
         Console.WriteLine("ordered recipe verified");
 
         static void Require(bool condition) { if (!condition) throw new InvalidOperationException(); }
