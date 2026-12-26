@@ -192,7 +192,7 @@ internal class CheckedApplicationHost<TResource> : ICheckedHostAdmission where T
         lock (gate) return registry?.Routes.GetValueOrDefault(target)?.Specializations;
     }
 
-    internal CheckedSelection Select<TMessage, TResult>(string target, TMessage message)
+    internal CheckedSelection SelectRoute<TMessage, TResult>(string target, TMessage message)
     {
         CheckedHostDeclaration<TResource, TMessage, TResult> route;
         lock (gate)
@@ -206,7 +206,7 @@ internal class CheckedApplicationHost<TResource> : ICheckedHostAdmission where T
         finally { LeaveAdmission(); }
     }
 
-    internal async Task<HostStartupFailure?> StartAsync<TProvider>(TProvider provider,
+    internal async Task<HostStartupFailure?> StartRoutesAsync<TProvider>(TProvider provider,
         Func<TProvider, IReadOnlyList<CheckedHostRegistration<TResource>>> configure,
         ConfigurationRegistration settings, string? profile, IEnumerable<KeyValuePair<string, string>> capturedSettings,
         Func<TProvider, JsonScalarRecord, CancellationToken, ValueTask<OpenedHostProvider<TResource>>> open,
@@ -305,7 +305,7 @@ internal class CheckedApplicationHost<TResource> : ICheckedHostAdmission where T
         lock (gate) return shutdown is not null;
     }
 
-    internal async Task<AttemptObservation<TResult>?> TryRunAsync<TMessage, TResult>(string target, TMessage message,
+    internal async Task<AttemptObservation<TResult>?> TryRunRouteAsync<TMessage, TResult>(string target, TMessage message,
         CancellationToken cancellationToken = default)
     {
         CheckedHostDeclaration<TResource, TMessage, TResult> route;
@@ -325,7 +325,7 @@ internal class CheckedApplicationHost<TResource> : ICheckedHostAdmission where T
         finally { LeaveAdmission(); }
     }
 
-    private protected async Task<T> TryRunTargetedAsync<TMessage, TResult, T>(ITargetedIntakeStore store,
+    private protected async Task<T> TryRunBoundTargetedAsync<TMessage, TResult, T>(ITargetedIntakeStore store,
         Func<CheckedTargetedExecution<TMessage, TResult>, Task<T>> execute, T unavailable)
     {
         CheckedTargetedExecution<TMessage, TResult> execution;
@@ -419,16 +419,16 @@ internal sealed class CheckedApplicationHost<TResource, TMessage, TResult> : Che
         CancellationToken cancellationToken = default, IActorDispatcher? dispatcher = null) where TProvider : class
     {
         ArgumentNullException.ThrowIfNull(configure);
-        return await base.StartAsync(provider, recipe => [configure(recipe)], settings, profile, capturedSettings,
+        return await StartRoutesAsync(provider, recipe => [configure(recipe)], settings, profile, capturedSettings,
             open, cancellationToken, dispatcher).ConfigureAwait(false);
     }
 
-    internal CheckedSelection Select(string target, TMessage message) => Select<TMessage, TResult>(target, message);
+    internal CheckedSelection Select(string target, TMessage message) => SelectRoute<TMessage, TResult>(target, message);
 
     internal Task<AttemptObservation<TResult>?> TryRunAsync(string target, TMessage message,
-        CancellationToken cancellationToken = default) => TryRunAsync<TMessage, TResult>(target, message, cancellationToken);
+        CancellationToken cancellationToken = default) => TryRunRouteAsync<TMessage, TResult>(target, message, cancellationToken);
 
     internal Task<T> TryRunTargetedAsync<T>(ITargetedIntakeStore store,
         Func<CheckedTargetedExecution<TMessage, TResult>, Task<T>> execute, T unavailable) =>
-        TryRunTargetedAsync<TMessage, TResult, T>(store, execute, unavailable);
+        TryRunBoundTargetedAsync<TMessage, TResult, T>(store, execute, unavailable);
 }

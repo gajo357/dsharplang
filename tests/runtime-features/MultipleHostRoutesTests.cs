@@ -38,7 +38,7 @@ public sealed class MultipleHostRoutesTests
         var settingsReads = 0;
         var opens = 0;
 
-        var failure = await host.StartAsync(provider, _ => routes, Settings, "test", Captured(), (_, _, _) =>
+        var failure = await host.StartRoutesAsync(provider, _ => routes, Settings, "test", Captured(), (_, _, _) =>
         {
             opens++;
             throw new InvalidOperationException("Registration must finish before opening a provider.");
@@ -48,8 +48,8 @@ public sealed class MultipleHostRoutesTests
         Assert.Equal(0, settingsReads);
         Assert.Equal(0, opens);
         Assert.False(host.IsReady);
-        Assert.Null(await host.TryRunAsync<int, int>("Read", 5));
-        Assert.Null(await host.TryRunAsync<string, string>("Describe", "work"));
+        Assert.Null(await host.TryRunRouteAsync<int, int>("Read", 5));
+        Assert.Null(await host.TryRunRouteAsync<string, string>("Describe", "work"));
         Assert.Equal(new HostShutdownResult(false, false), await host.StopAsync());
 
         IEnumerable<KeyValuePair<string, string>> Captured()
@@ -79,7 +79,7 @@ public sealed class MultipleHostRoutesTests
             });
         CheckedHostRegistration<IReader>[] routes = [reads, Describe(provider)];
 
-        var starting = host.StartAsync(provider, _ => routes, Settings, "test", [new("NUMBER", "42")],
+        var starting = host.StartRoutesAsync(provider, _ => routes, Settings, "test", [new("NUMBER", "42")],
             async (_, snapshot, cancellationToken) =>
             {
                 openEntered.SetResult();
@@ -94,24 +94,24 @@ public sealed class MultipleHostRoutesTests
         await openEntered.Task.WaitAsync(deadline);
         Assert.False(host.IsReady);
         Assert.Null(host.GetSpecializations("Describe"));
-        Assert.Null(await host.TryRunAsync<int, int>("Read", 5));
+        Assert.Null(await host.TryRunRouteAsync<int, int>("Read", 5));
         routes[1] = Describe(provider) with { Target = "Changed" };
         finishOpen.SetResult();
         Assert.Null(await starting.WaitAsync(deadline));
         Assert.Empty(host.GetSpecializations("Describe")!);
         Assert.Null(host.GetSpecializations("Changed"));
-        Assert.Null(await host.TryRunAsync<string, string>("Read", "wrong input"));
-        Assert.Null(await host.TryRunAsync<int, string>("Read", 5));
+        Assert.Null(await host.TryRunRouteAsync<string, string>("Read", "wrong input"));
+        Assert.Null(await host.TryRunRouteAsync<int, string>("Read", 5));
 
-        var pending = host.TryRunAsync<int, int>("Read", 5);
+        var pending = host.TryRunRouteAsync<int, int>("Read", 5);
         await handleEntered.Task.WaitAsync(deadline);
-        Assert.Equal("number:42", (await host.TryRunAsync<string, string>("Describe", "number").WaitAsync(deadline))!.Result);
+        Assert.Equal("number:42", (await host.TryRunRouteAsync<string, string>("Describe", "number").WaitAsync(deadline))!.Result);
 
         var stopping = host.StopAsync();
         Assert.False(host.IsReady);
         Assert.False(stopping.IsCompleted);
         Assert.Equal(0, releases);
-        Assert.Null(await host.TryRunAsync<string, string>("Describe", "number"));
+        Assert.Null(await host.TryRunRouteAsync<string, string>("Describe", "number"));
         finishHandle.SetResult();
         Assert.Equal(47, (await pending.WaitAsync(deadline))!.Result);
         Assert.Equal(new HostShutdownResult(false, false), await stopping.WaitAsync(deadline));

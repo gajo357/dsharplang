@@ -115,8 +115,8 @@ public sealed class MultipleHostRoutesTests
         await Task.WhenAll(a.OpenEntered.Task, b.OpenEntered.Task).WaitAsync(deadline);
         Require(!first.IsReady && !second.IsReady, "early readiness");
         Require(first.GetSpecializations(read) is null && second.GetSpecializations(compare) is null, "early registry");
-        Require(await first.TryRunAsync<Unit, int>(increment, default) is null, "early attempt");
-        Require(first.Select<Unit, int>(read, default).Status == CheckedSelectionStatus.Unavailable, "early selection");
+        Require(await first.TryRunRouteAsync<Unit, int>(increment, default) is null, "early attempt");
+        Require(first.SelectRoute<Unit, int>(read, default).Status == CheckedSelectionStatus.Unavailable, "early selection");
 
         b.FinishOpen.SetResult();
         Require(await startingB.WaitAsync(deadline) is null && second.IsReady, "second startup failed");
@@ -128,30 +128,30 @@ public sealed class MultipleHostRoutesTests
         var candidates = first.GetSpecializations(read)!;
         Require(candidates.Select(item => item.Actor).SequenceEqual([candidateOnly, increment]), "candidate order");
         Require(first.GetSpecializations(candidateOnly) is null && first.GetSpecializations(increment)!.Count == 0, "explicit registration");
-        var selection = first.Select<Unit, int>(read, default);
-        var direct = first.Select<Unit, int>(increment, default);
+        var selection = first.SelectRoute<Unit, int>(read, default);
+        var direct = first.SelectRoute<Unit, int>(increment, default);
         Require(selection is { Status: CheckedSelectionStatus.Selected, RequestedTarget: read, SelectedActor: increment } &&
             direct is { Status: CheckedSelectionStatus.Selected, RequestedTarget: increment, SelectedActor: increment } &&
             selection.ActorType == direct.ActorType, "independent candidate target");
-        Require(first.Select<Unit, string>(compare, default).Status == CheckedSelectionStatus.Unavailable &&
-            first.Select<Request, int>(compare, new Request(42)).Status == CheckedSelectionStatus.Unavailable, "wrong CLR contract");
-        Require(first.Select<Unit, int>(candidateOnly, default).Status == CheckedSelectionStatus.Unavailable, "implicit candidate target");
-        Require(await first.TryRunAsync<Unit, int>(read, default) is null, "unsafe default-only attempt");
-        Require(await first.TryRunAsync<Unit, int>("demo.Increment", default) is null, "case-insensitive target");
+        Require(first.SelectRoute<Unit, string>(compare, default).Status == CheckedSelectionStatus.Unavailable &&
+            first.SelectRoute<Request, int>(compare, new Request(42)).Status == CheckedSelectionStatus.Unavailable, "wrong CLR contract");
+        Require(first.SelectRoute<Unit, int>(candidateOnly, default).Status == CheckedSelectionStatus.Unavailable, "implicit candidate target");
+        Require(await first.TryRunRouteAsync<Unit, int>(read, default) is null, "unsafe default-only attempt");
+        Require(await first.TryRunRouteAsync<Unit, int>("demo.Increment", default) is null, "case-insensitive target");
 
-        Require((await first.TryRunAsync<Unit, int>(increment, default))!.Result == 43 &&
-            (await second.TryRunAsync<Unit, int>(increment, default))!.Result == 62, "wrong host provider");
-        Require((await first.TryRunAsync<Request, string>(compare, new Request(42)))!.Result == "match" &&
-            (await second.TryRunAsync<Request, string>(compare, new Request(42)))!.Result == "different", "wrong route contract");
+        Require((await first.TryRunRouteAsync<Unit, int>(increment, default))!.Result == 43 &&
+            (await second.TryRunRouteAsync<Unit, int>(increment, default))!.Result == 62, "wrong host provider");
+        Require((await first.TryRunRouteAsync<Request, string>(compare, new Request(42)))!.Result == "match" &&
+            (await second.TryRunRouteAsync<Request, string>(compare, new Request(42)))!.Result == "different", "wrong route contract");
         Require(a.Reads == 2 && b.Reads == 2, "incorrect attempt count");
         await first.StopAsync().WaitAsync(deadline);
         Require(a.Releases == 1 && b.Releases == 0 && !first.IsReady && second.IsReady, "shared shutdown");
-        Require(await first.TryRunAsync<Request, string>(compare, new Request(42)) is null, "admission after shutdown");
+        Require(await first.TryRunRouteAsync<Request, string>(compare, new Request(42)) is null, "admission after shutdown");
         await second.StopAsync().WaitAsync(deadline);
         Require(b.Releases == 1, "provider release count");
         Console.WriteLine("multiple host routes verified");
 
-        Task<HostStartupFailure?> Start(Host host, Provider provider, string number) => host.StartAsync(provider,
+        Task<HostStartupFailure?> Start(Host host, Provider provider, string number) => host.StartRoutesAsync(provider,
             Describe, settings, "test", [new("NUMBER", number)], static (recipe, snapshot, token) => recipe.Open(snapshot, token));
 
         static IReadOnlyList<CheckedHostRegistration<Reader>> Describe(Provider provider)

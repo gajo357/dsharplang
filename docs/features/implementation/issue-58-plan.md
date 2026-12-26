@@ -48,6 +48,10 @@ provider-group and policy integration remain open.
   each attempt and keeps the executor's instance-reuse guard in place.
 - Documentation validation covered 260 files and 724 local links. The draft
   PR records full local and hosted results for the submitted head.
+- The first hosted SQLite run found that reflective callers of the original
+  host could see both startup overloads. Give the new route operations distinct
+  method names so SQLite still finds one `StartAsync` by name. Preserve the
+  existing SQLite tests and trusted verifier, and rerun them on the repaired head.
 
 Base: `c416520380ec51cebadea22ea503542fedcd790e`.
 Issue: [#58](https://github.com/gajo357/dsharplang/issues/58).
