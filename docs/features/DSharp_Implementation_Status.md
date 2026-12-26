@@ -24,8 +24,8 @@ must share the default's exact Handle input and result, declare a synchronous
 interface binding. The [example](../../examples/ordered-startup-recipe.ds)
 declares two candidates. Generated tests inspect their nominal identities,
 resource types and source locations in order and execute the inert declaration.
-Candidate recipes omit the default-only execution callbacks. Predicate purity
-and selection belong to #242, and subscription registration remains in #54.
+Candidate recipes omit the default-only execution callbacks. Subscription
+registration remains in #54.
 
 The [#58 checked host slice](implementation/issue-58-plan.md#start-one-checked-application)
 starts one default target with one eager interface provider. The internal host
@@ -43,7 +43,18 @@ settings and provider acquisitions and check that each publishes and releases
 its registry independently. Runtime tests reject duplicate candidate identities
 and actor types, fallback reuse and unbound interfaces before startup work. The
 existing default-only admission paths stay closed for specialized routes until
-#242 adds selection. Candidate-only actors have no standalone route.
+#61 integrates selection. Candidate-only actors have no standalone route.
+
+The [#242 targeted selection slice](implementation/issue-242-plan.md#check-and-select-the-first-targeted-specialization)
+checks registered `canHandle` bodies for Boolean expressions, immutable message
+field reads and supported scalar comparisons. The compiler rejects resource
+reads, helper calls and other unchecked operations in the predicate; it emits
+a typed callback that receives only the message. A ready host evaluates its
+frozen chain in order and returns the requested target, the first matching
+implementation or fallback, and the exact CLR Handle contract. A predicate
+fault refuses selection immediately. Tests execute generated callbacks on two
+hosts and count visits and faults in the runtime selector. Durable admission,
+retained selection and subscription delivery remain with their owning slices.
 
 The [#61 first SQLite intake slice](implementation/issue-61-plan.md#first-sqlite-targeted-intake)
 binds targeted `Dispatch` to one checked, ready default target. The trusted

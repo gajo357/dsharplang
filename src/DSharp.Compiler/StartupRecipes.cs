@@ -5,7 +5,10 @@ namespace DSharp.Compiler;
 public sealed record StartupSource(string Path, SourceSpan Span);
 
 public sealed record BoundStartupSpecialization(BoundActorDeclaration Actor, StartupSource RegistrationSource,
-    StartupSource PredicateSource);
+    StartupSource PredicateSource)
+{
+    internal string PredicateImplementation { get; init; } = "";
+}
 
 public sealed record BoundStartupRecipe(string Module, string Entry, BoundActorDeclaration Actor,
     string ResourceInterface, StartupSource EntrySource, StartupSource BindingSource, StartupSource RegistrationSource)
@@ -118,7 +121,8 @@ internal static class StartupRecipes
     }
 
     public static BoundStartupRecipe Bind(StartupFunctionSyntax startup, ModuleSyntax module,
-        IReadOnlyList<BoundActorDeclaration> actors, Func<string, string> displayType, string path)
+        IReadOnlyList<BoundActorDeclaration> actors, Func<string, string> displayType,
+        Func<BoundActorDeclaration, BoundFunction> createPredicateBody, string path)
     {
         var actorIndexes = module.Actors.Select((actor, index) => (actor.Name.Text, Index: index))
             .ToDictionary(item => item.Text, item => item.Index, StringComparer.Ordinal);
@@ -160,7 +164,13 @@ internal static class StartupRecipes
                 parameter.Type.Text != message)
                 throw Error(predicate?.Name ?? item.Actor, "In top-level Bind and Register statements, a specialization requires a synchronous canHandle with the exact Handle input and bool result.", path);
 
-            checkedSpecializations.Add(new(actors[index], Location(item.Registration), Location(predicate.Name)));
+            var implementation = createPredicateBody(actors[index]);
+            if (implementation.RequiresDispatcher || implementation.Body is not null || implementation.Locals.Count != 0 ||
+                implementation.Expression is not { } body || !PurePredicate(body, parameter.Name.Text))
+                throw Error(predicate.Name, "A specialization canHandle must be pure: use only immutable message fields, scalar comparisons, and Boolean expressions.", path);
+
+            checkedSpecializations.Add(new(actors[index], Location(item.Registration), Location(predicate.Name))
+                { PredicateImplementation = implementation.Name });
         }
         return new(startup.Module, startup.Name.Text, actors[actorIndex], displayType(resourceInterface),
             Location(startup.Name), Location(startup.Binding), Location(startup.Registration))
@@ -170,6 +180,28 @@ internal static class StartupRecipes
             InterfaceIdentity = resourceInterface
         };
     }
+
+    private static bool PurePredicate(BoundExpression expression, string message) => expression switch
+    {
+        BoundBool or BoundInt or BoundInteger or BoundDecimal or BoundFloat32 or BoundFloat64 or BoundText => true,
+        BoundReference or BoundFieldAccess => ReadsMessage(expression, message),
+        BoundUnary { Operator: "!" } unary => PurePredicate(unary.Operand, message),
+        BoundUnary { Operator: "-", Operand: BoundInt or BoundInteger or BoundDecimal or BoundFloat32 or BoundFloat64 } => true,
+        BoundBinary { Operator: "&&" or "||" } binary =>
+            PurePredicate(binary.Left, message) && PurePredicate(binary.Right, message),
+        BoundBinary { Operator: "==" or "!=" or "<" or "<=" or ">" or ">=", OperandType:
+            "bool" or "string" or "char" or "int" or "long" or "byte" or "sbyte" or "short" or
+            "ushort" or "uint" or "ulong" or "float32" or "float" or "decimal" } comparison =>
+            PurePredicate(comparison.Left, message) && PurePredicate(comparison.Right, message),
+        _ => false
+    };
+
+    private static bool ReadsMessage(BoundExpression expression, string message) => expression switch
+    {
+        BoundReference value => value.Name == message,
+        BoundFieldAccess field => ReadsMessage(field.Receiver, message),
+        _ => false
+    };
 
     public static void EmitHostingTypes(StringBuilder output, string name)
     {
@@ -182,7 +214,10 @@ internal static class StartupRecipes
 
                 public sealed record SpecializationRecipe(string Actor, global::System.Type ActorType,
                     global::System.Collections.Generic.IReadOnlyList<global::System.Type> ResourceTypes,
-                    Source Registration, Source Handle, Source Predicate);
+                    Source Registration, Source Handle, Source Predicate)
+                {
+                    internal global::System.Delegate CanHandle { get; init; }
+                }
 
                 public sealed record StartupRecipe<TResource, TMessage, TResult>(string Target, string ResourceInterface,
                     string Message, string Result, global::System.Type ActorType,
