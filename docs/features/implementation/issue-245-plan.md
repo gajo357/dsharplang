@@ -41,6 +41,20 @@ existing checked internal executor and needs no new syntax, runtime API,
 dependency or verifier change. Durable retry and process restart through
 SQLite remain a subsequent #245 integration, using the landed #64/#65 path.
 
+### Checked filesystem verification
+
+- The pinned SDK 11.0.100 on Linux x64 passed the focused generated-host case
+  and four compile rejection cases in a guarded TRX. The generated actor
+  returned the correct independent byte counts for overlapping requests. Its
+  cancelled call created no file, its invalid path left the sibling file
+  intact, and its failed publication left the original directory and no stage.
+- A repeated replacement yielded the same complete file. All six attempt
+  bindings and the host-owned capability released. The compiler refused
+  the interface in direct and record message inputs, as an actor result and
+  as a local alias of the dependency.
+- The draft records the standalone compiler and runtime checks and the
+  base-owned hosted verification.
+
 ## Write one new file directly within its opened directory
 
 Base `b606ce70966a82f6794a6701eae0727c1c33ea7d` on `main`. [#245](https://github.com/gajo357/dsharplang/issues/245) and the [accepted #77 resource boundary](issue-77-decision.md#accepted-boundaries) require real partial-write behavior in addition to explicit atomic replacement. The [existing fixture](https://github.com/gajo357/dsharplang/pull/586) shows the distinction with ordinary file paths. Merged [#771](https://github.com/gajo357/dsharplang/pull/771) and [#772](https://github.com/gajo357/dsharplang/pull/772) supply the private Linux x64 handle-relative read and replacement capabilities. The [existing isolated runtime setup](https://github.com/gajo357/dsharplang/pull/253) covers internal runtime code and additive tests without project changes.
