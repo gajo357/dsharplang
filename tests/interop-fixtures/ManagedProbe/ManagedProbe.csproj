@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>DSharp.ManagedProbe</PackageId>
+    <Version>1.0.0</Version>
+    <Description>A fixed managed fixture for DSharp interop tests.</Description>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+</Project>
