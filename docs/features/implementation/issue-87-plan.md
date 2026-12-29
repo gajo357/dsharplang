@@ -77,9 +77,30 @@ harness is needed for the approved slice.
   links, then passed all 137 automation tests and locked restore. Docker
   returned `Forbidden` downloading the pinned SDK image configuration, so this
   invocation stopped before isolated compiler or runtime tests.
-- The initial standalone compiler run passed 18 baseline tests and all 415
-  tests in the A–M partition. Its 514,945-byte TRX exceeded the existing
-  512,000-byte guard. Renaming the new package test class to
+- The initial standalone compiler run (`bash /workspace/.dsharp/check-compiler.sh`,
+  which invokes `bash scripts/verify-compiler.sh` from a short source snapshot)
+  passed 18 baseline tests and all 755 feature tests with zero skips. The
+  A–M partition's 415 tests produced a 514,945-byte TRX, exceeding the
+  existing 512,000-byte guard. The N–Z partition's 340 tests produced 418,409
+  bytes. Renaming the new package test class to
   `NuGetLockedPackageCliTests` places all three tests in the smaller N–Z
   partition using the existing filters. The verifier and test assertions stay
   intact.
+- The focused filter `FullyQualifiedName~NuGetLockedPackageCliTests` passed
+  all three tests with zero skips after the partition repair.
+- `bash scripts/verify-interop.sh` completed its locked restore. The same
+  `Forbidden` error pulling the pinned SDK image stopped local fixture
+  preparation. The hosted interop workflow ran the pinned image.
+- `AI_COMPILER_IMAGE=dsharp-local-sdk:11.0.100 node .github/ai/verify-runtime.mjs "$PWD" "$PWD/artifacts/issue-87/runtime-local"`
+  passed two baseline and 563 feature tests with zero skips in the network-disabled
+  container. This recovery used the environment's locally built SDK image.
+- On repaired source head `1f9b08add7bb20a1b2b19b5239b0ca119ae73d07`, GitHub
+  passed the unchanged guarded compiler verifier and uploaded its reports. The
+  pinned-image interop job also passed the offline fixture and named failure
+  pilot. The SQLite, HTTP and PostgreSQL jobs passed on the same head.
+  [Compiler verification](https://github.com/gajo357/dsharplang/actions/runs/52521916691/job/162493214675)
+  · [Interop verification](https://github.com/gajo357/dsharplang/actions/runs/52521916601/job/162493216370)
+
+## Draft pull request
+
+[PR #800](https://github.com/gajo357/dsharplang/pull/800)
