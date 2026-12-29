@@ -2,12 +2,31 @@ using DSharp.Compiler;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 
-var showBackendOutput = args.Length > 1 && args[0] == "compile" && args[1] == "--show-backend-output";
-var firstSource = showBackendOutput ? 2 : 1;
-if (args.Length < 2 || !new[] { "check", "compile" }.Contains(args[0]) ||
-    (args[0] == "compile" && args.Length < firstSource + 2))
+var isCompile = args.Length > 0 && args[0] == "compile";
+var showBackendOutput = false;
+var firstSource = 1;
+var packageOptions = new Dictionary<string, string>(StringComparer.Ordinal);
+while (isCompile && firstSource < args.Length)
 {
-    Console.Error.WriteLine("Usage: dsharp check <source.ds> [source.ds ...] | dsharp compile [--show-backend-output] <source.ds> [source.ds ...] <output-directory>");
+    var option = args[firstSource];
+    if (option == "--show-backend-output" && !showBackendOutput)
+    {
+        showBackendOutput = true;
+        firstSource++;
+        continue;
+    }
+    if (!IsPackageOption(option)) break;
+    if (firstSource + 1 >= args.Length || args[firstSource + 1].StartsWith("--", StringComparison.Ordinal) ||
+        string.IsNullOrWhiteSpace(args[firstSource + 1]) || !packageOptions.TryAdd(option, args[firstSource + 1]))
+        return PackageUsageError();
+    firstSource += 2;
+}
+if (args.Skip(firstSource).Any(IsPackageOption) || packageOptions.Count is not (0 or 3))
+    return PackageUsageError();
+if (args.Length < 2 || !new[] { "check", "compile" }.Contains(args[0]) ||
+    (isCompile && args.Length < firstSource + 2))
+{
+    Console.Error.WriteLine("Usage: dsharp check <source.ds> [source.ds ...] | dsharp compile [--show-backend-output] [--package <id@version> --package-lock <path> --package-source <directory>] <source.ds> [source.ds ...] <output-directory>");
     return 2;
 }
 try
@@ -21,7 +40,7 @@ try
     foreach (var diagnostic in result.Diagnostics)
         Console.Error.WriteLine($"{diagnostic.Path}({diagnostic.Span.Line},{diagnostic.Span.Column}): {diagnostic.Code}: {diagnostic.Message}");
     if (result.Diagnostics.Count != 0) return 1;
-    if (args[0] == "compile")
+    if (isCompile)
     {
         var outputDirectory = args[^1];
         byte[]? runtimeAssembly = null;
@@ -54,6 +73,21 @@ try
                 throw new InvalidDataException("DSHARP_RUNTIME_ASSEMBLY must name a valid managed assembly with identity DSharp.Runtime.", error);
             }
         }
+        if (packageOptions.Count > 0)
+        {
+            try
+            {
+                var package = LockedPackageReference.Read(packageOptions["--package"],
+                    packageOptions["--package-lock"], packageOptions["--package-source"]);
+                return await LockedPackageBuild.RunAsync(package, result.CSharp!, runtimeAssembly, outputDirectory,
+                    showBackendOutput, Console.OpenStandardOutput(), Console.OpenStandardError());
+            }
+            catch (InvalidDataException error)
+            {
+                Console.Error.WriteLine($"DS0003: {error.Message}");
+                return 1;
+            }
+        }
         Directory.CreateDirectory(outputDirectory);
         File.WriteAllText(Path.Combine(outputDirectory, "Generated.cs"), result.CSharp);
         if (runtimeAssembly is not null)
@@ -74,4 +108,12 @@ try
 catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
 {
     Console.Error.WriteLine($"DS0001: {error.Message}"); return 1;
+}
+
+static bool IsPackageOption(string option) => option is "--package" or "--package-lock" or "--package-source";
+
+static int PackageUsageError()
+{
+    Console.Error.WriteLine("DS0003: Specify --package, --package-lock and --package-source once each before the compile source paths.");
+    return 2;
 }

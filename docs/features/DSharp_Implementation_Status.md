@@ -199,8 +199,16 @@ builds two copies of the repository-owned `DSharp.ManagedProbe` fixture for
 before either consumer restore. Separate local locked restores from the
 inspected package each execute the addition result `42`. Its dedicated
 verifier stages the reviewed fixture and additive tests for the pinned offline
-SDK container. Package declarations and CLR adapters remain with #87 and its
-successors.
+SDK container. The merged fixture supplies the first #87 package build.
+
+The [#87 explicit package build](implementation/issue-87-plan.md) accepts
+`DSharp.ManagedProbe@1.0.0`, an existing NuGet lock and one local feed directory
+through `dsharp compile`. The CLI pins the complete archive reviewed in #527,
+checks the `net11.0` lock and content hash, and runs locked restore from a private
+copy of the inspected bytes. It requires the SDK to select the reviewed managed
+asset before building the generated C# project. Compiler feature tests execute
+the generated D# result and separately exercise the copied managed assembly.
+The first slice covers the single approved package and its empty transitive graph.
 
 An internal #58 dependency-graph validator snapshots local integer-indexed
 edges and rejects missing nodes or cycles with an index-only witness; the
