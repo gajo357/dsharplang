@@ -5,7 +5,7 @@ using Xunit;
 
 namespace DSharp.Tests;
 
-public sealed class LockedPackageCliTests
+public sealed class NuGetLockedPackageCliTests
 {
     private const string Reference = "DSharp.ManagedProbe@1.0.0";
     private const string ArchiveName = "DSharp.ManagedProbe.1.0.0.nupkg";

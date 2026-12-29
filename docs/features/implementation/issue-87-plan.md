@@ -39,7 +39,7 @@ existing package-free compile and check entry points remain available.
    managed `net11.0` asset selection, and build with `--no-restore`. Publish the
    generated source, project, lock and build outputs after success.
 4. Reuse #527's fixture sources and inspector from compiler feature tests
-   under `tests/features/LockedPackageCliTests.cs`. Record demonstrated
+   under `tests/features/NuGetLockedPackageCliTests.cs`. Record demonstrated
    behavior in `docs/features/DSharp_Implementation_Status.md`. Existing
    manifests, test inputs, workflows and trusted verifiers remain unchanged.
 
@@ -55,7 +55,7 @@ existing package-free compile and check entry points remain available.
 
 Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
 `bash scripts/verify-compiler.sh`, `bash scripts/verify-interop.sh`, the
-focused `LockedPackageCliTests` filter through the existing feature project,
+focused `NuGetLockedPackageCliTests` filter through the existing feature project,
 and `git diff --check`. Record local results and hosted evidence separately.
 
 ## Decisions and blockers
@@ -73,3 +73,13 @@ harness is needed for the approved slice.
   passed all three feature tests. `node scripts/check-test-results.mjs artifacts/issue-87/locked-package.trx`
   recorded three passes and zero skips. Both generated D# runs returned `42`,
   and the selected managed assembly's addition returned `42` in each output.
+- `bash .github/ai/verify.sh` validated 261 documentation files and 732 local
+  links, then passed all 137 automation tests and locked restore. Docker
+  returned `Forbidden` downloading the pinned SDK image configuration, so this
+  invocation stopped before isolated compiler or runtime tests.
+- The initial standalone compiler run passed 18 baseline tests and all 415
+  tests in the A–M partition. Its 514,945-byte TRX exceeded the existing
+  512,000-byte guard. Renaming the new package test class to
+  `NuGetLockedPackageCliTests` places all three tests in the smaller N–Z
+  partition using the existing filters. The verifier and test assertions stay
+  intact.
