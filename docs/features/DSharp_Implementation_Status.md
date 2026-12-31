@@ -44,8 +44,7 @@ the startup entry. Generated execution tests inspect each typed recipe and its
 locations, verify startup performs zero provider reads, and exercise the
 existing Handle path separately. The
 [example](../../examples/explicit-startup-subscriptions.ds) registers two
-subscribed targets for one message and a target with no subscription. Host
-freezing, selection and durable fan-out remain with #58, #242 and #69.
+subscribed targets for one message and a target with no subscription.
 
 The [#58 checked host slice](implementation/issue-58-plan.md#start-one-checked-application)
 starts one default target with one eager interface provider. The internal host
@@ -71,7 +70,17 @@ routes by exact target and Handle types, select an explicitly registered
 specialization, and exercise distinct Handle contracts against each host's
 own settings. Runtime tests exercise invalid route sets, snapshot isolation
 and provider release after admitted attempts drain. Subscriptions and multiple
-provider bindings remain open.
+provider bindings were outside that slice.
+
+The [#804 host subscription slice](implementation/issue-804-plan.md) validates
+explicit generated subscriptions before settings or provider work. The
+embedding supplies an existing decodable Unit or flat-record input codec.
+Startup checks ordinal IDs, exact message types, public targets, and consistent
+codec identities and schemas. It exposes an immutable snapshot only while
+each host is ready. Generated and runtime tests verify independent host
+lifetimes, rejection of invalid declarations and no codec, predicate or actor
+execution during startup. Broader codec support, per-subscription selection and
+durable fan-out remain with #58, #78, #242 and #69.
 
 The [#242 targeted selection slice](implementation/issue-242-plan.md#check-and-select-the-first-targeted-specialization)
 checks registered `canHandle` bodies for Boolean expressions, immutable message

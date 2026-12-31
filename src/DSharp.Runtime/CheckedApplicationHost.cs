@@ -15,10 +15,17 @@ internal enum CheckedSelectionStatus { Unavailable, Selected, PredicateFault }
 internal sealed record CheckedSelection(CheckedSelectionStatus Status, string RequestedTarget,
     string? SelectedActor = null, Type? ActorType = null, Type? MessageType = null, Type? ResultType = null);
 
+internal sealed record CheckedHostSubscription(string Id, string Target, Type MessageType);
+
+internal sealed record FrozenHostSubscription(CheckedHostSubscription Declaration, string ContractId,
+    JsonContractIdentity Contract);
+
 internal abstract record CheckedHostRegistration<TResource>(string Target, string ResourceInterface, object Provider)
     where TResource : class
 {
     internal abstract IReadOnlyList<CheckedHostSpecialization> Specializations { get; init; }
+    internal abstract IReadOnlyList<CheckedHostSubscription> Subscriptions { get; init; }
+    internal abstract (string Id, JsonContractIdentity Identity)? SubscriptionContract { get; }
     internal abstract CheckedHostRegistration<TResource>? Freeze(bool hasDispatcher);
     internal abstract Delegate? BindTargeted(CheckedTargetedRoute route);
     internal abstract CheckedTargetedExecution CreateTargetedExecution(TResource resource, CheckedTargetedDispatcher dispatcher);
@@ -35,6 +42,10 @@ internal sealed record CheckedHostDeclaration<TResource, TMessage, TResult>(
 {
     internal Type? DefaultActorType { get; init; }
     internal override IReadOnlyList<CheckedHostSpecialization> Specializations { get; init; } = Array.Empty<CheckedHostSpecialization>();
+    internal override IReadOnlyList<CheckedHostSubscription> Subscriptions { get; init; } = Array.Empty<CheckedHostSubscription>();
+    internal TargetedJsonContract<TMessage>? SubscriptionInput { get; init; }
+    internal override (string Id, JsonContractIdentity Identity)? SubscriptionContract =>
+        SubscriptionInput is { AcceptsInput: true, CanDecode: true } codec ? (codec.Id, codec.Metadata) : null;
     internal Func<TResource, AttemptResourceScope, CancellationToken, ValueTask<TResource>>? AcquireAttemptResource { get; init; }
 
     internal override CheckedHostRegistration<TResource>? Freeze(bool hasDispatcher)
@@ -43,7 +54,14 @@ internal sealed record CheckedHostDeclaration<TResource, TMessage, TResult>(
         if (candidates is null || (CreateActor is null) != (InvokeHandle is null) ||
             candidates.Count == 0 && CreateActor is null || CreateActor is not null && RequiresDispatcher && !hasDispatcher)
             return null;
-        return this with { Specializations = candidates };
+        var subscriptions = Subscriptions.ToArray();
+        foreach (var subscription in subscriptions)
+        {
+            if (subscription is null || subscription.Target != Target || subscription.MessageType != typeof(TMessage))
+                return null;
+            CheckedTargetedIdentity.Validate(subscription.Id);
+        }
+        return this with { Specializations = candidates, Subscriptions = Array.AsReadOnly(subscriptions) };
     }
 
     internal bool IsDefaultOnly => Specializations.Count == 0;
@@ -196,7 +214,8 @@ internal sealed record HostShutdownResult(bool CancellationCallbackFailed, bool 
 internal class CheckedApplicationHost<TResource> : ICheckedHostAdmission where TResource : class
 {
     private sealed record ReadyRegistry(FrozenDictionary<string, CheckedHostRegistration<TResource>> Routes,
-        TResource Resource, IActorDispatcher? Dispatcher, FrozenDictionary<string, CheckedTargetedExecution> TargetedExecution);
+        TResource Resource, IActorDispatcher? Dispatcher, FrozenDictionary<string, CheckedTargetedExecution> TargetedExecution,
+        FrozenDictionary<string, FrozenHostSubscription> Subscriptions);
 
     private readonly object gate = new();
     private readonly CancellationTokenSource shutdownCancellation = new();
@@ -216,6 +235,11 @@ internal class CheckedApplicationHost<TResource> : ICheckedHostAdmission where T
     internal IReadOnlyList<CheckedHostSpecialization>? GetSpecializations(string target)
     {
         lock (gate) return registry?.Routes.GetValueOrDefault(target)?.Specializations;
+    }
+
+    internal FrozenHostSubscription? GetSubscription(string id)
+    {
+        lock (gate) return registry?.Subscriptions.GetValueOrDefault(id);
     }
 
     internal CheckedSelection SelectRoute<TMessage, TResult>(string target, TMessage message)
@@ -258,7 +282,8 @@ internal class CheckedApplicationHost<TResource> : ICheckedHostAdmission where T
         {
             token.ThrowIfCancellationRequested();
             var declarations = configure(provider);
-            if (FreezeRoutes(provider, declarations, dispatcher is not null) is not { } routes)
+            if (FreezeRoutes(provider, declarations, dispatcher is not null) is not { } routes ||
+                FreezeSubscriptions(routes.Values) is not { } subscriptions)
                 return new(HostStartupFailureKind.Registration);
 
             if (dispatcher is CheckedTargetedDispatcher targeted && !targeted.Bind(this, routes))
@@ -276,7 +301,7 @@ internal class CheckedApplicationHost<TResource> : ICheckedHostAdmission where T
                 ? routes.Values.Select(route => route.CreateTargetedExecution(acquired.Instance, bound))
                     .ToFrozenDictionary(route => route.TargetId, StringComparer.Ordinal)
                 : FrozenDictionary<string, CheckedTargetedExecution>.Empty;
-            var ready = new ReadyRegistry(routes, acquired.Instance, dispatcher, execution);
+            var ready = new ReadyRegistry(routes, acquired.Instance, dispatcher, execution, subscriptions);
 
             lock (gate)
             {
@@ -324,6 +349,33 @@ internal class CheckedApplicationHost<TResource> : ICheckedHostAdmission where T
         }
         return HostDependencyGraph.TryCreate(dependencies, out _, out _)
             ? routes.ToFrozenDictionary(StringComparer.Ordinal) : null;
+    }
+
+    private static FrozenDictionary<string, FrozenHostSubscription>? FreezeSubscriptions(
+        IEnumerable<CheckedHostRegistration<TResource>> routes)
+    {
+        var subscriptions = new Dictionary<string, FrozenHostSubscription>(StringComparer.Ordinal);
+        var byType = new Dictionary<Type, (string Id, JsonContractIdentity Identity)>();
+        var byContractId = new Dictionary<string, Type>(StringComparer.Ordinal);
+        foreach (var route in routes)
+        {
+            if (route.Subscriptions.Count == 0) continue;
+            if (route.SubscriptionContract is not { } contract) return null;
+
+            // Each message type has one contract per host. An identity also
+            // cannot silently alias another checked message type.
+            var message = route.Subscriptions[0].MessageType;
+            if (!byType.TryAdd(message, contract))
+            {
+                var current = byType[message];
+                if (current.Id != contract.Id || !current.Identity.Matches(contract.Identity.Bytes)) return null;
+            }
+            if (!byContractId.TryAdd(contract.Id, message) && byContractId[contract.Id] != message) return null;
+            foreach (var declaration in route.Subscriptions)
+                if (!subscriptions.TryAdd(declaration.Id, new(declaration, contract.Id, contract.Identity)))
+                    return null;
+        }
+        return subscriptions.ToFrozenDictionary(StringComparer.Ordinal);
     }
 
     private bool IsStopping()
