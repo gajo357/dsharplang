@@ -104,7 +104,7 @@ public sealed class SubscriptionStartupRecipeTests
     [InlineData("config.Register<Audit>().SubscribeTo<Missing>(\"one\")", "supported declared record or union")]
     [InlineData("config.Register<Scalar>().SubscribeTo<int>(\"one\")", "supported declared record or union")]
     [InlineData("config.Register<Audit>().SubscribeTo<Notice>(\"one\").SpecializeWith<First>()", "must follow all SpecializeWith")]
-    [InlineData("config.SubscribeTo<Notice>(\"one\")", "top-level Bind and Register")]
+    [InlineData("config.SubscribeTo<Notice>(\"one\")", "only Bind and Register")]
     [InlineData("let chain = config.Register<Audit>().SubscribeTo<Notice>(\"one\")", "top-level Bind and Register")]
     public void RejectsInvalidDeclarations(string body, string message)
     {

@@ -62,3 +62,19 @@ stay with #69. This child introduces no new runtime policy or dependency.
   limits during builds, before the isolated verifier. All five passed when
   rerun with `node --test --test-concurrency=1` on those same test files.
   The reviewed SDK image failed to pull independently with `Forbidden`.
+
+## Preserve rejection of standalone subscription calls
+
+On the first [Compiler run](https://github.com/gajo357/dsharplang/actions/runs/53022775083)
+and [trusted CI run](https://github.com/gajo357/dsharplang/actions/runs/53022775081),
+the same existing startup test failed. A direct `config.SubscribeTo<ReadNumber>()`
+still failed to compile, but the suffix argument validator intercepted it and
+changed the diagnostic. The compiler now examines subscription arguments only
+on a member-call chain. The direct form keeps its existing startup diagnostic,
+including when an ID is supplied. The existing rejection test and both
+verifiers are unchanged.
+
+After reproducing the failure locally, the pinned Release build and all 71
+startup recipe cases passed with the repair. These cases include the
+unchanged standalone rejection, valid chained subscriptions, malformed
+suffix arguments and generated execution.

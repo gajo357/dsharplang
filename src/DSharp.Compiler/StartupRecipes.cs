@@ -67,7 +67,7 @@ internal static class StartupRecipes
             var subscriptions = new List<StartupSubscriptionSyntax>();
             var reversed = new List<StartupSpecializationSyntax>();
             var callRoot = (statement as ExpressionStatementSyntax)?.Expression;
-            while (callRoot is MemberCallSyntax { Member.Text: "SubscribeTo" } subscription)
+            while (callRoot is MemberCallSyntax { Member.Text: "SubscribeTo", Receiver: MemberCallSyntax } subscription)
             {
                 if (subscription.TypeArguments.Count != 1 || subscription.Arguments.Count != 1)
                     throw Error(subscription.Member, "SubscribeTo requires one explicit message type and one subscription ID.");
@@ -83,7 +83,7 @@ internal static class StartupRecipes
                 reversed.Add(new(candidate.Member, candidate.TypeArguments[0]));
                 callRoot = candidate.Receiver;
             }
-            if (callRoot is MemberCallSyntax { Member.Text: "SubscribeTo" } misplaced)
+            if (reversed.Count != 0 && callRoot is MemberCallSyntax { Member.Text: "SubscribeTo" } misplaced)
                 throw Error(misplaced.Member, "SubscribeTo must follow all SpecializeWith clauses.");
             if (callRoot is not MemberCallSyntax { Receiver: ValueSyntax receiver } call ||
                 receiver.Value.Text != config.Text ||
