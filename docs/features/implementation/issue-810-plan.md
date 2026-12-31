@@ -54,3 +54,10 @@ Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
   found no publication or intents after reopening. The after-commit test
   recovered the original receipt and both intents without invoking routing.
 - The full verification results are tracked in the draft PR.
+
+The first hosted standalone compiler run passed 18 baseline and 776 feature
+tests, but its A–M TRX exceeded the existing 512,000-byte size limit. This PR
+rebalances the standalone reports to A–L and the complement. It retains the
+same tests, both reports and all existing result and size guards. The isolated
+base verifier keeps its existing partition. A verifier regression test checks
+the M boundary in both modes and rejection of an oversized standalone report.

@@ -13,14 +13,14 @@ dotnet test tests/DSharp.Compiler.Tests --no-build --no-restore --configuration 
 node scripts/check-test-results.mjs "$reports/compiler.trx"
 
 if node --input-type=module -e 'import { files } from "./scripts/validation.mjs"; process.exit(files("tests/features").some(p => p.endsWith(".cs")) ? 0 : 1)'; then
-  # Complementary filters cover the entire discovered feature suite while
-  # keeping each raw TRX inside the unchanged report size guard.
+  # The standalone checkout produces larger reports than the isolated
+  # verifier. Move the M classes to the second report for more headroom.
   first_filter='' other_filter=''
-  for prefix in {A..M}; do
+  for prefix in {A..L}; do
     first_filter="${first_filter:+$first_filter|}FullyQualifiedName~DSharp.Tests.$prefix"
     other_filter="${other_filter:+$other_filter&}FullyQualifiedName!~DSharp.Tests.$prefix"
   done
   dotnet test tests/DSharp.Compiler.Tests --no-restore --configuration Release -p:DSharpTestGroup=Features --filter "$first_filter" --logger 'trx;LogFileName=features-first.trx' --results-directory "$reports"
   dotnet test tests/DSharp.Compiler.Tests --no-build --no-restore --configuration Release -p:DSharpTestGroup=Features --filter "$other_filter" --logger 'trx;LogFileName=features.trx' --results-directory "$reports"
-  node scripts/check-test-partitions.mjs "$reports/features-first.trx" "$reports/features.trx"
+  node scripts/check-test-partitions.mjs "$reports/features-first.trx" "$reports/features.trx" --standalone
 fi
