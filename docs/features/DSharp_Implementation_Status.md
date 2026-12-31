@@ -79,8 +79,8 @@ Startup checks ordinal IDs, exact message types, public targets, and consistent
 codec identities and schemas. It exposes an immutable snapshot only while
 each host is ready. Generated and runtime tests verify independent host
 lifetimes, rejection of invalid declarations and no codec, predicate or actor
-execution during startup. Broader codec support, per-subscription selection and
-durable fan-out remain with #58, #78, #242 and #69.
+execution during startup. Broader codec support and durable fan-out remain
+with #58, #78 and #69.
 
 The [#242 targeted selection slice](implementation/issue-242-plan.md#check-and-select-the-first-targeted-specialization)
 checks registered `canHandle` bodies for Boolean expressions, immutable message
@@ -90,8 +90,17 @@ a typed callback that receives only the message. A ready host evaluates its
 frozen chain in order and returns the requested target, the first matching
 implementation or fallback, and the exact CLR Handle contract. A predicate
 fault refuses selection immediately. Tests execute generated callbacks on two
-hosts and count visits and faults in the runtime selector. Subscription
-selection remains with #242 and #69.
+hosts and count visits and faults in the runtime selector.
+
+The [#806 selection slice](implementation/issue-806-plan.md) applies this
+selector to every explicit subscription matching the exact checked message
+type on a ready host. It returns each distinct subscription with its frozen
+input contract and selected route metadata, or an empty set when there are no
+matches. A fault or unavailable route returns no partial selections. Generated
+tests exercise first-match and fallback in separate hosts. Runtime tests
+cover mixed result types, refusal and shutdown while selection is active.
+Validation of publication payloads, durable identities, acceptance and fan-out
+remain with #69.
 
 The [#61 first SQLite intake slice](implementation/issue-61-plan.md#first-sqlite-targeted-intake)
 binds targeted `Dispatch` to one checked, ready default target. The trusted
