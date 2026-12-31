@@ -10,19 +10,26 @@ public sealed record BoundStartupSpecialization(BoundActorDeclaration Actor, Sta
     internal string PredicateImplementation { get; init; } = "";
 }
 
+public sealed record BoundStartupSubscription(string Id, string Message, string Target,
+    StartupSource DeclarationSource, StartupSource MessageSource, StartupSource IdSource);
+
 public sealed record BoundStartupRecipe(string Module, string Entry, BoundActorDeclaration Actor,
     string ResourceInterface, StartupSource EntrySource, StartupSource BindingSource, StartupSource RegistrationSource)
 {
     public IReadOnlyList<BoundStartupSpecialization> Specializations { get; internal init; } =
         Array.Empty<BoundStartupSpecialization>();
+    public IReadOnlyList<BoundStartupSubscription> Subscriptions { get; internal init; } =
+        Array.Empty<BoundStartupSubscription>();
     internal string EntryIdentity { get; init; } = "";
     internal string InterfaceIdentity { get; init; } = "";
 }
 
 internal sealed record StartupSpecializationSyntax(Token Registration, Token Actor);
 
+internal sealed record StartupSubscriptionSyntax(Token Declaration, Token Message, Token Id);
+
 internal sealed record StartupTargetSyntax(Token Registration, Token Actor,
-    IReadOnlyList<StartupSpecializationSyntax> Specializations);
+    IReadOnlyList<StartupSpecializationSyntax> Specializations, IReadOnlyList<StartupSubscriptionSyntax> Subscriptions);
 
 internal sealed record StartupFunctionSyntax(string Module, Token Name, string EntryIdentity,
     Token ProviderInterface, Token Binding, IReadOnlyList<StartupTargetSyntax> Targets);
@@ -57,16 +64,30 @@ internal static class StartupRecipes
         var registered = new HashSet<string>(StringComparer.Ordinal);
         foreach (var statement in function.Body.Statements)
         {
+            var subscriptions = new List<StartupSubscriptionSyntax>();
             var reversed = new List<StartupSpecializationSyntax>();
             var callRoot = (statement as ExpressionStatementSyntax)?.Expression;
+            while (callRoot is MemberCallSyntax { Member.Text: "SubscribeTo", Receiver: MemberCallSyntax } subscription)
+            {
+                if (subscription.TypeArguments.Count != 1 || subscription.Arguments.Count != 1)
+                    throw Error(subscription.Member, "SubscribeTo requires one explicit message type and one subscription ID.");
+                if (subscription.Arguments[0] is not ValueSyntax { Value: var id } ||
+                    id.Text.Length < 2 || id.Text[0] != '"' || id.Text[^1] != '"')
+                    throw Error(subscription.Arguments[0].Token, "A subscription ID must be an ordinary string literal.");
+                subscriptions.Add(new(subscription.Member, subscription.TypeArguments[0], id));
+                callRoot = subscription.Receiver;
+            }
             while (callRoot is MemberCallSyntax { Member.Text: "SpecializeWith" } candidate)
             {
                 RequireActorArgument(candidate);
                 reversed.Add(new(candidate.Member, candidate.TypeArguments[0]));
                 callRoot = candidate.Receiver;
             }
+            if (reversed.Count != 0 && callRoot is MemberCallSyntax { Member.Text: "SubscribeTo" } misplaced)
+                throw Error(misplaced.Member, "SubscribeTo must follow all SpecializeWith clauses.");
             if (callRoot is not MemberCallSyntax { Receiver: ValueSyntax receiver } call ||
-                receiver.Value.Text != config.Text || reversed.Count != 0 && call.Member.Text != "Register")
+                receiver.Value.Text != config.Text ||
+                (reversed.Count != 0 || subscriptions.Count != 0) && call.Member.Text != "Register")
             {
                 var location = statement switch
                 {
@@ -94,7 +115,8 @@ internal static class StartupRecipes
                     if (!registered.Add(call.TypeArguments[0].Text))
                         throw Error(call.Member, "Duplicate startup registration for this actor.");
                     reversed.Reverse();
-                    targets.Add(new(call.Member, call.TypeArguments[0], reversed));
+                    subscriptions.Reverse();
+                    targets.Add(new(call.Member, call.TypeArguments[0], reversed, subscriptions));
                     break;
                 default:
                     throw Error(call.Member, "This startup entry supports only Bind and Register on ApplicationConfig.");
@@ -120,7 +142,7 @@ internal static class StartupRecipes
 
     public static IReadOnlyList<BoundStartupRecipe> Bind(StartupFunctionSyntax startup, ModuleSyntax module,
         IReadOnlyList<BoundActorDeclaration> actors, Func<string, string> displayType,
-        Func<BoundActorDeclaration, BoundFunction> createPredicateBody, string path)
+        Func<BoundActorDeclaration, BoundFunction> createPredicateBody, Func<string, bool> isTriggerMessage, string path)
     {
         var actorIndexes = module.Actors.Select((actor, index) => (actor.Name.Text, Index: index))
             .ToDictionary(item => item.Text, item => item.Index, StringComparer.Ordinal);
@@ -129,14 +151,17 @@ internal static class StartupRecipes
             throw Error(startup.ProviderInterface, "ResourceProvider<T> requires a declared interface type.", path);
 
         var recipes = new List<BoundStartupRecipe>();
+        var subscriptionIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var target in startup.Targets)
-            recipes.Add(BindTarget(startup, target, module, actors, actorIndexes, displayType, createPredicateBody, path));
+            recipes.Add(BindTarget(startup, target, module, actors, actorIndexes, displayType, createPredicateBody,
+                isTriggerMessage, subscriptionIds, path));
         return recipes.AsReadOnly();
     }
 
     private static BoundStartupRecipe BindTarget(StartupFunctionSyntax startup, StartupTargetSyntax target,
         ModuleSyntax module, IReadOnlyList<BoundActorDeclaration> actors, IReadOnlyDictionary<string, int> actorIndexes,
-        Func<string, string> displayType, Func<BoundActorDeclaration, BoundFunction> createPredicateBody, string path)
+        Func<string, string> displayType, Func<BoundActorDeclaration, BoundFunction> createPredicateBody,
+        Func<string, bool> isTriggerMessage, HashSet<string> subscriptionIds, string path)
     {
         if (!actorIndexes.TryGetValue(target.Actor.Text, out var actorIndex))
             throw Error(target.Actor, "Register requires a declared actor type.", path);
@@ -182,13 +207,43 @@ internal static class StartupRecipes
             checkedSpecializations.Add(new(actors[index], Location(item.Registration), Location(predicate.Name))
                 { PredicateImplementation = implementation.Name });
         }
+        var checkedSubscriptions = new List<BoundStartupSubscription>();
+        var expectedMessage = defaultHandle.Parameters[0].Type.Text;
+        foreach (var item in target.Subscriptions)
+        {
+            if (!isTriggerMessage(item.Message.Text))
+                throw Error(item.Message, $"A subscription requires Unit or a supported declared record or union message. Expected Handle input '{displayType(expectedMessage)}'.", path);
+            if (item.Message.Text != expectedMessage)
+                throw Error(item.Message, $"The subscription message must match Handle input '{displayType(expectedMessage)}' exactly.", path);
+            var id = Binder.DecodeText(item.Id, item.Id.OriginPath ?? path);
+            if (!IsValidSubscriptionId(id))
+                throw Error(item.Id, "A subscription ID must be well-formed UTF-16, contain a non-whitespace character, and contain no NUL.", path);
+            if (!subscriptionIds.Add(id))
+                throw Error(item.Id, "Duplicate subscription ID in this startup entry.", path);
+            checkedSubscriptions.Add(new(id, displayType(expectedMessage), actors[actorIndex].Name,
+                Location(item.Declaration), Location(item.Message), Location(item.Id)));
+        }
         return new(startup.Module, startup.Name.Text, actors[actorIndex], displayType(resourceInterface),
             Location(startup.Name), Location(startup.Binding), Location(target.Registration))
         {
             Specializations = checkedSpecializations.AsReadOnly(),
+            Subscriptions = checkedSubscriptions.AsReadOnly(),
             EntryIdentity = startup.EntryIdentity,
             InterfaceIdentity = resourceInterface
         };
+    }
+
+    private static bool IsValidSubscriptionId(string id)
+    {
+        if (string.IsNullOrWhiteSpace(id) || id.Contains('\0')) return false;
+        var remaining = id.AsSpan();
+        while (!remaining.IsEmpty)
+        {
+            if (Rune.DecodeFromUtf16(remaining, out _, out var consumed) != System.Buffers.OperationStatus.Done)
+                return false;
+            remaining = remaining[consumed..];
+        }
+        return true;
     }
 
     private static bool PurePredicate(BoundExpression expression, string message) => expression switch
@@ -232,6 +287,12 @@ internal static class StartupRecipes
                     internal global::System.Delegate InvokeHandle { get; init; }
                 }
 
+                public sealed record SubscriptionRecipe<TMessage>(string Id, string Message, string Target,
+                    Source Declaration, Source MessageSource, Source IdSource)
+                {
+                    public global::System.Type MessageType => typeof(TMessage);
+                }
+
                 public sealed record StartupRecipe<TResource, TMessage, TResult>(string Target, string ResourceInterface,
                     string Message, string Result, global::System.Type ActorType,
                     Source Entry, Source Binding, Source Registration, Source Handle)
@@ -241,6 +302,8 @@ internal static class StartupRecipes
                     public global::System.Type ResultType => typeof(TResult);
                     public global::System.Collections.Generic.IReadOnlyList<SpecializationRecipe> Specializations { get; internal init; }
                         = global::System.Array.Empty<SpecializationRecipe>();
+                    public global::System.Collections.Generic.IReadOnlyList<SubscriptionRecipe<TMessage>> Subscriptions { get; internal init; }
+                        = global::System.Array.Empty<SubscriptionRecipe<TMessage>>();
                     internal bool RequiresDispatcher { get; init; }
                     internal global::System.Func<TResource, object, object> CreateActor { get; init; }
                     internal global::System.Func<object, TMessage, global::System.Threading.Tasks.Task<TResult>> InvokeHandle { get; init; }

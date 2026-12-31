@@ -34,7 +34,18 @@ specialization can also be an independent public target when it has its own
 registration. The generated startup entry publishes the whole declaration set
 together, and the embedding host looks up each declaration by its exact target
 and CLR types. The [example](../../examples/multiple-startup-targets.ds) shows
-both registrations. Subscription declarations remain with #54.
+both registrations.
+
+The [checked subscription slice](implementation/issue-802-plan.md) adds
+`SubscribeTo<Message>("stable.id")` to the checked startup registration chain
+after any specializations. The compiler requires the target's exact Handle
+input and a supported data message, and rejects duplicate decoded IDs across
+the startup entry. Generated execution tests inspect each typed recipe and its
+locations, verify startup performs zero provider reads, and exercise the
+existing Handle path separately. The
+[example](../../examples/explicit-startup-subscriptions.ds) registers two
+subscribed targets for one message and a target with no subscription. Host
+freezing, selection and durable fan-out remain with #58, #242 and #69.
 
 The [#58 checked host slice](implementation/issue-58-plan.md#start-one-checked-application)
 starts one default target with one eager interface provider. The internal host
