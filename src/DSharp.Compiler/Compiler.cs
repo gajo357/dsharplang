@@ -1898,7 +1898,7 @@ public static class Binder
         "long" => long.MaxValue, "ulong" => ulong.MaxValue,
         _ => throw new InvalidOperationException("Not an integer type.")
     };
-    private static string DecodeText(Token token, string path)
+    internal static string DecodeText(Token token, string path)
     {
         var raw = token.Text;
         var value = new StringBuilder();
@@ -2629,6 +2629,11 @@ public static class Binder
             }
             return Visit(root, 0);
         }
+        bool IsTriggerMessage(string identity, out TypeShape shape) =>
+            GenericTypes.TryParse(identity, out shape) && SupportedType(identity) && !shape.IsNullable &&
+            (shape.Name == "Unit" || records.ContainsKey(shape.Name) || unions.ContainsKey(shape.Name)) &&
+            TriggerData(shape);
+
         var boundActors = new List<BoundActorDeclaration>();
         var actorMethodsByBody = new Dictionary<string, (ActorDeclarationSyntax Actor, IReadOnlyDictionary<string, (ActorMethodSyntax Method, string Id)> Methods)>(StringComparer.Ordinal);
         foreach (var actor in syntax.Actors)
@@ -2648,10 +2653,7 @@ public static class Binder
             string ValidateTriggerType(Token messageType, string kind, string diagnostic)
             {
                 var identity = messageType.Text;
-                if (!SupportedType(identity) || !GenericTypes.TryParse(identity, out var messageShape) ||
-                    messageShape.IsNullable || (messageShape.Name != "Unit" &&
-                    (!records.ContainsKey(messageShape.Name) && !unions.ContainsKey(messageShape.Name))) ||
-                    !TriggerData(messageShape))
+                if (!IsTriggerMessage(identity, out _))
                     Fail(diagnostic, messageType, $"{kind} input must be Unit or a supported record or union with only supported data fields. {expectedHandle}");
                 if (identity != expected)
                     Fail(diagnostic, messageType, $"{kind} input must match Handle. {expectedHandle}");
@@ -6661,10 +6663,7 @@ public static class Binder
                                 if (call.Arguments.Count != 1)
                                     Fail(diagnostic, call.Name, "Publication requires exactly one message.");
                                 var published = BindExpression(call.Arguments[0]);
-                                if (!GenericTypes.TryParse(published.Type, out var messageShape) || !SupportedType(published.Type) ||
-                                    messageShape.IsNullable || (messageShape.Name != "Unit" &&
-                                    (!records.ContainsKey(messageShape.Name) && !unions.ContainsKey(messageShape.Name))) ||
-                                    !TriggerData(messageShape))
+                                if (!IsTriggerMessage(published.Type, out var messageShape))
                                     Fail(diagnostic, call.Arguments[0].Token, "Publication requires Unit or a supported declared record or union message.");
                                 messageContracts.TryAdd(published.Type, new BoundMessageContract(published.Type, MessageContractKey(messageShape)));
                                 requiresDispatcher = true;
@@ -9389,7 +9388,7 @@ public static class Binder
             };
             startupPredicates.Add(messageOnly);
             return messageOnly;
-        }, path);
+        }, identity => IsTriggerMessage(identity, out _), path);
         return new(syntax.Name.Text, syntax.Functions.Select(function => byName[function.Name.Text])
             .Concat(usedResultHelpers.Select(name => byName[name])).Concat(startupPredicates).ToArray())
         {
@@ -10117,7 +10116,18 @@ public static class CSharpEmitter
                     EmitExecutionRecipe(item.Actor, candidateHandle, "                    ", castDelegates: true);
                     output.Append("                },\n");
                 }
-                output.Append("        })\n");
+                output.Append("        }),\n");
+            }
+            if (startup.Subscriptions.Count != 0)
+            {
+                output.Append("        Subscriptions = global::System.Array.AsReadOnly(new ").Append(hostingType)
+                    .Append(".SubscriptionRecipe<").Append(CType(handle.ParameterTypes[^1])).Append(">[]\n        {\n");
+                foreach (var item in startup.Subscriptions)
+                    output.Append("            new(").Append(Literal(item.Id)).Append(", ").Append(Literal(item.Message))
+                        .Append(", ").Append(Literal(item.Target)).Append(", ").Append(Location(item.DeclarationSource))
+                        .Append(", ").Append(Location(item.MessageSource)).Append(", ").Append(Location(item.IdSource))
+                        .Append("),\n");
+                output.Append("        }),\n");
             }
             output.Append("    };\n");
             return (recipeMember, $"{hostingType}.Declaration{typeArguments}");

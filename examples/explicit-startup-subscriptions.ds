@@ -1,0 +1,33 @@
+module StartupSubscriptions
+import DSharp.Hosting
+
+interface Reader { read(): int }
+type Notice { amount: int }
+
+actor Audit(reader: Reader) {
+    Handle(message: Notice): int { reader.read() + message.amount }
+}
+
+actor PositiveAudit {
+    canHandle(message: Notice): bool { message.amount > 0 }
+    Handle(message: Notice): int { message.amount }
+}
+
+actor Index(reader: Reader) {
+    Handle(message: Notice): int { reader.read() }
+}
+
+actor DirectOnly(reader: Reader) {
+    Handle(message: Notice): int { reader.read() }
+}
+
+fn configure(config: ApplicationConfig, reader: ResourceProvider<Reader>): Unit {
+    config.Bind(reader)
+    config.Register<Audit>()
+        .SpecializeWith<PositiveAudit>()
+        .SubscribeTo<Notice>("notice.audit")
+        .SubscribeTo<Notice>("notice.audit.backfill")
+    config.Register<Index>().SubscribeTo<Notice>("notice.index")
+    config.Register<DirectOnly>()
+    ()
+}
