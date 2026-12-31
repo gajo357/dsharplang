@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Microsoft.Data.Sqlite;
 
 namespace DSharp.Runtime.Sqlite;
@@ -20,10 +21,11 @@ internal sealed partial class ActorSqliteTargetedOwnership
     private readonly Action? afterClaimCommit;
     private readonly Action? beforeOutcomeCommit;
     private readonly Action? afterOutcomeCommit;
+    private readonly FrozenDictionary<string, ActorSqliteRetryPolicy> retryPolicies;
 
     internal ActorSqliteTargetedOwnership(string path, string applicationId, TimeSpan leasePeriod,
         TimeProvider clock, Action? afterClaimCommit = null, Action? beforeOutcomeCommit = null,
-        Action? afterOutcomeCommit = null)
+        Action? afterOutcomeCommit = null, FrozenDictionary<string, ActorSqliteRetryPolicy>? retryPolicies = null)
     {
         if (leasePeriod <= TimeSpan.Zero || leasePeriod == TimeSpan.MaxValue)
             throw new ArgumentOutOfRangeException(nameof(leasePeriod), "A finite positive lease period is required.");
@@ -35,6 +37,7 @@ internal sealed partial class ActorSqliteTargetedOwnership
         this.afterClaimCommit = afterClaimCommit;
         this.beforeOutcomeCommit = beforeOutcomeCommit;
         this.afterOutcomeCommit = afterOutcomeCommit;
+        this.retryPolicies = retryPolicies ?? FrozenDictionary<string, ActorSqliteRetryPolicy>.Empty;
         using var connection = ActorSqliteDatabase.OpenBound(path, applicationId);
         ActorSqliteApplicationBinding.EnableOwnership(connection, applicationId);
     }
