@@ -1,5 +1,59 @@
 # Issue 54: explicit actor registration recipes
 
+## Propose explicit subscription registration
+
+Base `f33f79dd6f866e22eb540d7c4efd2fd140d3a168` on `origin/main`.
+The [registration decision](issue-54-target-registration-decision.md) reserves
+subscription spelling and identity. [#781](https://github.com/gajo357/dsharplang/pull/781)
+and [#792](https://github.com/gajo357/dsharplang/pull/792) supply ordered
+specializations and multiple explicit public targets. The
+[actor handoff](../DSharp_Actor_Runtime_Instructions.md#untargeted-dispatch-publication)
+and [DEC-04](DEC-04.md#publication-and-detached-delivery) supply the routing and
+durable identity invariants. No open PR or remote source branch owns this slice.
+
+1. Write [the subscription proposal](issue-54-subscription-proposal.md)
+   for the existing checked startup entry. Compare explicit and derived IDs,
+   and specify the proposed declaration, validation and inert metadata.
+2. Separate compiler evidence from host freezing, selection and durable
+   delivery. Document the exact proposed source and test paths and leave the
+   public spelling and identity contract for this proposal's review.
+3. Verify the current base and run the checks below. Open one draft marked
+   `Refs #54`. This slice changes this plan and the proposal only.
+
+| #54 criterion | Evidence for this slice |
+| --- | --- |
+| AC1 · Explicit registration | Compare the proposed checked chain against the merged registration boundary. Compile an existing registration and probe the proposed form on the unmodified compiler. |
+| AC2 · Static validation | Specify nominal message matching, application-wide ID conflicts and diagnostics. Map each rejection to a future feature test. |
+| AC3 · Inert metadata | Define the references a compiler recipe must retain and the pre-acquisition checks owned by #58. |
+| AC4 · Independent subscriptions | Map distinct and repeated declarations to compiler tests and give #242 and #69 separate execution and recovery evidence. |
+
+Run `bash .github/ai/bootstrap.sh`, `bash .github/ai/verify.sh`,
+`bash scripts/verify-compiler.sh`, and `git diff --check`. Use the pinned
+SDK and existing test configuration. Record the results separately from
+any proposed acceptance evidence.
+
+### Current compiler probe
+
+After the locked Release build, `dotnet src/DSharp.Cli/bin/Release/net11.0/dsharp.dll check examples/multiple-startup-targets.ds`
+returned 0. A scratch copy with `.SubscribeTo<Unit>("example.next")` appended
+to the second registration returned 1 and DS2049 at line 18, column 34
+(`Use startup capabilities only in top-level Bind and Register statements.`).
+This establishes the baseline for the proposed change.
+
+### Local verification
+
+- `bash .github/ai/bootstrap.sh` passed with SDK `11.0.100`. The documentation
+  checker passed with 262 files and 738 local links.
+- `bash .github/ai/verify.sh` passed documentation and 134 of 137 automation
+  tests. Three application example processes exceeded their build timeouts,
+  before the verifier reached the isolated checks. An independent pull of the
+  reviewed image from `.github/ai/compiler-image.txt` failed with `Forbidden`
+  while downloading the image configuration.
+- `bash scripts/verify-compiler.sh` completed locked restore, a Release build
+  with zero warnings and errors, and 18 passing baseline tests. The local
+  command reached its 13-minute limit during the first feature partition.
+  This invocation supplied no feature-partition result.
+
 ## Declare separate public targets in one startup entry
 
 Base `93978634e7c674e54972f6064576e80dde4fa2f8` on `main`. The
