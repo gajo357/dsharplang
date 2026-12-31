@@ -5,7 +5,7 @@ using Xunit;
 
 namespace DSharp.Tests;
 
-public sealed class HostSubscriptionRegistryTests
+public sealed class SubscriptionHostRegistryTests
 {
     [Fact]
     public async Task FreezesGeneratedSubscriptionsWithTheExactHostBindings()

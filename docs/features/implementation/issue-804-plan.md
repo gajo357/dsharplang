@@ -44,8 +44,11 @@ The focused runtime run passed 20 cases, including the assembled-registry
 negative tests and Unit and flat-record subscriptions. The compiler feature
 run passed 21 cases, including generated startup on two real checked hosts
 and the existing registration tests. Both focused runs passed TRX validation.
-Documentation validation and `git diff --check` passed. The PR records the
-broader verifier results.
+The short-checkout runtime verifier passed both baseline tests and all 575
+runtime feature cases. The new compiler fixture sits with the other
+subscription tests in the N–Z report partition so the larger A–M report
+keeps its existing size guard. Documentation validation and `git diff --check`
+passed. The PR records the broader verifier results.
 
 ## Boundaries
 
