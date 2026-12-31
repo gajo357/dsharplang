@@ -20,6 +20,11 @@ internal sealed record CheckedHostSubscription(string Id, string Target, Type Me
 internal sealed record FrozenHostSubscription(CheckedHostSubscription Declaration, string ContractId,
     JsonContractIdentity Contract);
 
+internal sealed record SelectedHostSubscription(FrozenHostSubscription Subscription, CheckedSelection Route);
+
+internal sealed record CheckedSubscriptionSelection(CheckedSelectionStatus Status,
+    IReadOnlyList<SelectedHostSubscription> Selections, string? FailedSubscriptionId = null);
+
 internal abstract record CheckedHostRegistration<TResource>(string Target, string ResourceInterface, object Provider)
     where TResource : class
 {
@@ -27,6 +32,7 @@ internal abstract record CheckedHostRegistration<TResource>(string Target, strin
     internal abstract IReadOnlyList<CheckedHostSubscription> Subscriptions { get; init; }
     internal abstract (string Id, JsonContractIdentity Identity)? SubscriptionContract { get; }
     internal abstract CheckedHostRegistration<TResource>? Freeze(bool hasDispatcher);
+    internal abstract CheckedSelection SelectSubscription(object? message);
     internal abstract Delegate? BindTargeted(CheckedTargetedRoute route);
     internal abstract CheckedTargetedExecution CreateTargetedExecution(TResource resource, CheckedTargetedDispatcher dispatcher);
 }
@@ -65,6 +71,8 @@ internal sealed record CheckedHostDeclaration<TResource, TMessage, TResult>(
     }
 
     internal bool IsDefaultOnly => Specializations.Count == 0;
+
+    internal override CheckedSelection SelectSubscription(object? message) => Select((TMessage)message!);
 
     internal Task<AttemptObservation<TResult>> ObserveDefault(TResource resource, IActorDispatcher? dispatcher,
         TMessage message, CancellationToken cancellationToken) =>
@@ -240,6 +248,34 @@ internal class CheckedApplicationHost<TResource> : ICheckedHostAdmission where T
     internal FrozenHostSubscription? GetSubscription(string id)
     {
         lock (gate) return registry?.Subscriptions.GetValueOrDefault(id);
+    }
+
+    internal CheckedSubscriptionSelection SelectSubscriptions<TMessage>(TMessage message)
+    {
+        ReadyRegistry ready;
+        lock (gate)
+        {
+            if (registry is not { } current) return new(CheckedSelectionStatus.Unavailable, []);
+            ready = current;
+            activeAttempts++;
+        }
+
+        try
+        {
+            var selections = new List<SelectedHostSubscription>();
+            foreach (var subscription in ready.Subscriptions.Values)
+            {
+                var declaration = subscription.Declaration;
+                if (declaration.MessageType != typeof(TMessage)) continue;
+                // Startup validated the exact message type against this route.
+                var selection = ready.Routes[declaration.Target].SelectSubscription(message);
+                if (selection.Status != CheckedSelectionStatus.Selected)
+                    return new(selection.Status, [], declaration.Id);
+                selections.Add(new(subscription, selection));
+            }
+            return new(CheckedSelectionStatus.Selected, selections.AsReadOnly());
+        }
+        finally { LeaveAdmission(); }
     }
 
     internal CheckedSelection SelectRoute<TMessage, TResult>(string target, TMessage message)
