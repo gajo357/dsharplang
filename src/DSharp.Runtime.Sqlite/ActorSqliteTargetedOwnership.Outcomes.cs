@@ -24,6 +24,31 @@ internal sealed partial class ActorSqliteTargetedOwnership
         return CommitExit(owner, completion.Payload, completion.ContractMetadata, fault: null, retryDelay: null);
     }
 
+    // The trusted caller validates and pins the detached requests before entering the store.
+    internal bool CompleteWithTargetedFollowUps<T>(ActorSqliteLease owner, TargetedJsonContract<T> contract, T value,
+        TargetedFollowUp[] followUps)
+    {
+        ValidateObservation(owner);
+        ArgumentNullException.ThrowIfNull(contract);
+        ArgumentNullException.ThrowIfNull(followUps);
+        var snapshot = (TargetedFollowUp[])followUps.Clone();
+        if (snapshot.Length == 0)
+            throw new ArgumentException("At least one targeted follow-up is required.", nameof(followUps));
+        foreach (var followUp in snapshot)
+        {
+            if (followUp?.Request is not { Operation: TargetedOperation.Dispatch } request ||
+                request.ApplicationId != applicationId || request.PublicTargetKey is not null ||
+                request.BehaviorOptions.Length != 0 || followUp.InvocationId == Guid.Empty)
+                throw new ArgumentException("Each follow-up must be an eligible targeted Dispatch in the same application.",
+                    nameof(followUps));
+            CheckedTargetedIdentity.Validate(request.SubmissionId);
+            CheckedTargetedIdentity.Validate(request.RequestedTarget);
+            CheckedTargetedIdentity.Validate(followUp.SelectedImplementation);
+        }
+        return CommitExit(owner, contract.Encode(value), contract.Metadata.Bytes, fault: null, retryDelay: null,
+            followUps: snapshot);
+    }
+
     internal bool ReportFault<T>(ActorSqliteLease owner, AttemptObservation<T> attempt,
         Guid? originInvocationId = null, TimeSpan? retryDelay = null)
     {
@@ -42,7 +67,7 @@ internal sealed partial class ActorSqliteTargetedOwnership
     }
 
     private bool CommitExit(ActorSqliteLease owner, byte[] payload, byte[] contract,
-        NormalizedFaultReport? fault, TimeSpan? retryDelay, bool suppressRetry = false)
+        NormalizedFaultReport? fault, TimeSpan? retryDelay, bool suppressRetry = false, TargetedFollowUp[]? followUps = null)
     {
         var committing = false;
         try
@@ -63,6 +88,8 @@ internal sealed partial class ActorSqliteTargetedOwnership
                     return false;
                 }
                 if (fault is null) RequireResultContract(connection, transaction, owner.InvocationId, contract);
+                if (followUps is not null && !current.Value.Cancelled)
+                    ActorSqliteTargetedIntake.WriteFollowUps(connection, transaction, owner.InvocationId, followUps, now, retryPolicies);
                 using var command = ForInvocation(connection, transaction, owner.InvocationId);
                 long? eligibleAt = null;
                 if (fault is not null && !current.Value.Cancelled && !suppressRetry)

@@ -30,7 +30,8 @@ internal sealed class ActorSqliteTargetedIntake : ITargetedIntakeStore
 
     public TimeSpan RetentionHorizon { get; }
 
-    internal ActorSqliteTargetedOwnership OpenOwnership(TimeSpan leasePeriod) => new(path, applicationId, leasePeriod, clock);
+    internal ActorSqliteTargetedOwnership OpenOwnership(TimeSpan leasePeriod) =>
+        new(path, applicationId, leasePeriod, clock, retryPolicies: retryPolicies);
 
     public void ValidateReady(string expectedApplicationId) => ValidateReady(expectedApplicationId, null);
 
@@ -67,7 +68,7 @@ internal sealed class ActorSqliteTargetedIntake : ITargetedIntakeStore
         {
             using var connection = ActorSqliteDatabase.OpenBound(path, applicationId);
             using var transaction = connection.BeginTransaction(deferred: false);
-            if (ReadRetained(connection, transaction, request) is { } retained) return retained;
+            if (ReadRetained(connection, transaction, request) is { } retained) return retained.InvocationId;
 
             var selected = selectImplementation() ?? throw Reject(TargetedIntakeProblem.UnknownTarget, request);
             var now = ActorSqliteOwnershipClock.IsEnabled(connection, transaction)
@@ -91,13 +92,14 @@ internal sealed class ActorSqliteTargetedIntake : ITargetedIntakeStore
         }
     }
 
-    private static Guid? ReadRetained(SqliteConnection connection, SqliteTransaction transaction, TargetedRequest request)
+    private static (Guid InvocationId, string SelectedImplementation)? ReadRetained(
+        SqliteConnection connection, SqliteTransaction transaction, TargetedRequest request)
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = """
             SELECT s.kind, s.contract, s.payload, s.options, i.invocation_id, i.requested_actor_id,
-                   i.operation, i.parent_invocation_id, i.parent_attempt_id, i.target_key, l.invocation_id
+                   i.operation, i.parent_invocation_id, i.parent_attempt_id, i.target_key, l.invocation_id, i.selected_actor_id
             FROM actor_submissions AS s
             LEFT JOIN actor_invocations AS i ON i.application_id = s.application_id AND i.submission_id = s.submission_id
             LEFT JOIN actor_invocation_lifecycle AS l ON l.application_id = i.application_id AND l.invocation_id = i.invocation_id
@@ -117,7 +119,37 @@ internal sealed class ActorSqliteTargetedIntake : ITargetedIntakeStore
             reader.IsDBNull(7) ? null : reader.GetString(7), reader.IsDBNull(8) ? null : reader.GetString(8),
             reader.IsDBNull(9) ? null : reader.GetFieldValue<byte[]>(9));
         if (!request.SameRequest(stored)) throw Reject(TargetedIntakeProblem.Conflict, request);
-        return invocation;
+        return (invocation, reader.GetString(11));
+    }
+
+    internal static void WriteFollowUps(SqliteConnection connection, SqliteTransaction transaction, string completingInvocation,
+        TargetedFollowUp[] followUps, long now, IReadOnlyDictionary<string, ActorSqliteRetryPolicy> retryPolicies)
+    {
+        foreach (var followUp in followUps)
+        {
+            var request = followUp.Request;
+            var invocation = followUp.InvocationId.ToString("D");
+            if (invocation == completingInvocation) throw Reject(TargetedIntakeProblem.Conflict, request);
+            if (ReadRetained(connection, transaction, request) is { } retained)
+            {
+                if (retained.InvocationId != followUp.InvocationId ||
+                    retained.SelectedImplementation != followUp.SelectedImplementation)
+                    throw Reject(TargetedIntakeProblem.Conflict, request);
+                continue;
+            }
+
+            using var existing = connection.CreateCommand();
+            existing.Transaction = transaction;
+            existing.CommandText = """
+                SELECT 1 FROM actor_invocations WHERE application_id = $app AND invocation_id = $invocation
+                """;
+            existing.Parameters.AddWithValue("$app", request.ApplicationId);
+            existing.Parameters.AddWithValue("$invocation", invocation);
+            if (existing.ExecuteScalar() is not null) throw Reject(TargetedIntakeProblem.Conflict, request);
+
+            retryPolicies.TryGetValue(request.RequestedTarget, out var policy);
+            WriteAcceptance(connection, transaction, request, followUp.SelectedImplementation, invocation, now, policy);
+        }
     }
 
     private bool OwnsParent(SqliteConnection connection, SqliteTransaction transaction, TargetedParentFence parent, long now)

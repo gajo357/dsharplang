@@ -369,8 +369,17 @@ retained identities, rollback on a later admission conflict, competing commits,
 and lease and cancellation precedence. Reusing the completing invocation as a
 follow-up rejects the whole batch. A corrected batch can admit follow-ups to the
 same target with distinct submission and invocation identities.
-Its capability is scoped to the targeted
-in-process operation. Crash recovery and durable completion remain open.
+Its capability is scoped to the targeted in-process operation.
+The [#808 SQLite follow-up slice](implementation/issue-808-plan.md) commits a
+fenced normal completion and a batch of prevalidated targeted Dispatch requests
+in one application store. It compares retained requests, invocation IDs and
+selected implementation IDs before reuse, and snapshots the configured retry
+policy for each new invocation. Real SQLite tests cover staged insert failure,
+identity conflicts, expired and stale owners, and cancellation without enqueue.
+Killing the writer immediately before commit leaves both effects absent.
+Killing it immediately after commit retains the exit and follow-ups without
+duplicate admission on replay. Host collection of follow-up intents and
+publication fan-out remain separate work.
 The volatile reference can retain eligible work as explicitly blocked when a
 host reports its pinned implementation unavailable or incompatible. Versioned
 observations and block IDs fence stale transitions; cancellation remains terminal.
