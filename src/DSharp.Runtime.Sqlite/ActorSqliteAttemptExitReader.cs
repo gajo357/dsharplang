@@ -50,7 +50,7 @@ internal sealed partial class ActorSqliteTargetedOwnership
             origin = reader.IsDBNull(5) ? null : Guid.Parse(reader.GetString(5));
         }
         var fault = completion is null ? ReadFault(command, origin) : null;
-        var work = ReadTargetedWork(connection, transaction, owner.InvocationId);
+        var work = ReadPinnedWork(connection, transaction, owner.InvocationId);
         transaction.Commit();
         return new(work, disposition, completion, fault, eligibleAt);
     }

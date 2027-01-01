@@ -40,6 +40,9 @@ internal sealed class ActorSqliteTargetedIntake : ICheckedPublicationIntakeStore
     internal ActorSqliteTargetedOwnership OpenOwnership(TimeSpan leasePeriod) =>
         new(path, applicationId, leasePeriod, clock, retryPolicies: retryPolicies);
 
+    internal ActorSqlitePublicationOwnership OpenPublicationOwnership(TimeSpan leasePeriod) =>
+        new(path, applicationId, leasePeriod, clock);
+
     public void ValidateReady(string expectedApplicationId) => ValidateReady(expectedApplicationId, null);
 
     public void ValidateReady(string expectedApplicationId, IReadOnlySet<string>? publicTargetIds)

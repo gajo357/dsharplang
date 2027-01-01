@@ -853,6 +853,14 @@ work on a later pass without requiring a publication receipt. Real SQLite
 tests cover reopening, bounded progress, competing passes and interruption
 between commits. The pass does not start a background worker or claim attempts.
 
+The [explicit SQLite delivery ownership entry](implementation/issue-820-plan.md)
+claims a materialized delivery by invocation ID. Competing workers can acquire
+only one active lease for that delivery, while a second subscription from the
+same publication can progress independently. Real SQLite tests cover the
+separate targeted and publication gates, a lost claim acknowledgement, and
+lease replacement after killing a writer. The replacement retains the frozen
+payload and route. Subscriber execution and its outcomes remain separate.
+
 The first #78 slice adds internal JSON scalar primitives for bool, int32 and
 string, including explicit nullable variants and redacted root-path decode
 errors. Tests cover type, range, Unicode and malformed-input rejection. This is

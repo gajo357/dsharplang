@@ -22,10 +22,12 @@ internal sealed partial class ActorSqliteTargetedOwnership
     private readonly Action? beforeOutcomeCommit;
     private readonly Action? afterOutcomeCommit;
     private readonly FrozenDictionary<string, ActorSqliteRetryPolicy> retryPolicies;
+    private readonly bool publicationDelivery;
 
     internal ActorSqliteTargetedOwnership(string path, string applicationId, TimeSpan leasePeriod,
         TimeProvider clock, Action? afterClaimCommit = null, Action? beforeOutcomeCommit = null,
-        Action? afterOutcomeCommit = null, FrozenDictionary<string, ActorSqliteRetryPolicy>? retryPolicies = null)
+        Action? afterOutcomeCommit = null, FrozenDictionary<string, ActorSqliteRetryPolicy>? retryPolicies = null,
+        bool publicationDelivery = false)
     {
         if (leasePeriod <= TimeSpan.Zero || leasePeriod == TimeSpan.MaxValue)
             throw new ArgumentOutOfRangeException(nameof(leasePeriod), "A finite positive lease period is required.");
@@ -38,6 +40,7 @@ internal sealed partial class ActorSqliteTargetedOwnership
         this.beforeOutcomeCommit = beforeOutcomeCommit;
         this.afterOutcomeCommit = afterOutcomeCommit;
         this.retryPolicies = retryPolicies ?? FrozenDictionary<string, ActorSqliteRetryPolicy>.Empty;
+        this.publicationDelivery = publicationDelivery;
         using var connection = ActorSqliteDatabase.OpenBound(path, applicationId);
         ActorSqliteApplicationBinding.EnableOwnership(connection, applicationId);
     }
@@ -73,14 +76,16 @@ internal sealed partial class ActorSqliteTargetedOwnership
         command.CommandText = """
             SELECT 1 FROM actor_invocation_lifecycle AS l
             JOIN actor_invocations AS i USING (application_id, invocation_id)
-            WHERE l.application_id = $app AND l.invocation_id = $invocation AND i.submission_id IS NOT NULL
+            WHERE l.application_id = $app AND l.invocation_id = $invocation
+              AND (i.source_publication_id IS NOT NULL) = $publicationDelivery
               AND l.state = 'eligible' AND l.eligible_at_utc_ticks <= $now AND l.cancellation_requested = 0
               AND l.attempt_id IS NULL AND l.block_id IS NULL
             """;
         command.Parameters.AddWithValue("$now", now);
+        command.Parameters.AddWithValue("$publicationDelivery", publicationDelivery);
         if (command.ExecuteScalar() is null) return null;
 
-        var work = ReadTargetedWork(connection, transaction, invocationId);
+        var work = ReadPinnedWork(connection, transaction, invocationId);
         var attemptId = Guid.NewGuid().ToString("D");
         // The attempt key enforces uniqueness in SQLite. Include it in the separate token.
         var lease = new ActorSqliteLease(invocationId, attemptId, $"{attemptId}:{Guid.NewGuid():D}",
@@ -113,7 +118,7 @@ internal sealed partial class ActorSqliteTargetedOwnership
             var current = ReadRunning(connection, transaction, candidate.InvocationId);
             if (current is null || current.Value.Cancelled || current.Value.Lease != candidate || now >= candidate.UntilUtcTicks)
                 return null;
-            return new(ReadTargetedWork(connection, transaction, candidate.InvocationId), candidate);
+            return new(ReadPinnedWork(connection, transaction, candidate.InvocationId), candidate);
         });
     }
 
@@ -228,16 +233,17 @@ internal sealed partial class ActorSqliteTargetedOwnership
             SELECT l.attempt_id, l.token_id, l.lease_until_utc_ticks, l.cancellation_requested
             FROM actor_invocation_lifecycle AS l JOIN actor_invocations AS i USING (application_id, invocation_id)
             WHERE l.application_id = $app AND l.invocation_id = $invocation AND l.state = 'running'
-              AND i.submission_id IS NOT NULL
+              AND (i.source_publication_id IS NOT NULL) = $publicationDelivery
             """;
+        command.Parameters.AddWithValue("$publicationDelivery", publicationDelivery);
         using var reader = command.ExecuteReader();
         if (!reader.Read()) return null;
         return (new(invocationId, reader.GetString(0), reader.GetString(1), reader.GetInt64(2)), reader.GetBoolean(3));
     }
 
-    private ActorSqlitePinnedWork ReadTargetedWork(SqliteConnection connection, SqliteTransaction transaction, string invocationId) =>
+    private ActorSqlitePinnedWork ReadPinnedWork(SqliteConnection connection, SqliteTransaction transaction, string invocationId) =>
         ActorSqlitePinnedWorkReader.Read(connection, transaction, applicationId, invocationId)
-        ?? throw new InvalidOperationException("Targeted work is missing its committed input.");
+        ?? throw new InvalidOperationException("The invocation is missing its committed input.");
 
     private SqliteCommand ForInvocation(SqliteConnection connection, SqliteTransaction? transaction, string invocationId)
     {
