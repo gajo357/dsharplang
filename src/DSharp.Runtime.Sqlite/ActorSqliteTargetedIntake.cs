@@ -180,7 +180,7 @@ internal sealed class ActorSqliteTargetedIntake : ICheckedPublicationIntakeStore
         return command.ExecuteScalar() is not null;
     }
 
-    private static void WriteAcceptance(SqliteConnection connection, SqliteTransaction transaction, TargetedRequest request,
+    internal static void WriteAcceptance(SqliteConnection connection, SqliteTransaction transaction, TargetedRequest request,
         string selected, string invocation, long now, ActorSqliteRetryPolicy? policy)
     {
         using var command = connection.CreateCommand();

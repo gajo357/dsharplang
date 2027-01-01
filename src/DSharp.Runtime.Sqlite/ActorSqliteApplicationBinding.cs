@@ -181,7 +181,9 @@ internal static class ActorSqliteApplicationBinding
         if (HasOwnership(version)) ActorSqliteOwnershipClock.Validate(connection, transaction);
         if (ActorSqliteRetryStore.IsEnabled(version)) ActorSqliteRetryStore.Validate(connection, transaction);
         if (ActorSqlitePublicationRetryStore.IsEnabled(version)) ActorSqlitePublicationRetryStore.Validate(connection, transaction);
-        if (version == ActorSqliteScheduleStore.SchemaVersion) ActorSqliteScheduleStore.Validate(connection, transaction);
+        if (ActorSqliteScheduleStore.IsEnabled(version)) ActorSqliteScheduleStore.Validate(connection, transaction);
+        if (version == ActorSqliteScheduleStore.OccurrenceSchemaVersion)
+            ActorSqliteScheduleStore.ValidateOccurrences(connection, transaction);
     }
 
     private static void CheckBound(SqliteConnection connection, SqliteTransaction transaction, string applicationId)
