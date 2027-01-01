@@ -14,23 +14,13 @@ internal sealed partial class ActorSqliteScheduleStore(string path, string appli
 {
     internal const int SchemaVersion = 8;
 
-    internal static bool IsEnabled(long version) => version is SchemaVersion or OccurrenceSchemaVersion;
+    internal static bool IsEnabled(long version) => version == SchemaVersion || HasOccurrences(version);
 
     internal ActorSqliteScheduleState Initialize(string name, string revision, string expression,
         string? zoneName, ScheduleRuleSnapshot? snapshot, ScheduleRecoveryPolicy policy,
         DateTimeOffset activation)
     {
-        CheckedTargetedIdentity.Validate(name);
-        CheckedTargetedIdentity.Validate(revision);
-        ArgumentNullException.ThrowIfNull(policy);
-        if (activation.Offset != TimeSpan.Zero)
-            throw new ArgumentException("Schedule activation must be in UTC.", nameof(activation));
-        if (!NumericCronSchedule.TryParse(expression, out var cron))
-            throw new ArgumentException("A checked numeric cron expression is required.", nameof(expression));
-        if (!ScheduleCalendar.TryBind(cron, zoneName, snapshot, null, out var calendar))
-            throw new ArgumentException("The schedule timezone must resolve through the supplied rules.", nameof(zoneName));
-
-        var definition = new ActorSqliteScheduleDefinition(name, revision, expression, calendar.Identity, policy, activation);
+        var definition = CheckDefinition(name, revision, expression, zoneName, snapshot, policy, activation, out _);
         using var connection = ActorSqliteDatabase.OpenBound(path, applicationId);
         using var transaction = connection.BeginTransaction(deferred: false);
         using var command = connection.CreateCommand();
@@ -91,6 +81,23 @@ internal sealed partial class ActorSqliteScheduleStore(string path, string appli
     {
         command.CommandText = "PRAGMA user_version";
         return (long)command.ExecuteScalar()!;
+    }
+
+    private static ActorSqliteScheduleDefinition CheckDefinition(string name, string revision, string expression,
+        string? zoneName, ScheduleRuleSnapshot? snapshot, ScheduleRecoveryPolicy policy, DateTimeOffset activation,
+        out ScheduleCalendar calendar)
+    {
+        CheckedTargetedIdentity.Validate(name);
+        CheckedTargetedIdentity.Validate(revision);
+        ArgumentNullException.ThrowIfNull(policy);
+        if (activation.Offset != TimeSpan.Zero)
+            throw new ArgumentException("Schedule activation must be in UTC.", nameof(activation));
+        if (!NumericCronSchedule.TryParse(expression, out var cron))
+            throw new ArgumentException("A checked numeric cron expression is required.", nameof(expression));
+        if (!ScheduleCalendar.TryBind(cron, zoneName, snapshot, null, out var checkedCalendar))
+            throw new ArgumentException("The schedule timezone must resolve through the supplied rules.", nameof(zoneName));
+        calendar = checkedCalendar;
+        return new(name, revision, expression, calendar.Identity, policy, activation);
     }
 
     private static void Create(SqliteCommand command)
@@ -167,10 +174,14 @@ internal sealed partial class ActorSqliteScheduleStore(string path, string appli
             VALUES ($app, $name, $revision, $expression, $zone, $release, $fingerprint, $policy, $count, $age,
                 $activation, $activation, 0)
             """;
-        command.Parameters.Clear();
-        command.Parameters.AddWithValue("$app", applicationId);
-        command.Parameters.AddWithValue("$name", definition.Name);
-        command.Parameters.AddWithValue("$revision", definition.Revision);
+        BindDefinition(command, definition);
+        if (command.ExecuteNonQuery() != 1)
+            throw new InvalidOperationException("SQLite did not write the initial schedule state.");
+    }
+
+    private void BindDefinition(SqliteCommand command, ActorSqliteScheduleDefinition definition)
+    {
+        BindSchedule(command, definition);
         command.Parameters.AddWithValue("$expression", definition.Expression);
         command.Parameters.AddWithValue("$zone", definition.Calendar.CanonicalZone);
         command.Parameters.AddWithValue("$release", (object?)definition.Calendar.Artifact?.SourceRelease ?? DBNull.Value);
@@ -179,8 +190,6 @@ internal sealed partial class ActorSqliteScheduleStore(string path, string appli
         command.Parameters.AddWithValue("$count", definition.RecoveryPolicy.RetainedCount);
         command.Parameters.AddWithValue("$age", definition.RecoveryPolicy.MaximumAge.Ticks);
         command.Parameters.AddWithValue("$activation", definition.ActivatedAt.UtcTicks);
-        if (command.ExecuteNonQuery() != 1)
-            throw new InvalidOperationException("SQLite did not write the initial schedule state.");
     }
 
     private static bool MatchesDefinition(ActorSqliteScheduleDefinition stored, ActorSqliteScheduleDefinition supplied) =>

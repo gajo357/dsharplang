@@ -3,11 +3,12 @@ using Microsoft.Data.Sqlite;
 namespace DSharp.Runtime.Sqlite;
 
 internal sealed class ActorSqliteScheduleRecovery(string applicationId, string path,
-    ActorSqliteScheduleState initial, ScheduleRecoveryScan scan)
+    ActorSqliteScheduleState initial, DateTimeOffset cutoff, ScheduleRecoveryScan scan)
 {
     internal string ApplicationId { get; } = applicationId;
     internal string Path { get; } = path;
     internal ActorSqliteScheduleState Initial { get; } = initial;
+    internal DateTimeOffset Cutoff { get; } = cutoff;
     internal ScheduleRecoverySelection? Selection { get; private set; }
 
     // A cancelled or incomplete scan cannot supply a batch to the store.
@@ -21,6 +22,7 @@ internal sealed class ActorSqliteScheduleRecovery(string applicationId, string p
 internal sealed partial class ActorSqliteScheduleStore
 {
     internal const int OccurrenceSchemaVersion = 9;
+    internal static bool HasOccurrences(long version) => version is OccurrenceSchemaVersion or RevisionSchemaVersion;
 
     internal ActorSqliteScheduleRecovery BeginRecovery(string name, ScheduleRuleSnapshot? snapshot,
         DateTimeOffset cutoff)
@@ -31,7 +33,7 @@ internal sealed partial class ActorSqliteScheduleStore
         if (!NumericCronSchedule.TryParse(definition.Expression, out var cron) ||
             !ScheduleCalendar.TryBind(cron, zoneName, snapshot, definition.Calendar, out var calendar))
             throw new InvalidOperationException("The stored schedule requires its original calendar rules.");
-        return new(applicationId, path, initial, new(calendar, definition.RecoveryPolicy, initial.Progress, cutoff));
+        return new(applicationId, path, initial, cutoff, new(calendar, definition.RecoveryPolicy, initial.Progress, cutoff));
     }
 
     // The route and payload come from the embedding's checked binding. The
@@ -41,51 +43,76 @@ internal sealed partial class ActorSqliteScheduleStore
         TargetedIntakeRoute<TMessage, TResult> route, TMessage message, ActorSqliteRetryPolicy? retryPolicy = null,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(recovery);
-        ArgumentNullException.ThrowIfNull(route);
-        if (recovery.ApplicationId != applicationId || recovery.Path != path)
-            throw new ArgumentException("The recovery belongs to a different store.", nameof(recovery));
-        var selection = recovery.Selection ?? throw new InvalidOperationException("The recovery scan has not completed.");
+        var selection = RequireCompletedSelection(recovery);
         cancellationToken.ThrowIfCancellationRequested();
 
         var initial = recovery.Initial;
-        var definition = initial.Definition;
         var discardedTotal = checked(initial.DiscardedCount + selection.DiscardedCount);
-        var payload = selection.Occurrences.Count == 0 ? [] : route.Input.Encode(message);
-        var contract = route.ContractMetadata.ToArray();
-        if (selection.Occurrences.Count != 0)
-            retryPolicy?.Validate(selection.Progress.UtcTicks);
+        var payload = EncodeOccurrences(selection, route, message, retryPolicy);
 
         using var connection = ActorSqliteDatabase.OpenBound(path, applicationId);
         using var transaction = connection.BeginTransaction(deferred: false);
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         var version = ReadVersion(command);
-        if (!IsEnabled(version) || ReadState(command, definition.Name) is not { } stored ||
-            !MatchesDefinition(stored.Definition, definition) || stored.Progress != initial.Progress ||
-            stored.DiscardedCount != initial.DiscardedCount)
+        if (!IsEnabled(version) || !MatchesState(command, initial))
             return false;
         cancellationToken.ThrowIfCancellationRequested();
 
         if (selection.Progress == initial.Progress) return true;
         if (version == SchemaVersion) CreateOccurrences(command);
+        WriteOccurrences(command, initial.Definition, selection, route, payload, retryPolicy, cancellationToken);
+        AdvanceProgress(command, initial, selection.Progress.UtcTicks, discardedTotal);
+        CommitScheduleTransaction(transaction, cancellationToken);
+        return true;
+    }
+
+    private ScheduleRecoverySelection RequireCompletedSelection(ActorSqliteScheduleRecovery recovery)
+    {
+        ArgumentNullException.ThrowIfNull(recovery);
+        if (recovery.ApplicationId != applicationId || recovery.Path != path)
+            throw new ArgumentException("The recovery belongs to a different store.", nameof(recovery));
+        return recovery.Selection ?? throw new InvalidOperationException("The recovery scan has not completed.");
+    }
+
+    private bool MatchesState(SqliteCommand command, ActorSqliteScheduleState initial) =>
+        ReadState(command, initial.Definition.Name) is { } stored &&
+        MatchesDefinition(stored.Definition, initial.Definition) && stored.Progress == initial.Progress &&
+        stored.DiscardedCount == initial.DiscardedCount;
+
+    private static byte[] EncodeOccurrences<TMessage, TResult>(ScheduleRecoverySelection selection,
+        TargetedIntakeRoute<TMessage, TResult> route, TMessage message, ActorSqliteRetryPolicy? retryPolicy)
+    {
+        ArgumentNullException.ThrowIfNull(route);
+        if (selection.Occurrences.Count == 0) return [];
+        var payload = route.Input.Encode(message);
+        retryPolicy?.Validate(selection.Progress.UtcTicks);
+        return payload;
+    }
+
+    private void WriteOccurrences<TMessage, TResult>(SqliteCommand command, ActorSqliteScheduleDefinition definition,
+        ScheduleRecoverySelection selection, TargetedIntakeRoute<TMessage, TResult> route, byte[] payload,
+        ActorSqliteRetryPolicy? retryPolicy, CancellationToken cancellationToken)
+    {
+        var contract = route.ContractMetadata.ToArray();
         foreach (var instant in selection.Occurrences)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var invocation = Guid.NewGuid().ToString("D");
             var request = new TargetedRequest(applicationId, Guid.NewGuid().ToString("D"), TargetedOperation.Dispatch,
                 route.TargetId, payload, contract, []);
-            ActorSqliteTargetedIntake.WriteAcceptance(connection, transaction, request, route.ImplementationId,
+            ActorSqliteTargetedIntake.WriteAcceptance(command.Connection!, command.Transaction!, request, route.ImplementationId,
                 invocation, instant.UtcTicks, retryPolicy);
             WriteOccurrence(command, definition, instant.UtcTicks, invocation);
         }
+    }
 
-        AdvanceProgress(command, initial, selection.Progress.UtcTicks, discardedTotal);
+    private void CommitScheduleTransaction(SqliteTransaction transaction, CancellationToken cancellationToken)
+    {
         beforeCommit?.Invoke();
         cancellationToken.ThrowIfCancellationRequested();
         transaction.Commit();
         afterCommit?.Invoke();
-        return true;
     }
 
     private static void CreateOccurrences(SqliteCommand command)
