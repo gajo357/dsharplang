@@ -79,9 +79,29 @@ internal sealed partial class ActorSqliteTargetedOwnership
         });
     }
 
-    internal IReadOnlyList<ActorSqliteLease> ReadExpiredLeases(int limit)
+    internal IReadOnlyList<string> RecoverExpiredBatch(int limit, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+        cancellationToken.ThrowIfCancellationRequested();
+        var recovered = new List<string>();
+        foreach (var observed in ReadExpiredLeases(limit))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                if (!RecoverExpired(observed)) continue;
+            }
+            catch (ActorSqliteOutcomeUncertainException) when (ReadExit(observed) is not null)
+            {
+                // The exact attempt's retained exit confirms the committed recovery.
+            }
+            recovered.Add(observed.InvocationId);
+        }
+        return recovered.AsReadOnly();
+    }
+
+    private IReadOnlyList<ActorSqliteLease> ReadExpiredLeases(int limit)
+    {
         return Transact<IReadOnlyList<ActorSqliteLease>>((connection, transaction, now) =>
         {
             using var command = connection.CreateCommand();

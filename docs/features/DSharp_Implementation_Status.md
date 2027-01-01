@@ -907,6 +907,15 @@ Real SQLite tests verify that live and targeted owners stay untouched, competing
 callers retain one exit per attempt, and cancellation leaves untouched leases
 available after a commit whose acknowledgement was lost.
 
+The [bound SQLite restart pass](implementation/issue-834-plan.md) recovers a
+bounded set of expired publication leases before the existing expansion and
+execution steps in one ready-host admission. The result reports recovered
+deliveries separately from new expansions and execution attempts. A real
+SQLite test reopens a file with one expired delivery and a pending peer,
+completes the peer, and verifies the recovered delivery runs its original
+implementation when its stored retry delay expires. Stopped and mismatched
+hosts leave the stored work available for a later pass.
+
 The first #78 slice adds internal JSON scalar primitives for bool, int32 and
 string, including explicit nullable variants and redacted root-path decode
 errors. Tests cover type, range, Unicode and malformed-input rejection. This is

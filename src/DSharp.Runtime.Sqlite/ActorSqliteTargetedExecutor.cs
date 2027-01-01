@@ -111,19 +111,40 @@ internal sealed class ActorSqlitePublicationExecutor<TResource>(
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(expansionLimit);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(executionLimit);
         cancellationToken.ThrowIfCancellationRequested();
-        return RunBoundAsync<ActorSqlitePublicationPass?>(async execution =>
+        return RunBoundAsync<ActorSqlitePublicationPass?>(
+            async execution => await ProcessAsync(execution, expansionLimit, executionLimit, cancellationToken)
+                .ConfigureAwait(false), unavailable: null);
+    }
+
+    internal Task<ActorSqlitePublicationRecoveryPass?> RunRecoveryPassAsync(int recoveryLimit, int expansionLimit,
+        int executionLimit, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(recoveryLimit);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(expansionLimit);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(executionLimit);
+        cancellationToken.ThrowIfCancellationRequested();
+        return RunBoundAsync<ActorSqlitePublicationRecoveryPass?>(async execution =>
         {
-            var expanded = Intake.ExpandPendingPublications(expansionLimit, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            var candidates = Ownership.ReadEligibleInvocations(executionLimit);
-            var attempts = new List<ActorSqlitePublicationAttempt>(candidates.Count);
-            foreach (var invocation in candidates)
-            {
-                var result = await RunAsync(execution, invocation, cancellationToken).ConfigureAwait(false);
-                attempts.Add(new(invocation, result));
-            }
-            return new(expanded, attempts.AsReadOnly());
+            var recovered = Ownership.RecoverExpiredBatch(recoveryLimit, cancellationToken);
+            var processed = await ProcessAsync(execution, expansionLimit, executionLimit, cancellationToken)
+                .ConfigureAwait(false);
+            return new(recovered, processed);
         }, unavailable: null);
+    }
+
+    private async Task<ActorSqlitePublicationPass> ProcessAsync(FrozenDictionary<string, CheckedTargetedExecution> execution,
+        int expansionLimit, int executionLimit, CancellationToken cancellationToken)
+    {
+        var expanded = Intake.ExpandPendingPublications(expansionLimit, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        var candidates = Ownership.ReadEligibleInvocations(executionLimit);
+        var attempts = new List<ActorSqlitePublicationAttempt>(candidates.Count);
+        foreach (var invocation in candidates)
+        {
+            var result = await RunAsync(execution, invocation, cancellationToken).ConfigureAwait(false);
+            attempts.Add(new(invocation, result));
+        }
+        return new(expanded, attempts.AsReadOnly());
     }
 }
 
@@ -131,6 +152,9 @@ internal sealed record ActorSqlitePublicationAttempt(string InvocationId, ActorS
 
 internal sealed record ActorSqlitePublicationPass(IReadOnlyList<Guid> ExpandedInvocations,
     IReadOnlyList<ActorSqlitePublicationAttempt> Attempts);
+
+internal sealed record ActorSqlitePublicationRecoveryPass(IReadOnlyList<string> RecoveredInvocations,
+    ActorSqlitePublicationPass Processed);
 
 internal sealed class ActorSqliteTargetedExecutor<TResource, TMessage, TResult>(
     CheckedApplicationHost<TResource, TMessage, TResult> host, ActorSqliteTargetedIntake intake, TimeSpan leasePeriod)
