@@ -873,8 +873,17 @@ subscriber Handle with an owned attempt scope. It retains the fenced result or
 fault independently from peers and the receipt. Missing or incompatible code
 blocks only that delivery until a compatible host releases the exact block.
 The worker separates targeted and publication sources and leaves lease
-recovery explicit. Background scheduling and configured delivery retries
-remain separate.
+recovery explicit.
+
+The [fixed-delay publication retry slice](implementation/issue-826-plan.md)
+freezes configured public-target settings per accepted SQLite intent, then
+copies the snapshot into the invocation in the expansion transaction. A
+transient execution fault and explicit lease recovery use the existing
+attempt budget and persisted delay. Generated tests reopen with changed
+settings and verify that only the affected delivery retries, even as the
+receipt and peer result stay stable. Tests also cover previously unconfigured
+intents and rollback of a failed policy-bearing acceptance. Background
+scheduling and broader retry policies remain separate.
 
 The first #78 slice adds internal JSON scalar primitives for bool, int32 and
 string, including explicit nullable variants and redacted root-path decode

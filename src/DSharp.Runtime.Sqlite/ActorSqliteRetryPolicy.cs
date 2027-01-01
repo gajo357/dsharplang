@@ -22,6 +22,8 @@ internal static class ActorSqliteRetryStore
 {
     internal const int SchemaVersion = 6;
 
+    internal static bool IsEnabled(long version) => version is SchemaVersion or ActorSqlitePublicationRetryStore.SchemaVersion;
+
     internal static void Create(SqliteConnection connection, SqliteTransaction transaction)
     {
         using var command = connection.CreateCommand();
@@ -64,7 +66,7 @@ internal static class ActorSqliteRetryStore
     internal static ActorSqliteRetryPolicy? Read(SqliteCommand command)
     {
         command.CommandText = "PRAGMA user_version";
-        if (command.ExecuteScalar() is not long version || version != SchemaVersion) return null;
+        if (command.ExecuteScalar() is not long version || !IsEnabled(version)) return null;
         command.CommandText = """
             SELECT max_attempts, delay_ticks, retry_effects FROM actor_invocation_retry_policies
             WHERE application_id = $app AND invocation_id = $invocation
