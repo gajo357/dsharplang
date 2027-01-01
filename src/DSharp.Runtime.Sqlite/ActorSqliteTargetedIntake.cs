@@ -37,8 +37,9 @@ internal sealed class ActorSqliteTargetedIntake : ICheckedPublicationIntakeStore
     internal IReadOnlyList<Guid> ExpandPendingPublications(int limit, CancellationToken cancellationToken = default) =>
         new ActorSqlitePublicationExpansion(path, applicationId, clock).ExpandPending(limit, cancellationToken);
 
-    internal ActorSqliteTargetedOwnership OpenOwnership(TimeSpan leasePeriod) =>
-        new(path, applicationId, leasePeriod, clock, retryPolicies: retryPolicies);
+    internal ActorSqliteTargetedOwnership OpenOwnership(TimeSpan leasePeriod, bool publicationDelivery = false) =>
+        new(path, applicationId, leasePeriod, clock, retryPolicies: publicationDelivery ? null : retryPolicies,
+            publicationDelivery: publicationDelivery);
 
     internal ActorSqlitePublicationOwnership OpenPublicationOwnership(TimeSpan leasePeriod) =>
         new(path, applicationId, leasePeriod, clock);

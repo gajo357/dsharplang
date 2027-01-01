@@ -96,7 +96,7 @@ internal sealed record CheckedHostDeclaration<TResource, TMessage, TResult>(
             Add(binding.SpecializationId(candidate.ActorType),
                 (message, token) => Observe(resource, dispatcher, message, token, create, invoke, usesResource));
         }
-        return new(target.TargetId, target.Input.CanDecode, target.ContractMetadata,
+        return new(target.TargetId, target.Input.CanDecode, target.Input.Metadata, target.ContractMetadata,
             implementations.ToFrozenDictionary(StringComparer.Ordinal));
 
         void Add(string id, Func<TMessage, CancellationToken, Task<AttemptObservation<TResult>>> observe) =>
@@ -195,8 +195,8 @@ internal sealed record CheckedHostDeclaration<TResource, TMessage, TResult>(
 
 internal delegate Task<AttemptObservation<TargetedCompletion>> CheckedTargetedAttempt(byte[] payload, CancellationToken cancellationToken);
 
-internal sealed record CheckedTargetedExecution(string TargetId, bool CanDecode, ReadOnlyMemory<byte> ContractMetadata,
-    FrozenDictionary<string, CheckedTargetedAttempt> Implementations);
+internal sealed record CheckedTargetedExecution(string TargetId, bool CanDecode, JsonContractIdentity InputContract,
+    ReadOnlyMemory<byte> ContractMetadata, FrozenDictionary<string, CheckedTargetedAttempt> Implementations);
 
 internal sealed class OpenedHostProvider<TResource> where TResource : class
 {

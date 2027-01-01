@@ -50,8 +50,9 @@ internal sealed partial class ActorSqliteTargetedOwnership
             SELECT l.block_id, l.block_reason FROM actor_invocation_lifecycle AS l
             JOIN actor_invocations AS i USING (application_id, invocation_id)
             WHERE l.application_id = $app AND l.invocation_id = $invocation
-                AND l.state = 'blocked' AND i.submission_id IS NOT NULL
+                AND l.state = 'blocked' AND (i.source_publication_id IS NOT NULL) = $publicationDelivery
             """;
+        command.Parameters.AddWithValue("$publicationDelivery", publicationDelivery);
         string id;
         BlockReason reason;
         using (var reader = command.ExecuteReader())
@@ -79,9 +80,15 @@ internal sealed partial class ActorSqliteTargetedOwnership
                 block_id = NULL, block_reason = NULL
             WHERE application_id = $app AND invocation_id = $invocation
                 AND state = 'blocked' AND block_id = $block AND cancellation_requested = 0
+                AND EXISTS (
+                    SELECT 1 FROM actor_invocations AS i
+                    WHERE i.application_id = $app AND i.invocation_id = $invocation
+                        AND (i.source_publication_id IS NOT NULL) = $publicationDelivery
+                )
             """;
         command.Parameters.AddWithValue("$now", now);
         command.Parameters.AddWithValue("$block", observed.Id);
+        command.Parameters.AddWithValue("$publicationDelivery", publicationDelivery);
         return command.ExecuteNonQuery() == 1;
     });
 }

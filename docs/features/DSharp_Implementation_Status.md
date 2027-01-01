@@ -866,7 +866,15 @@ terminal results and normalized faults to that explicit SQLite entry. Real
 SQLite tests retain a typed business error beside a failed peer, preserve the
 receipt and detached ancestry, and reconcile a lost outcome acknowledgement
 after reopen. Targeted and publication exits remain separately gated.
-Subscriber execution and configured delivery retries remain separate.
+
+The [bound SQLite publication executor](implementation/issue-824-plan.md)
+uses the frozen target, implementation and input contract to run one generated
+subscriber Handle with an owned attempt scope. It retains the fenced result or
+fault independently from peers and the receipt. Missing or incompatible code
+blocks only that delivery until a compatible host releases the exact block.
+The worker separates targeted and publication sources and leaves lease
+recovery explicit. Background scheduling and configured delivery retries
+remain separate.
 
 The first #78 slice adds internal JSON scalar primitives for bool, int32 and
 string, including explicit nullable variants and redacted root-path decode
