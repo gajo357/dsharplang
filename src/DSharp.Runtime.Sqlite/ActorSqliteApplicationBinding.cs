@@ -182,8 +182,10 @@ internal static class ActorSqliteApplicationBinding
         if (ActorSqliteRetryStore.IsEnabled(version)) ActorSqliteRetryStore.Validate(connection, transaction);
         if (ActorSqlitePublicationRetryStore.IsEnabled(version)) ActorSqlitePublicationRetryStore.Validate(connection, transaction);
         if (ActorSqliteScheduleStore.IsEnabled(version)) ActorSqliteScheduleStore.Validate(connection, transaction);
-        if (version == ActorSqliteScheduleStore.OccurrenceSchemaVersion)
+        if (ActorSqliteScheduleStore.HasOccurrences(version))
             ActorSqliteScheduleStore.ValidateOccurrences(connection, transaction);
+        if (version == ActorSqliteScheduleStore.RevisionSchemaVersion)
+            ActorSqliteScheduleStore.ValidateRetiredRevisions(connection, transaction);
     }
 
     private static void CheckBound(SqliteConnection connection, SqliteTransaction transaction, string applicationId)

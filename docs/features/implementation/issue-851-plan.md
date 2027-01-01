@@ -37,3 +37,12 @@ Run `bash .github/ai/bootstrap.sh`, documentation and whitespace validation,
 focused Release SQLite cases, `bash scripts/verify-sqlite.sh`,
 `bash scripts/verify-compiler.sh` and `bash .github/ai/verify.sh`.
 Record results and verify the hosted suite on the draft commit.
+
+## Initial results
+
+Pinned bootstrap and locked SQLite restore passed. Documentation validation
+passed (290 files and 804 local links), and the diff passed the whitespace
+check. A clean Release feature rebuild passed all 16 focused SQLite cases,
+including the seven handoff cases and both separate-process commit boundaries.
+The first run found a fixture using a subsecond rule coverage bound. The revised
+fixture supplies a valid whole-second bound outside the activation range.

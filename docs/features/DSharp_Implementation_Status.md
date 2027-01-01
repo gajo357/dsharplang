@@ -1885,9 +1885,14 @@ compares a completed recovery scan with the stored revision and progress,
 then commits eligible targeted invocations, unique scheduled instants, the
 new boundary and discard totals together. Real SQLite tests verify competing
 scans, cancellation, second-insert rollback, restart on both sides of commit
-and retry through the ordinary queue. Production IANA loading, startup schedule
-registration, persistent typed target binding, revision handoff and scheduling
-drivers remain future work.
+and retry through the ordinary queue. The [SQLite revision handoff](implementation/issue-851-plan.md)
+finalizes the old revision's recovery through the activation instant, preserves
+queued work and retired revision accounting, and installs the checked replacement
+at that instant in one transaction. Real SQLite cases cover a due activation
+boundary, pinned rule changes, retired identity refusal, racing replacements,
+transaction failure, cancellation and process death on either side of commit.
+Production IANA loading, startup schedule registration, persistent typed target
+binding, removal and scheduling drivers remain future work.
 
 The bounded HTTP candidates check a named direct binder and explicit response
 mapper signatures against a plain, Unit or Result-valued actor Handle. They retain
