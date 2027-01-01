@@ -7,6 +7,8 @@ namespace DSharp.Runtime;
 internal interface ICheckedHostAdmission
 {
     bool TryRun(Action submit);
+    PublicationAcceptResult AcceptPublication<TMessage>(ICheckedPublicationIntakeStore store,
+        string submissionId, TargetedJsonContract<TMessage> input, TMessage message);
 }
 
 internal interface ITargetedIntakeStore
@@ -354,6 +356,31 @@ internal class CheckedTargetedDispatcher : IActorDispatcher
         return new Submission<TMessage, TResult>(this, id, requested);
     }
 
+    // The embedding supplies both the compiler's local descriptor and the
+    // reviewed durable codec. A local key alone has no storage semantics.
+    internal IActorDispatcher ForPublicationSubmission<TMessage>(string id,
+        MessageContract<TMessage> contract, TargetedJsonContract<TMessage> input)
+    {
+        CheckedTargetedIdentity.Validate(id);
+        ArgumentNullException.ThrowIfNull(contract);
+        ArgumentNullException.ThrowIfNull(input);
+        return new PublicationSubmission<TMessage>(this, id, contract, input);
+    }
+
+    private PublicationReceipt AcceptPublication<TMessage>(string id, TargetedJsonContract<TMessage> input, TMessage message)
+    {
+        if (Volatile.Read(ref admission) is not { } bound || store is not ICheckedPublicationIntakeStore publications)
+            throw new CheckedPublicationException(CheckedPublicationProblem.HostUnavailable);
+        var result = bound.Host.AcceptPublication(publications, id, input, message);
+        return result switch
+        {
+            { Kind: PublicationAcceptKind.Created or PublicationAcceptKind.Existing, Record: { } record }
+                when record.PublicationId != Guid.Empty => new PublicationReceipt(record.PublicationId),
+            { Kind: PublicationAcceptKind.Conflict } => throw new CheckedPublicationException(CheckedPublicationProblem.Conflict),
+            _ => throw new CheckedPublicationException(CheckedPublicationProblem.StoreUnavailable)
+        };
+    }
+
     private protected InvocationReceipt Accept<TMessage, TResult>(string id, TargetedIntakeRoute<TMessage, TResult> requested,
         TMessage message, TargetedParentFence? parent = null)
     {
@@ -395,6 +422,30 @@ internal class CheckedTargetedDispatcher : IActorDispatcher
 
         public Task<R> Invoke<T, R>(ActorRoute<T, R> route, T message) => Unsupported<R>();
         public Task<PublicationReceipt> Publish<T>(MessageContract<T> contract, T message) => Unsupported<PublicationReceipt>();
+    }
+
+    private sealed class PublicationSubmission<TMessage>(CheckedTargetedDispatcher owner, string id,
+        MessageContract<TMessage> expected, TargetedJsonContract<TMessage> input) : IActorDispatcher
+    {
+        public Task<InvocationReceipt> Dispatch<T, R>(ActorRoute<T, R> route, T message) => Unsupported<InvocationReceipt>();
+        public Task<R> Invoke<T, R>(ActorRoute<T, R> route, T message) => Unsupported<R>();
+
+        public Task<PublicationReceipt> Publish<T>(MessageContract<T> contract, T message)
+        {
+            if ((object?)contract is not MessageContract<TMessage> typed || typed.Key != expected.Key)
+                return Task.FromException<PublicationReceipt>(new CheckedPublicationException(CheckedPublicationProblem.IncompatibleContract));
+
+            try { return Task.FromResult(owner.AcceptPublication(id, input, (TMessage)(object?)message!)); }
+            catch (CheckedPublicationException failure) { return Task.FromException<PublicationReceipt>(failure); }
+            catch (PublicationStoreUncertainException)
+            {
+                return Task.FromException<PublicationReceipt>(new CheckedPublicationException(CheckedPublicationProblem.AcknowledgementUnknown));
+            }
+            catch (Exception)
+            {
+                return Task.FromException<PublicationReceipt>(new CheckedPublicationException(CheckedPublicationProblem.StoreUnavailable));
+            }
+        }
     }
 }
 

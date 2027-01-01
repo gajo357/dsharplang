@@ -838,7 +838,13 @@ encodes one typed message, freezes independent durable route pins, and returns
 the retained publication identity after commit, including for an empty set.
 Real-file tests cover rejection before writes, a lost acknowledgement retried
 with a changed registry, and shutdown draining admitted publication. Public
-Dispatch wiring, automatic expansion, claims and execution remain separate.
+Dispatch wiring is exercised by the [scoped SQLite dispatch fixture](implementation/issue-816-plan.md).
+The embedding binds the existing generated one-argument `Dispatch` to a stable
+submission ID, a local message contract and a durable typed codec. A scoped
+call acknowledges with the stored publication ID after commit. The fixture
+retries a committed empty publication on a new host after losing its
+acknowledgement and verifies that the new subscriptions affect only fresh
+publications. Automatic expansion, claims and execution remain separate.
 
 The first #78 slice adds internal JSON scalar primitives for bool, int32 and
 string, including explicit nullable variants and redacted root-path decode

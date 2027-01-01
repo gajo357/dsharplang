@@ -78,4 +78,8 @@ public sealed class PublicationReceipt
 {
     /// <summary>Creates a token for a host or test implementation.</summary>
     public PublicationReceipt() { }
+
+    internal PublicationReceipt(Guid publicationId) => PublicationId = publicationId;
+
+    internal Guid? PublicationId { get; }
 }

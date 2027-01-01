@@ -314,6 +314,10 @@ internal class CheckedApplicationHost<TResource> : ICheckedHostAdmission where T
         finally { LeaveAdmission(); }
     }
 
+    PublicationAcceptResult ICheckedHostAdmission.AcceptPublication<TMessage>(ICheckedPublicationIntakeStore store,
+        string submissionId, TargetedJsonContract<TMessage> input, TMessage message) =>
+        AcceptPublication(store, submissionId, input, message);
+
     private static PublicationIntent[] SelectPublicationIntents<TMessage>(ReadyRegistry ready,
         CheckedTargetedDispatcher dispatcher, string contractId, byte[] metadata, TMessage message)
     {

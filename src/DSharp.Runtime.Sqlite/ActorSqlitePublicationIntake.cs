@@ -4,7 +4,7 @@ using Microsoft.Data.Sqlite;
 namespace DSharp.Runtime.Sqlite;
 
 internal sealed class ActorSqlitePublicationUncertainException(Exception cause)
-    : InvalidOperationException("Publication acknowledgement is uncertain. Retry the same submission.", cause);
+    : PublicationStoreUncertainException(cause);
 
 // Owns the publication and its durable intents. Expansion into invocations
 // and registry validation belong to the callers on either side of this store.
