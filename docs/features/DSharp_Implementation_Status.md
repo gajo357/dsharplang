@@ -821,8 +821,16 @@ intents, including an empty set. A matching retry after reopen returns the
 retained publication and pinned selections before running the caller's selector.
 Real SQLite tests exercise concurrent retries, shared submission conflicts,
 rollback during intent writes and separate-process death just before and after
-commit. The operation records prospective deliveries only. Host dispatch,
-expansion to executable invocations and subscriber outcomes remain separate.
+commit. The acceptance operation records prospective deliveries only.
+
+The [next SQLite slice](implementation/issue-812-plan.md) discovers pending
+subscription IDs for a retained publication and materializes each frozen
+pair as one detached invocation with an eligible lifecycle row. It uses the
+stored public and selected actor IDs and reads the original encoded input
+through the pinned-work reader. Provider tests cover partial expansion after
+reopen, competing writers, staged-write rollback and process death on both
+sides of commit. Host dispatch, publication claims and subscriber execution
+remain separate.
 
 The first #78 slice adds internal JSON scalar primitives for bool, int32 and
 string, including explicit nullable variants and redacted root-path decode
