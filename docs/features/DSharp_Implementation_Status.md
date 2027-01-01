@@ -885,6 +885,13 @@ receipt and peer result stay stable. Tests also cover previously unconfigured
 intents and rollback of a failed policy-bearing acceptance. Background
 scheduling and broader retry policies remain separate.
 
+The [SQLite delivery discovery slice](implementation/issue-828-plan.md) lets a
+bound embedding find a bounded set of already-materialized publication deliveries
+from the store after reopening. The snapshot shares the fenced claim eligibility
+rules and issues no leases. Real SQLite tests exercise competing observations,
+independent generated handlers, and eligibility at a persisted retry deadline.
+Expansion of pending intents and recovery of expired leases remain explicit.
+
 The first #78 slice adds internal JSON scalar primitives for bool, int32 and
 string, including explicit nullable variants and redacted root-path decode
 errors. Tests cover type, range, Unicode and malformed-input rejection. This is

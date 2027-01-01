@@ -9,6 +9,8 @@ internal sealed class ActorSqlitePublicationOwnership(
         new(path, applicationId, leasePeriod, clock, afterClaimCommit,
             afterOutcomeCommit: afterOutcomeCommit, publicationDelivery: true);
 
+    internal IReadOnlyList<string> ReadEligibleInvocations(int limit) => ownership.ReadEligibleInvocations(limit);
+
     internal ActorSqliteClaim? Claim(string invocationId) => ownership.Claim(invocationId);
 
     internal ActorSqliteLease? ObserveRunning(string invocationId) => ownership.ObserveRunning(invocationId);

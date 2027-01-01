@@ -14,6 +14,13 @@ internal sealed class ActorSqliteClaimUncertainException(ActorSqliteLease candid
 
 internal sealed partial class ActorSqliteTargetedOwnership
 {
+    private const string EligibleInvocation = """
+        l.application_id = $app
+        AND (i.source_publication_id IS NOT NULL) = $publicationDelivery
+        AND l.state = 'eligible' AND l.eligible_at_utc_ticks <= $now AND l.cancellation_requested = 0
+        AND l.attempt_id IS NULL AND l.block_id IS NULL
+        """;
+
     private readonly string path;
     private readonly string applicationId;
     private readonly TimeSpan leasePeriod;
@@ -45,6 +52,33 @@ internal sealed partial class ActorSqliteTargetedOwnership
         ActorSqliteApplicationBinding.EnableOwnership(connection, applicationId);
     }
 
+    // A discovery snapshot does not reserve work. Claim rechecks eligibility
+    // under the write lock before assigning the attempt and its owner.
+    internal IReadOnlyList<string> ReadEligibleInvocations(int limit)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+        return Transact<IReadOnlyList<string>>((connection, transaction, now) =>
+        {
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = $"""
+                SELECT l.invocation_id FROM actor_invocation_lifecycle AS l
+                JOIN actor_invocations AS i USING (application_id, invocation_id)
+                WHERE {EligibleInvocation}
+                ORDER BY l.eligible_at_utc_ticks, l.invocation_id
+                LIMIT $limit
+                """;
+            command.Parameters.AddWithValue("$app", applicationId);
+            command.Parameters.AddWithValue("$publicationDelivery", publicationDelivery);
+            command.Parameters.AddWithValue("$now", now);
+            command.Parameters.AddWithValue("$limit", limit);
+            using var rows = command.ExecuteReader();
+            var candidates = new List<string>();
+            while (rows.Read()) candidates.Add(rows.GetString(0));
+            return candidates.AsReadOnly();
+        });
+    }
+
     internal ActorSqliteClaim? Claim(string invocationId)
     {
         CheckedTargetedIdentity.Validate(invocationId);
@@ -73,13 +107,10 @@ internal sealed partial class ActorSqliteTargetedOwnership
     {
         // Read only the requested row. The immediate transaction serializes other claimers.
         using var command = ForInvocation(connection, transaction, invocationId);
-        command.CommandText = """
+        command.CommandText = $"""
             SELECT 1 FROM actor_invocation_lifecycle AS l
             JOIN actor_invocations AS i USING (application_id, invocation_id)
-            WHERE l.application_id = $app AND l.invocation_id = $invocation
-              AND (i.source_publication_id IS NOT NULL) = $publicationDelivery
-              AND l.state = 'eligible' AND l.eligible_at_utc_ticks <= $now AND l.cancellation_requested = 0
-              AND l.attempt_id IS NULL AND l.block_id IS NULL
+            WHERE l.invocation_id = $invocation AND {EligibleInvocation}
             """;
         command.Parameters.AddWithValue("$now", now);
         command.Parameters.AddWithValue("$publicationDelivery", publicationDelivery);
