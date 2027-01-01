@@ -1,0 +1,40 @@
+# Issue #857 — Freeze checked cron bindings during host startup
+
+[Issue #857](https://github.com/gajo357/dsharplang/issues/857) implements the
+first startup slice of [#70](https://github.com/gajo357/dsharplang/issues/70)
+from verified main `224e7c9fdfe5c028e034691ba49e572b3f87efae`.
+
+## Scope and dependencies
+
+The [reviewed binding boundary](issue-855-schedule-binding.md) connects the
+compiler's [checked descriptor](issue-260-plan.md) to the default executable
+target of a frozen host. The trusted embedding projects the already checked
+descriptor into the internal startup model. Use the existing targeted input
+codec and stable target/implementation IDs. The numeric parser, immutable
+calendar and recovery policy are already merged in #839, #843 and #845.
+
+1. Snapshot inert, actor-local descriptor metadata with checked host routes.
+2. Accept explicit schedule declarations for the same application and targeted
+   store. Resolve the descriptor and the exact typed executable route, reject
+   duplicates or incompatible declarations, and prepare the calendar.
+3. Encode once with the bound input codec and freeze an owned payload snapshot
+   before publishing host readiness. Keep the schedule registry host-local.
+
+Affected files are the internal runtime host and its schedule types, one
+runtime feature test file, this plan, and implementation status. Compiler
+emission, public source spelling, durable definition writes, retry policy
+persistence, occurrence execution, IANA loading and polling stay in later
+scopes. No existing test or verifier needs modification.
+
+| Acceptance criterion | Runtime evidence |
+| --- | --- |
+| Explicit opt-in and exact actor, target, input and store scope | Inert descriptor, missing descriptor and incompatible startup cases, no host readiness, provider acquisition or enqueue after refusal. |
+| Supported calendar and codecs | Valid UTC and pinned fixtures, malformed cron, missing or mismatched rule data, encode-only codec, specializations and encoding failure. |
+| Immutable host-local definition | Observe copied registration metadata, stable identities and contract/payload bytes only after readiness. Verify one encoding, no handler calls, host isolation and shutdown. |
+
+## Verification
+
+Run pinned `bash .github/ai/bootstrap.sh`, `node .github/ai/check-docs.mjs .`,
+`git diff --check`, focused Release runtime tests, the full
+`bash scripts/verify-runtime.sh`, `bash scripts/verify-compiler.sh` and
+`bash .github/ai/verify.sh`. Record observed outcomes on the plan and draft.
