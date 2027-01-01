@@ -22,26 +22,8 @@ internal sealed class ActorSqlitePublicationOwnership(
     internal bool RecoverExpired(ActorSqliteLease observed, TimeSpan? retryDelay = null) =>
         ownership.RecoverExpired(observed, retryDelay);
 
-    internal IReadOnlyList<string> RecoverExpiredBatch(int limit, CancellationToken cancellationToken = default)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
-        cancellationToken.ThrowIfCancellationRequested();
-        var recovered = new List<string>();
-        foreach (var observed in ownership.ReadExpiredLeases(limit))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            try
-            {
-                if (!ownership.RecoverExpired(observed)) continue;
-            }
-            catch (ActorSqliteOutcomeUncertainException) when (ownership.ReadExit(observed) is not null)
-            {
-                // The exact attempt's retained exit confirms the committed recovery.
-            }
-            recovered.Add(observed.InvocationId);
-        }
-        return recovered.AsReadOnly();
-    }
+    internal IReadOnlyList<string> RecoverExpiredBatch(int limit, CancellationToken cancellationToken = default) =>
+        ownership.RecoverExpiredBatch(limit, cancellationToken);
 
     internal bool Complete<TResult>(ActorSqliteLease lease, TargetedJsonContract<TResult> contract, TResult result) =>
         ownership.Complete(lease, contract, result);
