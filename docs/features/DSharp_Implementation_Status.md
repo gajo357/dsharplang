@@ -916,6 +916,15 @@ completes the peer, and verifies the recovered delivery runs its original
 implementation when its stored retry delay expires. Stopped and mismatched
 hosts leave the stored work available for a later pass.
 
+The [SQLite publication integration case](implementation/issue-836-plan.md)
+calls generated one-argument `Dispatch` and reads the committed receipt and
+both frozen selections before any handler runs. It partially materializes the
+fan-out, reopens with reversed specialization order, and lets a competing
+host finish one delivery while the other handler is held. The held delivery
+then faults. Both outcomes belong to separate detached invocations with their
+original selections, and retrying the generated call returns the original
+receipt without creating work.
+
 The first #78 slice adds internal JSON scalar primitives for bool, int32 and
 string, including explicit nullable variants and redacted root-path decode
 errors. Tests cover type, range, Unicode and malformed-input rejection. This is
