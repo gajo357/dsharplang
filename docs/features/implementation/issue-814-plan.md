@@ -56,3 +56,10 @@ passed, including checked selection against independent routes, durable
 retry through a replacement host, and shutdown while waiting for the commit
 acknowledgement. The draft PR records the broader verification and any
 environment limits.
+
+The first hosted base-harness run passed compiler coverage and refused the
+core runtime change because new cases were only in the SQLite suite.
+`CheckedPublicationAdmissionTests` now proves exact Unit encoding, stable
+host selection, and deferred selection on retry in the core runtime harness.
+The focused case passed and trusted runtime staging found the new feature with
+all existing features preserved.
