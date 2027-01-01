@@ -226,6 +226,9 @@ internal abstract class CheckedTargetedRoute(string localKey, string targetId,
     internal string TargetId { get; } = targetId;
     internal IEnumerable<KeyValuePair<string, JsonContractIdentity>> Contracts =>
         [new(inputId, input), new(resultId, result)];
+
+    internal abstract bool AcceptsPublicationInput(ReadOnlySpan<byte> metadata);
+    internal abstract string? SelectedImplementation(CheckedSelection selection);
 }
 
 internal sealed class CheckedTargetedRoute<TMessage, TResult> : CheckedTargetedRoute
@@ -243,6 +246,13 @@ internal sealed class CheckedTargetedRoute<TMessage, TResult> : CheckedTargetedR
     internal TargetedIntakeRoute<TMessage, TResult> Route { get; }
 
     internal string SpecializationId(Type type) => specializationIds[type];
+
+    internal override bool AcceptsPublicationInput(ReadOnlySpan<byte> metadata) =>
+        Route.Input.CanDecode && Route.Input.Metadata.Matches(metadata);
+
+    internal override string? SelectedImplementation(CheckedSelection selection) =>
+        selection.SelectedActor == Route.LocalKey ? Route.ImplementationId
+            : specializationIds.GetValueOrDefault(selection.ActorType!);
 
     internal Delegate? Bind(IReadOnlyList<CheckedHostSpecialization> specializations, Func<TMessage, CheckedSelection> select)
     {
@@ -268,8 +278,7 @@ internal sealed class CheckedTargetedRoute<TMessage, TResult> : CheckedTargetedR
         if (selection.Status == CheckedSelectionStatus.PredicateFault)
             throw new TargetedIntakeException(TargetedIntakeProblem.PredicateFault, requested.TargetId);
         if (selection.Status != CheckedSelectionStatus.Selected) return null;
-        return selection.SelectedActor == Route.LocalKey ? Route.ImplementationId
-            : specializationIds.GetValueOrDefault(selection.ActorType!);
+        return SelectedImplementation(selection);
     }
 }
 
@@ -310,6 +319,7 @@ internal class CheckedTargetedDispatcher : IActorDispatcher
         publicTargetIds = targetIds.ToFrozenSet(StringComparer.Ordinal);
     }
 
+    internal string ApplicationId => applicationId;
     internal TimeSpan RetentionHorizon => store.RetentionHorizon;
 
     internal bool UsesStore(ITargetedIntakeStore intake) => ReferenceEquals(store, intake);

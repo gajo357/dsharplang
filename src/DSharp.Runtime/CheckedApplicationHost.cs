@@ -260,22 +260,89 @@ internal class CheckedApplicationHost<TResource> : ICheckedHostAdmission where T
             activeAttempts++;
         }
 
+        try { return SelectSubscriptions(ready, message); }
+        finally { LeaveAdmission(); }
+    }
+
+    private static CheckedSubscriptionSelection SelectSubscriptions<TMessage>(ReadyRegistry ready, TMessage message)
+    {
+        var selections = new List<SelectedHostSubscription>();
+        foreach (var subscription in ready.Subscriptions.Values)
+        {
+            var declaration = subscription.Declaration;
+            if (declaration.MessageType != typeof(TMessage)) continue;
+            // Startup validated the exact message type against this route.
+            var selection = ready.Routes[declaration.Target].SelectSubscription(message);
+            if (selection.Status != CheckedSelectionStatus.Selected)
+                return new(selection.Status, [], declaration.Id);
+            selections.Add(new(subscription, selection));
+        }
+        return new(CheckedSelectionStatus.Selected, selections.AsReadOnly());
+    }
+
+    internal PublicationAcceptResult AcceptPublication<TMessage>(ICheckedPublicationIntakeStore store,
+        string submissionId, TargetedJsonContract<TMessage> input, TMessage message)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(input);
+        CheckedTargetedIdentity.Validate(submissionId);
+
+        ReadyRegistry ready;
+        CheckedTargetedDispatcher dispatcher;
+        lock (gate)
+        {
+            if (registry is not { Dispatcher: CheckedTargetedDispatcher bound } current || !bound.UsesStore(store))
+                throw new CheckedPublicationException(CheckedPublicationProblem.HostUnavailable);
+            ready = current;
+            dispatcher = bound;
+            activeAttempts++;
+        }
+
         try
         {
-            var selections = new List<SelectedHostSubscription>();
-            foreach (var subscription in ready.Subscriptions.Values)
-            {
-                var declaration = subscription.Declaration;
-                if (declaration.MessageType != typeof(TMessage)) continue;
-                // Startup validated the exact message type against this route.
-                var selection = ready.Routes[declaration.Target].SelectSubscription(message);
-                if (selection.Status != CheckedSelectionStatus.Selected)
-                    return new(selection.Status, [], declaration.Id);
-                selections.Add(new(subscription, selection));
-            }
-            return new(CheckedSelectionStatus.Selected, selections.AsReadOnly());
+            if (!input.AcceptsInput || !input.CanDecode)
+                throw new CheckedPublicationException(CheckedPublicationProblem.IncompatibleContract);
+            byte[] payload;
+            try { payload = input.Encode(message); }
+            catch (Exception) { throw new CheckedPublicationException(CheckedPublicationProblem.InvalidPayload); }
+
+            var metadata = input.Metadata.Bytes;
+            var request = new PublicationRequest(dispatcher.ApplicationId, submissionId, payload, metadata, []);
+            // The store resolves matching retained requests before calling this selector.
+            return store.AcceptPublication(request, () => SelectPublicationIntents(ready, dispatcher, input.Id, metadata, message));
         }
         finally { LeaveAdmission(); }
+    }
+
+    private static PublicationIntent[] SelectPublicationIntents<TMessage>(ReadyRegistry ready,
+        CheckedTargetedDispatcher dispatcher, string contractId, byte[] metadata, TMessage message)
+    {
+        foreach (var subscription in ready.Subscriptions.Values)
+        {
+            var declaration = subscription.Declaration;
+            if (declaration.MessageType != typeof(TMessage)) continue;
+            var route = dispatcher.GetRoute(declaration.Target);
+            if (subscription.ContractId != contractId || !subscription.Contract.Matches(metadata) ||
+                !route.AcceptsPublicationInput(metadata))
+                throw new CheckedPublicationException(CheckedPublicationProblem.IncompatibleContract, declaration.Id);
+        }
+
+        var selection = SelectSubscriptions(ready, message);
+        if (selection.Status != CheckedSelectionStatus.Selected)
+            throw new CheckedPublicationException(selection.Status == CheckedSelectionStatus.PredicateFault
+                ? CheckedPublicationProblem.PredicateFault : CheckedPublicationProblem.UnavailableRoute, selection.FailedSubscriptionId);
+
+        var intents = new PublicationIntent[selection.Selections.Count];
+        for (var index = 0; index < intents.Length; index++)
+        {
+            var selected = selection.Selections[index];
+            var declaration = selected.Subscription.Declaration;
+            var route = dispatcher.GetRoute(declaration.Target);
+            var implementation = route.SelectedImplementation(selected.Route)
+                ?? throw new CheckedPublicationException(CheckedPublicationProblem.UnavailableRoute, declaration.Id);
+            intents[index] = new(declaration.Id, route.TargetId, implementation);
+        }
+        return intents;
     }
 
     internal CheckedSelection SelectRoute<TMessage, TResult>(string target, TMessage message)

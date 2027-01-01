@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 
 namespace DSharp.Runtime.Sqlite;
 
-internal sealed class ActorSqliteTargetedIntake : ITargetedIntakeStore
+internal sealed class ActorSqliteTargetedIntake : ICheckedPublicationIntakeStore
 {
     private readonly string path;
     private readonly string applicationId;
@@ -29,6 +29,10 @@ internal sealed class ActorSqliteTargetedIntake : ITargetedIntakeStore
     }
 
     public TimeSpan RetentionHorizon { get; }
+
+    public PublicationAcceptResult AcceptPublication(PublicationRequest request, Func<PublicationIntent[]> selectIntents) =>
+        new ActorSqlitePublicationIntake(path, applicationId, afterCommit: afterCommit)
+            .Accept(request, Guid.NewGuid(), selectIntents);
 
     internal ActorSqliteTargetedOwnership OpenOwnership(TimeSpan leasePeriod) =>
         new(path, applicationId, leasePeriod, clock, retryPolicies: retryPolicies);
