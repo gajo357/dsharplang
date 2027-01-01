@@ -106,6 +106,13 @@ internal sealed class ScheduleZoneRules
         utcTicks >= transitions[0].EffectiveAtUtc.UtcTicks + MappingSpreadTicks &&
         utcTicks < coveredUntilTicks - MappingSpreadTicks;
 
+    internal ScheduleCalendarSegment SegmentAt(long utcTicks)
+    {
+        var index = FindSegment(utcTicks);
+        var end = index + 1 < transitions.Length ? transitions[index + 1].EffectiveAtUtc.UtcTicks : coveredUntilTicks;
+        return new ScheduleCalendarSegment(end - 1, transitions[index].OffsetSeconds * TimeSpan.TicksPerSecond);
+    }
+
     internal bool Matches(NumericCronSchedule schedule, long utcTicks)
     {
         var index = FindSegment(utcTicks);

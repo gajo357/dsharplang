@@ -4,6 +4,8 @@ namespace DSharp.Runtime;
 
 internal readonly record struct ScheduleCalendarIdentity(string CanonicalZone, ScheduleRuleArtifact? Artifact);
 
+internal readonly record struct ScheduleCalendarSegment(long LastUtcTick, long OffsetTicks);
+
 internal sealed class ScheduleCalendar
 {
     private readonly NumericCronSchedule schedule;
@@ -46,4 +48,13 @@ internal sealed class ScheduleCalendar
             throw new ArgumentOutOfRangeException(nameof(instant), "The instant is outside the snapshot's supported coverage.");
         return zone.Matches(schedule, instant.UtcTicks);
     }
+
+    internal void EnsureCoverage(long firstUtcTick, long lastUtcTick)
+    {
+        if (zone is not null && (!zone.Covers(firstUtcTick) || !zone.Covers(lastUtcTick)))
+            throw new ArgumentOutOfRangeException(nameof(firstUtcTick), "The interval is outside the snapshot's supported coverage.");
+    }
+
+    internal ScheduleCalendarSegment SegmentAt(long utcTicks) =>
+        zone?.SegmentAt(utcTicks) ?? new ScheduleCalendarSegment(DateTime.MaxValue.Ticks, 0);
 }
