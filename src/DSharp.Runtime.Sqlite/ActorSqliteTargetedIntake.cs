@@ -31,7 +31,7 @@ internal sealed class ActorSqliteTargetedIntake : ICheckedPublicationIntakeStore
     public TimeSpan RetentionHorizon { get; }
 
     public PublicationAcceptResult AcceptPublication(PublicationRequest request, Func<PublicationIntent[]> selectIntents) =>
-        new ActorSqlitePublicationIntake(path, applicationId, afterCommit: afterCommit)
+        new ActorSqlitePublicationIntake(path, applicationId, afterCommit: afterCommit, retryPolicies: retryPolicies)
             .Accept(request, Guid.NewGuid(), selectIntents);
 
     internal IReadOnlyList<Guid> ExpandPendingPublications(int limit, CancellationToken cancellationToken = default) =>

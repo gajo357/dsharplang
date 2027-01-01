@@ -64,7 +64,7 @@ internal sealed partial class ActorSqliteTargetedOwnership
         ValidateObservation(owner);
         return CommitExit(owner, [], "dsharp-runtime-fault-1"u8.ToArray(),
             NormalizedFaultReport.FromAttempt(attempt, null), retryDelay: null,
-            suppressRetry: cancelled || publicationDelivery);
+            suppressRetry: cancelled);
     }
 
     private bool CommitExit(ActorSqliteLease owner, byte[] payload, byte[] contract,

@@ -9,7 +9,8 @@ internal sealed class ActorSqlitePublicationUncertainException(Exception cause)
 // Owns the publication and its durable intents. Expansion into invocations
 // and registry validation belong to the callers on either side of this store.
 internal sealed class ActorSqlitePublicationIntake(
-    string path, string applicationId, Action? beforeCommit = null, Action? afterCommit = null)
+    string path, string applicationId, Action? beforeCommit = null, Action? afterCommit = null,
+    IReadOnlyDictionary<string, ActorSqliteRetryPolicy>? retryPolicies = null)
 {
     internal PublicationProbeResult Probe(PublicationRequest request)
     {
@@ -55,6 +56,8 @@ internal sealed class ActorSqlitePublicationIntake(
                 record = new PublicationRecord(request, publicationId, intents!);
                 if (!Write(connection, transaction, record))
                     return new(PublicationAcceptKind.PublicationIdCollision, null);
+                if (retryPolicies is { Count: > 0 })
+                    ActorSqlitePublicationRetryStore.Write(connection, transaction, record, retryPolicies);
                 beforeCommit?.Invoke();
                 committing = true;
                 transaction.Commit();

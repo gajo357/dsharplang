@@ -86,6 +86,7 @@ internal sealed class ActorSqlitePublicationExpansion(
                 WHERE application_id = $app AND publication_id = $publication AND subscription_id = $subscription
                 """;
             if (command.ExecuteNonQuery() == 0) return null;
+            ActorSqlitePublicationRetryStore.CopyToInvocation(command);
 
             var now = ActorSqliteOwnershipClock.IsEnabled(connection, transaction)
                 ? ActorSqliteOwnershipClock.Observe(connection, transaction, clock)

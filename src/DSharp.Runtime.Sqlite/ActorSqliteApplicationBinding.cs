@@ -168,18 +168,19 @@ internal static class ActorSqliteApplicationBinding
         CheckBound(connection, transaction, applicationId);
         if (version == 4)
             ActorSqliteOwnershipClock.Create(connection, transaction);
-        if (enableRetry && version != ActorSqliteRetryStore.SchemaVersion)
+        if (enableRetry && !ActorSqliteRetryStore.IsEnabled(version))
             ActorSqliteRetryStore.Create(connection, transaction);
         transaction.Commit();
     }
 
     private static bool HasOwnership(long version) =>
-        version is ActorSqliteOwnershipClock.SchemaVersion or ActorSqliteRetryStore.SchemaVersion;
+        version == ActorSqliteOwnershipClock.SchemaVersion || ActorSqliteRetryStore.IsEnabled(version);
 
     private static void ValidateExtensions(SqliteConnection connection, SqliteTransaction transaction, long version)
     {
         if (HasOwnership(version)) ActorSqliteOwnershipClock.Validate(connection, transaction);
-        if (version == ActorSqliteRetryStore.SchemaVersion) ActorSqliteRetryStore.Validate(connection, transaction);
+        if (ActorSqliteRetryStore.IsEnabled(version)) ActorSqliteRetryStore.Validate(connection, transaction);
+        if (version == ActorSqlitePublicationRetryStore.SchemaVersion) ActorSqlitePublicationRetryStore.Validate(connection, transaction);
     }
 
     private static void CheckBound(SqliteConnection connection, SqliteTransaction transaction, string applicationId)
