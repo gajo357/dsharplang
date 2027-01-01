@@ -832,6 +832,14 @@ reopen, competing writers, staged-write rollback and process death on both
 sides of commit. Host dispatch, publication claims and subscriber execution
 remain separate.
 
+An [internal host admission operation](implementation/issue-814-plan.md)
+binds checked subscription selection to the active host's SQLite store. It
+encodes one typed message, freezes independent durable route pins, and returns
+the retained publication identity after commit, including for an empty set.
+Real-file tests cover rejection before writes, a lost acknowledgement retried
+with a changed registry, and shutdown draining admitted publication. Public
+Dispatch wiring, automatic expansion, claims and execution remain separate.
+
 The first #78 slice adds internal JSON scalar primitives for bool, int32 and
 string, including explicit nullable variants and redacted root-path decode
 errors. Tests cover type, range, Unicode and malformed-input rejection. This is
