@@ -892,6 +892,13 @@ rules and issues no leases. Real SQLite tests exercise competing observations,
 independent generated handlers, and eligibility at a persisted retry deadline.
 Expansion of pending intents and recovery of expired leases remain explicit.
 
+The [bound SQLite publication pass](implementation/issue-830-plan.md) combines
+explicit expansion with a bounded candidate snapshot and fenced execution of
+its pinned handlers. Real SQLite tests resume partial fan-out after reopening,
+retain independent outcomes, and allow a competing host to process a peer
+while an attempt is held. The caller supplies both limits and controls when
+to call the pass. Cancellation leaves unstarted deliveries available.
+
 The first #78 slice adds internal JSON scalar primitives for bool, int32 and
 string, including explicit nullable variants and redacted root-path decode
 errors. Tests cover type, range, Unicode and malformed-input rejection. This is
