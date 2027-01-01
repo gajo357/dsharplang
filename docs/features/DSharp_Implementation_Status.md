@@ -1871,9 +1871,13 @@ rule, invalid syntax and leap dates. An internal calendar binds supplied
 schedule rules to an immutable, fingerprinted snapshot. Tests cover intrinsic
 UTC, exact zone names and aliases, snapshot and coverage refusal, and Gregorian
 wall-minute matching through gaps, folds and second-precision offsets. The
-Berlin test uses a finite projection of 2026c data. Production IANA loading,
-missed-occurrence selection, schedule registration, payload provision,
-occurrence creation and execution remain future work.
+Berlin test uses a finite projection of 2026c data. A pure recovery scan now
+selects missed occurrences over a fixed UTC interval with explicit Skip,
+RunOnce or bounded CatchUp policy. The runtime tests cover exact progress and
+discard counts, age and count limits, pinned gap and fold behavior, coverage
+refusal and cancellation of a bounded continuation. Production IANA loading,
+schedule registration, payload provision, occurrence creation and execution
+remain future work.
 
 The bounded HTTP candidates check a named direct binder and explicit response
 mapper signatures against a plain, Unit or Result-valued actor Handle. They retain
