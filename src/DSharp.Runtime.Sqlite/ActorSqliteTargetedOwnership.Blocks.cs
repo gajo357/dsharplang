@@ -65,7 +65,7 @@ internal sealed partial class ActorSqliteTargetedOwnership
                 _ => throw new InvalidOperationException("The retained execution block has no recognized reason.")
             };
         }
-        var work = ReadTargetedWork(connection, transaction, invocationId);
+        var work = ReadPinnedWork(connection, transaction, invocationId);
         transaction.Commit();
         return new(work, id, reason);
     }
