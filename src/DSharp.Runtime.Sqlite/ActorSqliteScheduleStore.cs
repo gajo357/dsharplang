@@ -8,11 +8,13 @@ internal sealed record ActorSqliteScheduleDefinition(string Name, string Revisio
 internal sealed record ActorSqliteScheduleState(ActorSqliteScheduleDefinition Definition,
     DateTimeOffset Progress, long DiscardedCount);
 
-// Stores the initial calendar boundary of one named schedule in a bound file.
-// Later occurrence writes must compare the active revision and progress together.
-internal sealed class ActorSqliteScheduleStore(string path, string applicationId, Action? beforeCommit = null)
+// Stores the active calendar and committed progress of a named schedule in a bound file.
+internal sealed partial class ActorSqliteScheduleStore(string path, string applicationId, Action? beforeCommit = null,
+    Action? afterCommit = null)
 {
     internal const int SchemaVersion = 8;
+
+    internal static bool IsEnabled(long version) => version is SchemaVersion or OccurrenceSchemaVersion;
 
     internal ActorSqliteScheduleState Initialize(string name, string revision, string expression,
         string? zoneName, ScheduleRuleSnapshot? snapshot, ScheduleRecoveryPolicy policy,
@@ -34,7 +36,7 @@ internal sealed class ActorSqliteScheduleStore(string path, string applicationId
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         var version = ReadVersion(command);
-        if (version == SchemaVersion)
+        if (IsEnabled(version))
         {
             if (ReadState(command, name) is { } existing)
             {
@@ -61,7 +63,7 @@ internal sealed class ActorSqliteScheduleStore(string path, string applicationId
         CheckedTargetedIdentity.Validate(name);
         using var connection = ActorSqliteDatabase.OpenBound(path, applicationId);
         using var command = connection.CreateCommand();
-        return ReadVersion(command) == SchemaVersion ? ReadState(command, name) : null;
+        return IsEnabled(ReadVersion(command)) ? ReadState(command, name) : null;
     }
 
     internal static void Validate(SqliteConnection connection, SqliteTransaction transaction)

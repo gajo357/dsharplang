@@ -7,7 +7,7 @@ internal static class ActorSqlitePublicationRetryStore
 {
     internal const int SchemaVersion = 7;
 
-    internal static bool IsEnabled(long version) => version is SchemaVersion or ActorSqliteScheduleStore.SchemaVersion;
+    internal static bool IsEnabled(long version) => version == SchemaVersion || ActorSqliteScheduleStore.IsEnabled(version);
 
     internal static void Validate(SqliteConnection connection, SqliteTransaction transaction)
     {

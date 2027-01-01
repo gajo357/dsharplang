@@ -1880,9 +1880,14 @@ refusal and cancellation of a bounded continuation. The internal SQLite
 calendar identity, recovery policy and exact UTC activation. Real SQLite tests
 cover restart readback, initial progress and zero discards, conflicting first
 writes, rollback of the first schema upgrade, and publication retry preservation
-across that upgrade. Production IANA loading, schedule registration, payload
-provision, progress advancement, occurrence creation and execution remain future
-work.
+across that upgrade. The [SQLite occurrence transaction](implementation/issue-849-plan.md)
+compares a completed recovery scan with the stored revision and progress,
+then commits eligible targeted invocations, unique scheduled instants, the
+new boundary and discard totals together. Real SQLite tests verify competing
+scans, cancellation, second-insert rollback, restart on both sides of commit
+and retry through the ordinary queue. Production IANA loading, startup schedule
+registration, persistent typed target binding, revision handoff and scheduling
+drivers remain future work.
 
 The bounded HTTP candidates check a named direct binder and explicit response
 mapper signatures against a plain, Unit or Result-valued actor Handle. They retain
