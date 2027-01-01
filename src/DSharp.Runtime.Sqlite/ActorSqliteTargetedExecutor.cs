@@ -7,20 +7,22 @@ internal enum ActorSqliteExecutionStatus { HostUnavailable, NotClaimed, Ownershi
 internal sealed record ActorSqliteExecutionResult(ActorSqliteExecutionStatus Status,
     ActorSqliteAttemptExit? Exit = null, ActorSqliteExecutionBlock? Block = null);
 
-internal class ActorSqliteTargetedExecutor<TResource> where TResource : class
+internal abstract class ActorSqliteInvocationExecutor<TResource> where TResource : class
 {
     private readonly CheckedApplicationHost<TResource> host;
     private readonly ActorSqliteTargetedIntake intake;
     private readonly ActorSqliteTargetedOwnership ownership;
+    private readonly bool publicationDelivery;
 
-    internal ActorSqliteTargetedExecutor(CheckedApplicationHost<TResource> host,
-        ActorSqliteTargetedIntake intake, TimeSpan leasePeriod)
+    protected ActorSqliteInvocationExecutor(CheckedApplicationHost<TResource> host,
+        ActorSqliteTargetedIntake intake, TimeSpan leasePeriod, bool publicationDelivery)
     {
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(intake);
         this.host = host;
         this.intake = intake;
-        ownership = intake.OpenOwnership(leasePeriod);
+        this.publicationDelivery = publicationDelivery;
+        ownership = intake.OpenOwnership(leasePeriod, publicationDelivery);
     }
 
     internal Task<ActorSqliteExecutionResult> TryRunAsync(string invocationId, CancellationToken cancellationToken = default)
@@ -44,7 +46,8 @@ internal class ActorSqliteTargetedExecutor<TResource> where TResource : class
         try { claim = ownership.Claim(invocationId); }
         catch (ActorSqliteClaimUncertainException uncertain) { claim = ownership.ReconcileClaim(uncertain); }
         if (claim is null)
-            return ownership.RecoverExecutionExpiry(invocationId) is { } expiry
+            // Publication lease recovery is explicit so a survivor can requeue the same delivery.
+            return !publicationDelivery && ownership.RecoverExecutionExpiry(invocationId) is { } expiry
                 ? new(ActorSqliteExecutionStatus.Exited, expiry) : new(ActorSqliteExecutionStatus.NotClaimed);
 
         if (ResolveAttempt(execution, claim.Work, out var observe) is { } reason)
@@ -68,7 +71,7 @@ internal class ActorSqliteTargetedExecutor<TResource> where TResource : class
             return new(ActorSqliteExecutionStatus.Exited, retained);
         }
         var exit = ownership.ReadExit(lease)
-            ?? throw new InvalidOperationException("The committed targeted exit is unavailable.");
+            ?? throw new InvalidOperationException("The committed attempt exit is unavailable.");
         return new(ActorSqliteExecutionStatus.Exited, exit);
     }
 
@@ -78,11 +81,23 @@ internal class ActorSqliteTargetedExecutor<TResource> where TResource : class
         observe = null;
         if (!execution.TryGetValue(work.RequestedActorId, out var route) ||
             !route.Implementations.TryGetValue(work.SelectedActorId, out var selected)) return BlockReason.ImplementationUnavailable;
-        if (!route.CanDecode || !route.ContractMetadata.Span.SequenceEqual(work.Contract)) return BlockReason.Incompatible;
+        var metadata = work.Contract;
+        var compatible = work.PublicationId is null
+            ? route.ContractMetadata.Span.SequenceEqual(metadata)
+            : route.InputContract.Matches(metadata);
+        if (!route.CanDecode || !compatible) return BlockReason.Incompatible;
         observe = selected;
         return null;
     }
 }
+
+internal class ActorSqliteTargetedExecutor<TResource>(
+    CheckedApplicationHost<TResource> host, ActorSqliteTargetedIntake intake, TimeSpan leasePeriod)
+    : ActorSqliteInvocationExecutor<TResource>(host, intake, leasePeriod, publicationDelivery: false) where TResource : class;
+
+internal sealed class ActorSqlitePublicationExecutor<TResource>(
+    CheckedApplicationHost<TResource> host, ActorSqliteTargetedIntake intake, TimeSpan leasePeriod)
+    : ActorSqliteInvocationExecutor<TResource>(host, intake, leasePeriod, publicationDelivery: true) where TResource : class;
 
 internal sealed class ActorSqliteTargetedExecutor<TResource, TMessage, TResult>(
     CheckedApplicationHost<TResource, TMessage, TResult> host, ActorSqliteTargetedIntake intake, TimeSpan leasePeriod)
