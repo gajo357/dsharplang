@@ -815,6 +815,15 @@ transaction, migration and normal process-reopen criteria to the real-provider
 tests. Actual durable admission remains #61; implementation availability and
 execution remain #64. Neither is implied by the schema evidence.
 
+The first [#69](https://github.com/gajo357/dsharplang/issues/69) SQLite
+publication slice atomically accepts a prevalidated set of frozen subscription
+intents, including an empty set. A matching retry after reopen returns the
+retained publication and pinned selections before running the caller's selector.
+Real SQLite tests exercise concurrent retries, shared submission conflicts,
+rollback during intent writes and separate-process death just before and after
+commit. The operation records prospective deliveries only. Host dispatch,
+expansion to executable invocations and subscriber outcomes remain separate.
+
 The first #78 slice adds internal JSON scalar primitives for bool, int32 and
 string, including explicit nullable variants and redacted root-path decode
 errors. Tests cover type, range, Unicode and malformed-input rejection. This is

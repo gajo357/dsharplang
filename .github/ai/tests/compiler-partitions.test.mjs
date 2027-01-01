@@ -51,3 +51,26 @@ test('compiler feature partitions require both disjoint, passing reports', () =>
     assert.notEqual(check().status, 0, 'failing first partition must fail');
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
+
+test('standalone compiler reports move M classes without changing the isolated partition', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'dsharp-standalone-partitions-'));
+  const first = join(directory, 'first.trx'), second = join(directory, 'second.trx');
+  const env = { ...process.env }; delete env.NODE_TEST_CONTEXT;
+  const check = (...mode) => spawnSync(process.execPath, [checker, first, second, ...mode], { encoding: 'utf8', env });
+  try {
+    writeFileSync(first, xml('l', 'DSharp.Tests.LetSample'));
+    writeFileSync(second, xml('m', 'DSharp.Tests.MatchSample'));
+    const standalone = check('--standalone');
+    assert.equal(standalone.status, 0, standalone.stderr);
+    assert.deepEqual(JSON.parse(standalone.stdout), { suite: 'compiler', total: 2, passed: 2, skipped: 0, partitions: 2 });
+    assert.match(check().stderr, /wrong partition/);
+    assert.match(check('--unknown').stderr, /Unexpected compiler partition mode/);
+    writeFileSync(first, xml('m', 'DSharp.Tests.MatchSample'));
+    writeFileSync(second, xml('n', 'DSharp.Tests.NextSample'));
+    assert.equal(check().status, 0);
+    assert.match(check('--standalone').stderr, /wrong partition/);
+    writeFileSync(first, xml('l', 'DSharp.Tests.LetSample'));
+    writeFileSync(second, 'x'.repeat(512001));
+    assert.match(check('--standalone').stderr, /Oversized report/);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
