@@ -63,7 +63,8 @@ internal sealed partial class ActorSqliteTargetedOwnership
     {
         ValidateObservation(owner);
         return CommitExit(owner, [], "dsharp-runtime-fault-1"u8.ToArray(),
-            NormalizedFaultReport.FromAttempt(attempt, null), retryDelay: null, suppressRetry: cancelled);
+            NormalizedFaultReport.FromAttempt(attempt, null), retryDelay: null,
+            suppressRetry: cancelled || publicationDelivery);
     }
 
     private bool CommitExit(ActorSqliteLease owner, byte[] payload, byte[] contract,
@@ -87,7 +88,10 @@ internal sealed partial class ActorSqliteTargetedOwnership
                     transaction.Commit();
                     return false;
                 }
-                if (fault is null) RequireResultContract(connection, transaction, owner.InvocationId, contract);
+                // A publication stores the input contract only. The trusted
+                // caller supplies the detached result codec, with no awaiting caller.
+                if (fault is null && !publicationDelivery)
+                    RequireResultContract(connection, transaction, owner.InvocationId, contract);
                 if (followUps is not null && !current.Value.Cancelled)
                     ActorSqliteTargetedIntake.WriteFollowUps(connection, transaction, owner.InvocationId, followUps, now, retryPolicies);
                 using var command = ForInvocation(connection, transaction, owner.InvocationId);
