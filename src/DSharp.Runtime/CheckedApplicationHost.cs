@@ -408,12 +408,20 @@ internal class CheckedApplicationHost<TResource> : ICheckedHostAdmission where T
         finally { LeaveAdmission(); }
     }
 
-    internal async Task<HostStartupFailure?> StartRoutesAsync<TProvider>(TProvider provider,
+    internal Task<HostStartupFailure?> StartRoutesAsync<TProvider>(TProvider provider,
         Func<TProvider, IReadOnlyList<CheckedHostRegistration<TResource>>> configure,
         ConfigurationRegistration settings, string? profile, IEnumerable<KeyValuePair<string, string>> capturedSettings,
         Func<TProvider, JsonScalarRecord, CancellationToken, ValueTask<OpenedHostProvider<TResource>>> open,
-        CancellationToken cancellationToken = default, IActorDispatcher? dispatcher = null,
-        CheckedHostScheduleSet? scheduleSet = null) where TProvider : class
+        CancellationToken cancellationToken = default, IActorDispatcher? dispatcher = null) where TProvider : class =>
+        StartRoutesWithSchedulesAsync(provider, configure, settings, profile, capturedSettings, open, null,
+            cancellationToken, dispatcher);
+
+    internal async Task<HostStartupFailure?> StartRoutesWithSchedulesAsync<TProvider>(TProvider provider,
+        Func<TProvider, IReadOnlyList<CheckedHostRegistration<TResource>>> configure,
+        ConfigurationRegistration settings, string? profile, IEnumerable<KeyValuePair<string, string>> capturedSettings,
+        Func<TProvider, JsonScalarRecord, CancellationToken, ValueTask<OpenedHostProvider<TResource>>> open,
+        CheckedHostScheduleSet? scheduleSet, CancellationToken cancellationToken = default,
+        IActorDispatcher? dispatcher = null) where TProvider : class
     {
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(configure);
@@ -674,12 +682,11 @@ internal sealed class CheckedApplicationHost<TResource, TMessage, TResult> : Che
         Func<TProvider, CheckedHostDeclaration<TResource, TMessage, TResult>> configure,
         ConfigurationRegistration settings, string? profile, IEnumerable<KeyValuePair<string, string>> capturedSettings,
         Func<TProvider, JsonScalarRecord, CancellationToken, ValueTask<OpenedHostProvider<TResource>>> open,
-        CancellationToken cancellationToken = default, IActorDispatcher? dispatcher = null,
-        CheckedHostScheduleSet? scheduleSet = null) where TProvider : class
+        CancellationToken cancellationToken = default, IActorDispatcher? dispatcher = null) where TProvider : class
     {
         ArgumentNullException.ThrowIfNull(configure);
         return await StartRoutesAsync(provider, recipe => [configure(recipe)], settings, profile, capturedSettings,
-            open, cancellationToken, dispatcher, scheduleSet).ConfigureAwait(false);
+            open, cancellationToken, dispatcher).ConfigureAwait(false);
     }
 
     internal CheckedSelection Select(string target, TMessage message) => SelectRoute<TMessage, TResult>(target, message);

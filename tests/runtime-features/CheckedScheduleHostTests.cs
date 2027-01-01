@@ -50,9 +50,9 @@ public sealed class CheckedScheduleHostTests
             DefaultActorType = typeof(Actor), CronDescriptors = [Descriptor with { MessageType = typeof(Unit) }]
         };
 
-        Assert.Null(await host.StartAsync(provider, _ => route, Settings, "test", [],
+        Assert.Null(await host.StartRoutesWithSchedulesAsync(provider, _ => [route], Settings, "test", [],
             (value, _, _) => ValueTask.FromResult(new OpenedHostProvider<IProvider>(value, static () => ValueTask.CompletedTask)),
-            dispatcher: dispatcher, scheduleSet: new("reports", store, [Declaration(0) with { Message = new Unit() }])));
+            new("reports", store, [Declaration(0) with { Message = new Unit() }]), dispatcher: dispatcher));
 
         var binding = Assert.IsType<FrozenHostSchedule>(host.GetSchedule(ScheduleName, store));
         Assert.Equal("{}", System.Text.Encoding.UTF8.GetString(binding.Message.Payload));
@@ -239,13 +239,20 @@ public sealed class CheckedScheduleHostTests
         }
 
         internal Task<HostStartupFailure?> Start(CheckedHostDeclaration<IProvider, Request, int> route,
-            CheckedHostScheduleSet? set, Func<CancellationToken, Task>? opening = null) =>
-            Host.StartAsync(provider, _ => route, Settings, "test", [], async (value, _, token) =>
+            CheckedHostScheduleSet? set, Func<CancellationToken, Task>? opening = null)
+        {
+            return set is null
+                ? Host.StartAsync(provider, _ => route, Settings, "test", [], Open, dispatcher: dispatcher)
+                : Host.StartRoutesWithSchedulesAsync(provider, _ => [route], Settings, "test", [], Open, set,
+                    dispatcher: dispatcher);
+
+            async ValueTask<OpenedHostProvider<IProvider>> Open(Provider value, JsonScalarRecord _, CancellationToken token)
             {
                 Opens++;
                 if (opening is not null) await opening(token);
                 return new(value, static () => ValueTask.CompletedTask);
-            }, dispatcher: dispatcher, scheduleSet: set);
+            }
+        }
     }
 
     private sealed class Intake : ITargetedIntakeStore

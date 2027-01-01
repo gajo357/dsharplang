@@ -15,8 +15,9 @@ calendar and recovery policy are already merged in #839, #843 and #845.
 
 1. Snapshot inert, actor-local descriptor metadata with checked host routes.
 2. Accept explicit schedule declarations for the same application and targeted
-   store. Resolve the descriptor and the exact typed executable route, reject
-   duplicates or incompatible declarations, and prepare the calendar.
+   store through a separate internal startup entry. Preserve the signatures
+   that existing embeddings use. Resolve the descriptor and the exact typed
+   executable route, reject incompatible declarations, and prepare the calendar.
 3. Encode once with the bound input codec and freeze an owned payload snapshot
    before publishing host readiness. Keep the schedule registry host-local.
 
@@ -45,3 +46,9 @@ The focused run included inert descriptors, incompatible application/store
 and target declarations, UTC and pinned calendar bindings, Unit encoding
 and immutable payload readback across two hosts. The draft records complete
 exact-commit verification as it finishes.
+
+The first hosted SQLite run exposed a parameter count mismatch in the
+existing startup calls made by reflection. The repair keeps both original
+signatures and adds a separately named entry for schedules. All 46 focused
+runtime cases and the four unchanged SQLite publication cases passed after
+this repair. The complete SQLite rerun uses the original verifier.
