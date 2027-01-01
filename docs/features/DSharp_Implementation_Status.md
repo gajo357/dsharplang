@@ -1862,9 +1862,13 @@ preserving its business Error and separate fake acceptance receipt through the
 shared typed route. It does not demonstrate actual admission or delivery.
 
 Actor Cron declarations expose checked message and raw expression metadata
-using those same structural rules. The expression is not parsed or validated;
-schedule registration, calendars, payload provision and execution remain
-future work.
+using those same structural rules. The compiler retains the expression without
+parsing it. The internal runtime parser checks the
+[five-field numeric grammar](implementation/issue-70-scheduling-boundary.md)
+and matches supplied whole UTC minutes against Gregorian fields. The runtime
+feature tests cover numeric bounds, steps and lists, the literal day wildcard
+rule, invalid syntax and leap dates. IANA timezones, schedule registration,
+payload provision, occurrence creation and execution remain future work.
 
 The bounded HTTP candidates check a named direct binder and explicit response
 mapper signatures against a plain, Unit or Result-valued actor Handle. They retain
@@ -1899,7 +1903,7 @@ external interoperability guarantee follows from this lowering. See the
 | Checked actor declarations | One typed Handle, helpers, resource dependencies, source metadata and direct-call/escape rejection across supported source layouts | Internal body harness covers value, `Unit`, business error, await and host-owned resource use; no production dispatcher |
 | Checked queue bindings | Explicit actor-local Queue metadata, matching Handle input, source locations, conservative recursive data checks and mismatch/duplicate diagnostics | Compiler and CLI checks only; no registration, serialization or queue delivery |
 | Checked event candidates | Explicit actor-local Event metadata, matching Handle input, source locations and shared conservative data checks | Compiler and CLI checks only; no subscription registration or publication |
-| Checked Cron candidates | Explicit actor-local name, opaque expression, matching Handle input and source locations | Compiler and CLI checks only; no cron validation or scheduling |
+| Checked Cron candidates | Explicit actor-local name, opaque expression, matching Handle input and source locations | Compiler and CLI check the declaration. The internal runtime separately validates numeric cron and matches UTC minutes. |
 | Checked HTTP candidates | Named direct binder and typed response mappers for plain, Unit and Result-valued Handle; source locations and nominal identities | Compiler and CLI checks only; no HTTP host, registration or mapper execution |
 | One module, parameterless int literal functions | Implemented and tested | Demo.answer returns 42 |
 | Multiple source files and modules | Dotted module names, file-scoped imports, qualified lookup and duplicate/ambiguity diagnostics | Split modules and cross-module D# calls execute from multiple files |
