@@ -899,6 +899,14 @@ retain independent outcomes, and allow a competing host to process a peer
 while an attempt is held. The caller supplies both limits and controls when
 to call the pass. Cancellation leaves unstarted deliveries available.
 
+The [SQLite publication expiry batch](implementation/issue-832-plan.md) lets a
+bound caller recover expired delivery leases after reopening without saved
+invocation IDs. It snapshots a limited set of observations using the persisted
+clock and applies the existing owner fence and accepted retry policy to each.
+Real SQLite tests verify that live and targeted owners stay untouched, competing
+callers retain one exit per attempt, and cancellation leaves untouched leases
+available after a commit whose acknowledgement was lost.
+
 The first #78 slice adds internal JSON scalar primitives for bool, int32 and
 string, including explicit nullable variants and redacted root-path decode
 errors. Tests cover type, range, Unicode and malformed-input rejection. This is

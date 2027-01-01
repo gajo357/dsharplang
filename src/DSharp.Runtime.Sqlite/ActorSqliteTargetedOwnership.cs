@@ -79,6 +79,35 @@ internal sealed partial class ActorSqliteTargetedOwnership
         });
     }
 
+    internal IReadOnlyList<ActorSqliteLease> ReadExpiredLeases(int limit)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+        return Transact<IReadOnlyList<ActorSqliteLease>>((connection, transaction, now) =>
+        {
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = """
+                SELECT l.invocation_id, l.attempt_id, l.token_id, l.lease_until_utc_ticks
+                FROM actor_invocation_lifecycle AS l
+                JOIN actor_invocations AS i USING (application_id, invocation_id)
+                WHERE l.application_id = $app AND l.state = 'running'
+                  AND (i.source_publication_id IS NOT NULL) = $publicationDelivery
+                  AND l.lease_until_utc_ticks <= $now
+                ORDER BY l.lease_until_utc_ticks, l.invocation_id
+                LIMIT $limit
+                """;
+            command.Parameters.AddWithValue("$app", applicationId);
+            command.Parameters.AddWithValue("$publicationDelivery", publicationDelivery);
+            command.Parameters.AddWithValue("$now", now);
+            command.Parameters.AddWithValue("$limit", limit);
+            using var rows = command.ExecuteReader();
+            var leases = new List<ActorSqliteLease>();
+            while (rows.Read())
+                leases.Add(new(rows.GetString(0), rows.GetString(1), rows.GetString(2), rows.GetInt64(3)));
+            return leases.AsReadOnly();
+        });
+    }
+
     internal ActorSqliteClaim? Claim(string invocationId)
     {
         CheckedTargetedIdentity.Validate(invocationId);
