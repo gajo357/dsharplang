@@ -1867,8 +1867,13 @@ parsing it. The internal runtime parser checks the
 [five-field numeric grammar](implementation/issue-70-scheduling-boundary.md)
 and matches supplied whole UTC minutes against Gregorian fields. The runtime
 feature tests cover numeric bounds, steps and lists, the literal day wildcard
-rule, invalid syntax and leap dates. IANA timezones, schedule registration,
-payload provision, occurrence creation and execution remain future work.
+rule, invalid syntax and leap dates. An internal calendar binds supplied
+schedule rules to an immutable, fingerprinted snapshot. Tests cover intrinsic
+UTC, exact zone names and aliases, snapshot and coverage refusal, and Gregorian
+wall-minute matching through gaps, folds and second-precision offsets. The
+Berlin test uses a finite projection of 2026c data. Production IANA loading,
+missed-occurrence selection, schedule registration, payload provision,
+occurrence creation and execution remain future work.
 
 The bounded HTTP candidates check a named direct binder and explicit response
 mapper signatures against a plain, Unit or Result-valued actor Handle. They retain

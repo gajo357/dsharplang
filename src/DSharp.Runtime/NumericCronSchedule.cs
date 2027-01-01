@@ -44,10 +44,13 @@ internal sealed class NumericCronSchedule
     }
 
     internal bool MatchesUtcMinute(DateTimeOffset instant) =>
-        instant.Offset == TimeSpan.Zero && instant.Ticks % TimeSpan.TicksPerMinute == 0 &&
-        Contains(minutes, instant.Minute) && Contains(hours, instant.Hour) &&
-        Contains(daysOfMonth, instant.Day) && Contains(months, instant.Month) &&
-        Contains(daysOfWeek, (int)instant.DayOfWeek);
+        instant.Offset == TimeSpan.Zero && MatchesCivilMinute(instant.UtcDateTime);
+
+    internal bool MatchesCivilMinute(DateTime civilTime) =>
+        civilTime.Ticks % TimeSpan.TicksPerMinute == 0 &&
+        Contains(minutes, civilTime.Minute) && Contains(hours, civilTime.Hour) &&
+        Contains(daysOfMonth, civilTime.Day) && Contains(months, civilTime.Month) &&
+        Contains(daysOfWeek, (int)civilTime.DayOfWeek);
 
     private static bool TryReadField(ReadOnlySpan<char> field, int minimum, int maximum, out ulong mask)
     {
