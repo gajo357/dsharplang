@@ -27,9 +27,10 @@ internal sealed partial class ActorSqliteTargetedOwnership
                 AND r.attempt_id = e.attempt_id AND r.token_id = $token
             JOIN actor_invocations AS i ON i.application_id = e.application_id AND i.invocation_id = e.invocation_id
             WHERE e.application_id = $app AND e.invocation_id = $invocation AND e.attempt_id = $attempt
-                AND i.submission_id IS NOT NULL
+                AND (i.source_publication_id IS NOT NULL) = $publicationDelivery
                 AND (r.attempt_id IS NOT NULL OR (l.attempt_id = $attempt AND l.token_id = $token))
             """;
+        command.Parameters.AddWithValue("$publicationDelivery", publicationDelivery);
         ActorSqliteExitDisposition disposition;
         TargetedCompletion? completion;
         Guid? origin;

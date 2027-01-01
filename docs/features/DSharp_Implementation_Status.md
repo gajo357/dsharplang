@@ -859,7 +859,14 @@ only one active lease for that delivery, while a second subscription from the
 same publication can progress independently. Real SQLite tests cover the
 separate targeted and publication gates, a lost claim acknowledgement, and
 lease replacement after killing a writer. The replacement retains the frozen
-payload and route. Subscriber execution and its outcomes remain separate.
+payload and route.
+
+The [delivery outcome slice](implementation/issue-822-plan.md) adds fenced
+terminal results and normalized faults to that explicit SQLite entry. Real
+SQLite tests retain a typed business error beside a failed peer, preserve the
+receipt and detached ancestry, and reconcile a lost outcome acknowledgement
+after reopen. Targeted and publication exits remain separately gated.
+Subscriber execution and configured delivery retries remain separate.
 
 The first #78 slice adds internal JSON scalar primitives for bool, int32 and
 string, including explicit nullable variants and redacted root-path decode

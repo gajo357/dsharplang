@@ -1,12 +1,13 @@
 namespace DSharp.Runtime.Sqlite;
 
-// Delivery claims share the SQLite lease transitions with targeted work.
-// Outcome and executor operations stay out of this entry point.
+// Delivery claims and exits share the SQLite transactions with targeted work.
 internal sealed class ActorSqlitePublicationOwnership(
-    string path, string applicationId, TimeSpan leasePeriod, TimeProvider clock, Action? afterClaimCommit = null)
+    string path, string applicationId, TimeSpan leasePeriod, TimeProvider clock,
+    Action? afterClaimCommit = null, Action? afterOutcomeCommit = null)
 {
     private readonly ActorSqliteTargetedOwnership ownership =
-        new(path, applicationId, leasePeriod, clock, afterClaimCommit, publicationDelivery: true);
+        new(path, applicationId, leasePeriod, clock, afterClaimCommit,
+            afterOutcomeCommit: afterOutcomeCommit, publicationDelivery: true);
 
     internal ActorSqliteClaim? Claim(string invocationId) => ownership.Claim(invocationId);
 
@@ -18,4 +19,12 @@ internal sealed class ActorSqlitePublicationOwnership(
 
     internal bool RecoverExpired(ActorSqliteLease observed, TimeSpan? retryDelay = null) =>
         ownership.RecoverExpired(observed, retryDelay);
+
+    internal bool Complete<TResult>(ActorSqliteLease lease, TargetedJsonContract<TResult> contract, TResult result) =>
+        ownership.Complete(lease, contract, result);
+
+    internal bool ReportFault<TResult>(ActorSqliteLease lease, AttemptObservation<TResult> attempt) =>
+        ownership.ReportExecutionFault(lease, attempt, cancelled: false);
+
+    internal ActorSqliteAttemptExit? ReadExit(ActorSqliteLease lease) => ownership.ReadExit(lease);
 }
