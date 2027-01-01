@@ -34,3 +34,7 @@ hosted checks on the draft. This child adds design evidence only.
 
 Source spelling, the public API, production rule data and normal polling
 remain separate decisions. This child does not close #70.
+
+Pinned bootstrap, documentation validation (293 files and 819 local links)
+and whitespace validation passed. The draft PR records the complete local
+and hosted evidence for the published commit.
