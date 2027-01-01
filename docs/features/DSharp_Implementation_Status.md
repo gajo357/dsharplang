@@ -846,6 +846,13 @@ retries a committed empty publication on a new host after losing its
 acknowledgement and verifies that the new subscriptions affect only fresh
 publications. Automatic expansion, claims and execution remain separate.
 
+An [explicit SQLite recovery pass](implementation/issue-818-plan.md) discovers
+a bounded snapshot of pending frozen deliveries across retained publications
+in the bound file. It expands each pair independently and resumes unfinished
+work on a later pass without requiring a publication receipt. Real SQLite
+tests cover reopening, bounded progress, competing passes and interruption
+between commits. The pass does not start a background worker or claim attempts.
+
 The first #78 slice adds internal JSON scalar primitives for bool, int32 and
 string, including explicit nullable variants and redacted root-path decode
 errors. Tests cover type, range, Unicode and malformed-input rejection. This is
