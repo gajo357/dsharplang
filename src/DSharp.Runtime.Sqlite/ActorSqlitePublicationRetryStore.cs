@@ -7,6 +7,8 @@ internal static class ActorSqlitePublicationRetryStore
 {
     internal const int SchemaVersion = 7;
 
+    internal static bool IsEnabled(long version) => version is SchemaVersion or ActorSqliteScheduleStore.SchemaVersion;
+
     internal static void Validate(SqliteConnection connection, SqliteTransaction transaction)
     {
         using var command = connection.CreateCommand();
@@ -46,26 +48,7 @@ internal static class ActorSqlitePublicationRetryStore
     {
         command.CommandText = "PRAGMA user_version";
         var version = (long)command.ExecuteScalar()!;
-        if (version != SchemaVersion)
-        {
-            if (version == 4) ActorSqliteOwnershipClock.Create(connection, transaction);
-            if (!ActorSqliteRetryStore.IsEnabled(version)) ActorSqliteRetryStore.Create(connection, transaction);
-            command.CommandText = $"""
-                CREATE TABLE actor_delivery_retry_policies (
-                    application_id TEXT NOT NULL,
-                    publication_id TEXT NOT NULL,
-                    subscription_id TEXT NOT NULL,
-                    max_attempts INTEGER NOT NULL CHECK (typeof(max_attempts) = 'integer' AND max_attempts BETWEEN 1 AND 2147483647),
-                    delay_ticks INTEGER NOT NULL CHECK (typeof(delay_ticks) = 'integer' AND delay_ticks BETWEEN 1 AND 3155378975999999999),
-                    retry_effects INTEGER NOT NULL CHECK (retry_effects IN (0, 1)),
-                    PRIMARY KEY (application_id, publication_id, subscription_id),
-                    FOREIGN KEY (application_id, publication_id, subscription_id)
-                        REFERENCES actor_deliveries (application_id, publication_id, subscription_id) ON DELETE CASCADE
-                );
-                PRAGMA user_version = {SchemaVersion};
-                """;
-            command.ExecuteNonQuery();
-        }
+        if (!IsEnabled(version)) Create(connection, transaction, version);
         command.CommandText = """
             INSERT INTO actor_delivery_retry_policies (
                 application_id, publication_id, subscription_id, max_attempts, delay_ticks, retry_effects)
@@ -73,10 +56,34 @@ internal static class ActorSqlitePublicationRetryStore
             """;
     }
 
+    // Later bound schema versions retain all of the earlier retry tables.
+    internal static void Create(SqliteConnection connection, SqliteTransaction transaction, long version)
+    {
+        if (version == 4) ActorSqliteOwnershipClock.Create(connection, transaction);
+        if (!ActorSqliteRetryStore.IsEnabled(version)) ActorSqliteRetryStore.Create(connection, transaction);
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = $"""
+            CREATE TABLE actor_delivery_retry_policies (
+                application_id TEXT NOT NULL,
+                publication_id TEXT NOT NULL,
+                subscription_id TEXT NOT NULL,
+                max_attempts INTEGER NOT NULL CHECK (typeof(max_attempts) = 'integer' AND max_attempts BETWEEN 1 AND 2147483647),
+                delay_ticks INTEGER NOT NULL CHECK (typeof(delay_ticks) = 'integer' AND delay_ticks BETWEEN 1 AND 3155378975999999999),
+                retry_effects INTEGER NOT NULL CHECK (retry_effects IN (0, 1)),
+                PRIMARY KEY (application_id, publication_id, subscription_id),
+                FOREIGN KEY (application_id, publication_id, subscription_id)
+                    REFERENCES actor_deliveries (application_id, publication_id, subscription_id) ON DELETE CASCADE
+            );
+            PRAGMA user_version = {SchemaVersion};
+            """;
+        command.ExecuteNonQuery();
+    }
+
     internal static void CopyToInvocation(SqliteCommand command)
     {
         command.CommandText = "PRAGMA user_version";
-        if (command.ExecuteScalar() is not long version || version != SchemaVersion) return;
+        if (command.ExecuteScalar() is not long version || !IsEnabled(version)) return;
         command.CommandText = """
             INSERT INTO actor_invocation_retry_policies (application_id, invocation_id, max_attempts, delay_ticks, retry_effects)
             SELECT application_id, $invocation, max_attempts, delay_ticks, retry_effects
