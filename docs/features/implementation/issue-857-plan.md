@@ -38,3 +38,10 @@ Run pinned `bash .github/ai/bootstrap.sh`, `node .github/ai/check-docs.mjs .`,
 `git diff --check`, focused Release runtime tests, the full
 `bash scripts/verify-runtime.sh`, `bash scripts/verify-compiler.sh` and
 `bash .github/ai/verify.sh`. Record observed outcomes on the plan and draft.
+
+Pinned bootstrap, locked solution restore, documentation validation (294
+files, 822 local links) and all 46 focused Release runtime tests passed.
+The focused run included inert descriptors, incompatible application/store
+and target declarations, UTC and pinned calendar bindings, Unit encoding
+and immutable payload readback across two hosts. The draft records complete
+exact-commit verification as it finishes.
