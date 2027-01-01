@@ -1875,9 +1875,14 @@ Berlin test uses a finite projection of 2026c data. A pure recovery scan now
 selects missed occurrences over a fixed UTC interval with explicit Skip,
 RunOnce or bounded CatchUp policy. The runtime tests cover exact progress and
 discard counts, age and count limits, pinned gap and fold behavior, coverage
-refusal and cancellation of a bounded continuation. Production IANA loading,
-schedule registration, payload provision, occurrence creation and execution
-remain future work.
+refusal and cancellation of a bounded continuation. The internal SQLite
+[initial schedule store](implementation/issue-847-plan.md) persists the checked
+calendar identity, recovery policy and exact UTC activation. Real SQLite tests
+cover restart readback, initial progress and zero discards, conflicting first
+writes, rollback of the first schema upgrade, and publication retry preservation
+across that upgrade. Production IANA loading, schedule registration, payload
+provision, progress advancement, occurrence creation and execution remain future
+work.
 
 The bounded HTTP candidates check a named direct binder and explicit response
 mapper signatures against a plain, Unit or Result-valued actor Handle. They retain
