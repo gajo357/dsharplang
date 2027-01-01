@@ -38,14 +38,53 @@ internal sealed partial class ActorSqliteScheduleStore
             return false;
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (version == SchemaVersion) CreateOccurrences(command);
-        if (version != RevisionSchemaVersion) CreateRetiredRevisions(command);
+        EnsureRevisionSchema(command, version);
         WriteOccurrences(command, initial.Definition, selection, previousRoute, payload, previousRetryPolicy,
             cancellationToken);
         Retire(command, initial.Definition, boundary.UtcTicks, discardedTotal);
         ReplaceActive(command, initial, replacement);
         CommitScheduleTransaction(transaction, cancellationToken);
         return true;
+    }
+
+    internal bool Deactivate(string name, string revision, DateTimeOffset boundary,
+        CancellationToken cancellationToken = default)
+    {
+        CheckedTargetedIdentity.Validate(name);
+        CheckedTargetedIdentity.Validate(revision);
+        if (boundary.Offset != TimeSpan.Zero)
+            throw new ArgumentException("Schedule deactivation must be in UTC.", nameof(boundary));
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using var connection = ActorSqliteDatabase.OpenBound(path, applicationId);
+        using var transaction = connection.BeginTransaction(deferred: false);
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        var version = ReadVersion(command);
+        if (!IsEnabled(version) || ReadState(command, name) is not { } active ||
+            active.Definition.Revision != revision || boundary < active.Progress)
+            return false;
+        cancellationToken.ThrowIfCancellationRequested();
+
+        EnsureRevisionSchema(command, version);
+        // Removal abandons unmaterialized work through the boundary. Keep the
+        // existing discard count, occurrence identities and queued invocations.
+        Retire(command, active.Definition, boundary.UtcTicks, active.DiscardedCount);
+        command.CommandText = """
+            DELETE FROM actor_schedule_state
+            WHERE application_id = $app AND name = $name AND revision = $revision
+            """;
+        BindSchedule(command, active.Definition);
+        if (command.ExecuteNonQuery() != 1)
+            throw new InvalidOperationException("SQLite did not remove the active schedule revision.");
+        CommitScheduleTransaction(transaction, cancellationToken);
+        return true;
+    }
+
+    private static void EnsureRevisionSchema(SqliteCommand command, long version)
+    {
+        if (version == SchemaVersion) CreateOccurrences(command);
+        if (version != RevisionSchemaVersion) CreateRetiredRevisions(command);
     }
 
     private static void CreateRetiredRevisions(SqliteCommand command)
@@ -83,6 +122,19 @@ internal sealed partial class ActorSqliteScheduleStore
             WHERE application_id = $app AND name = $name AND revision = $revision
             """;
         BindSchedule(command, definition);
+        return command.ExecuteScalar() is not null;
+    }
+
+    private bool ConflictsWithRetirement(SqliteCommand command, ActorSqliteScheduleDefinition definition)
+    {
+        command.CommandText = """
+            SELECT 1 FROM actor_schedule_retired_revisions
+            WHERE application_id = $app AND name = $name
+              AND (revision = $revision OR finalized_utc_ticks > $activation)
+            LIMIT 1
+            """;
+        BindSchedule(command, definition);
+        command.Parameters.AddWithValue("$activation", definition.ActivatedAt.UtcTicks);
         return command.ExecuteScalar() is not null;
     }
 

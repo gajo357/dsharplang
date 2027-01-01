@@ -34,6 +34,8 @@ internal sealed partial class ActorSqliteScheduleStore(string path, string appli
                     throw new InvalidOperationException("An initial schedule cannot replace a stored definition.");
                 return existing;
             }
+            if (version == RevisionSchemaVersion && ConflictsWithRetirement(command, definition))
+                throw new InvalidOperationException("The initial schedule conflicts with a retired revision or its finalized boundary.");
         }
         else
         {

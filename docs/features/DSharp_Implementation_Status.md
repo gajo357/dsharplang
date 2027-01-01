@@ -1891,8 +1891,14 @@ queued work and retired revision accounting, and installs the checked replacemen
 at that instant in one transaction. Real SQLite cases cover a due activation
 boundary, pinned rule changes, retired identity refusal, racing replacements,
 transaction failure, cancellation and process death on either side of commit.
+The [SQLite deactivation transaction](implementation/issue-853-plan.md)
+retires the expected active revision at a supplied UTC boundary and preserves
+already queued occurrences and committed discard totals. Real SQLite cases
+cover unmaterialized work abandonment, stale writers, fresh revision identity
+on name reuse, a race with activation, rollback and process death. A reused name
+starts at or after the stored final boundary.
 Production IANA loading, startup schedule registration, persistent typed target
-binding, removal and scheduling drivers remain future work.
+binding and scheduling drivers remain future work.
 
 The bounded HTTP candidates check a named direct binder and explicit response
 mapper signatures against a plain, Unit or Result-valued actor Handle. They retain

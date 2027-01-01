@@ -38,3 +38,11 @@ Run `bash .github/ai/bootstrap.sh`, documentation and whitespace checks,
 the focused Release SQLite feature cases, `bash scripts/verify-sqlite.sh`,
 `bash scripts/verify-compiler.sh`, and `bash .github/ai/verify.sh`.
 Record the outcomes, including hosted checks on the draft head.
+
+## Initial results
+
+Pinned bootstrap, documentation validation (291 files and 809 local links),
+whitespace validation and locked SQLite restore passed. The focused Release
+run passed all 13 deactivation and revision handoff tests, including both
+separate-process deactivation commit boundaries. The draft PR records
+the full local and hosted verification results for the published commit.
