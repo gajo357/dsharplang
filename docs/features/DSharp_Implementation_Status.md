@@ -1923,6 +1923,12 @@ the replacement ready host's definition and binding, starting at the same
 instant with zero discards. Real SQLite tests cover old and new queue work
 after reopening, normal retries, stale and competing handoffs, invalid
 replacement scope, failed insertion, cancellation and process death at commit.
+The [checked SQLite removal operation](implementation/issue-865-plan.md)
+requires the owning ready host's exact stored definition and queue binding.
+It retires the active revision and removes its binding in the same commit
+without materializing the abandoned interval. Real SQLite tests cover refusals
+for incompatible hosts and persisted state, stale producers, name reuse,
+ordinary queue retry, replacement races, rollback and process death.
 Compiler-emitted registrations, production IANA loading and scheduling drivers
 remain future work.
 

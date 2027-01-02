@@ -66,6 +66,13 @@ internal sealed class ActorSqliteTargetedIntake : ICheckedPublicationIntakeStore
         return previous.Activate(new ActorSqliteScheduleStore(path, applicationId), schedule, retry, cancellationToken);
     }
 
+    internal bool DeactivateSchedule<TResource>(CheckedApplicationHost<TResource> host,
+        string name, DateTimeOffset boundary, CancellationToken cancellationToken = default) where TResource : class
+    {
+        var (schedule, retry) = ResolveSchedule(host, name, cancellationToken);
+        return new ActorSqliteScheduleStore(path, applicationId).DeactivateBound(schedule, retry, boundary, cancellationToken);
+    }
+
     private (FrozenHostSchedule Schedule, ActorSqliteRetryPolicy? Retry) ResolveSchedule<TResource>(
         CheckedApplicationHost<TResource> host, string name, CancellationToken cancellationToken) where TResource : class
     {

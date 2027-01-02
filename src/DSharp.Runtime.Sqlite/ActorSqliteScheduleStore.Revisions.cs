@@ -86,7 +86,18 @@ internal sealed partial class ActorSqliteScheduleStore
     }
 
     internal bool Deactivate(string name, string revision, DateTimeOffset boundary,
+        CancellationToken cancellationToken = default) =>
+        DeactivateRevision(name, revision, boundary, null, cancellationToken);
+
+    internal bool DeactivateBound(FrozenHostSchedule schedule, ActorSqliteRetryPolicy? retry, DateTimeOffset boundary,
         CancellationToken cancellationToken = default)
+    {
+        var expected = BindingInputs(schedule, retry);
+        return DeactivateRevision(expected.Definition.Name, expected.Definition.Revision, boundary, expected, cancellationToken);
+    }
+
+    private bool DeactivateRevision(string name, string revision, DateTimeOffset boundary,
+        (ActorSqliteScheduleDefinition Definition, QueueBinding Binding)? expected, CancellationToken cancellationToken)
     {
         CheckedTargetedIdentity.Validate(name);
         CheckedTargetedIdentity.Validate(revision);
@@ -101,6 +112,10 @@ internal sealed partial class ActorSqliteScheduleStore
         var version = ReadVersion(command);
         if (!IsEnabled(version) || ReadState(command, name) is not { } active ||
             active.Definition.Revision != revision || boundary < active.Progress)
+            return false;
+        if (expected is { } bound && (version != BindingSchemaVersion ||
+            !MatchesDefinition(active.Definition, bound.Definition) ||
+            ReadExactBinding(command, bound.Definition, bound.Binding) is null))
             return false;
         cancellationToken.ThrowIfCancellationRequested();
 

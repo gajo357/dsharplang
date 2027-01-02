@@ -112,9 +112,12 @@ internal sealed partial class ActorSqliteScheduleStore
     }
 
     private QueueBinding? ReadMatchingBinding(SqliteCommand command, ActorSqliteScheduleState initial, QueueBinding expected) =>
-        ReadVersion(command) == BindingSchemaVersion && MatchesState(command, initial) &&
-        ReadBinding(command, initial.Definition) is { } current && ChangedQueueField(current, expected) is null
-            ? current : null;
+        ReadVersion(command) == BindingSchemaVersion && MatchesState(command, initial)
+            ? ReadExactBinding(command, initial.Definition, expected) : null;
+
+    private QueueBinding? ReadExactBinding(SqliteCommand command, ActorSqliteScheduleDefinition definition, QueueBinding expected) =>
+        ReadBinding(command, definition) is { } current &&
+        ChangedQueueField(current, expected) is null ? current : null;
 
     private (ActorSqliteScheduleDefinition Definition, QueueBinding Binding) BindingInputs(
         FrozenHostSchedule schedule, ActorSqliteRetryPolicy? retry)
