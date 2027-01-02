@@ -48,7 +48,7 @@ internal sealed partial class ActorSqliteScheduleStore
 
         var initial = recovery.Initial;
         var discardedTotal = checked(initial.DiscardedCount + selection.DiscardedCount);
-        var payload = EncodeOccurrences(selection, route, message, retryPolicy);
+        var binding = EncodeOccurrences(selection, route, message, retryPolicy);
 
         using var connection = ActorSqliteDatabase.OpenBound(path, applicationId);
         using var transaction = connection.BeginTransaction(deferred: false);
@@ -61,7 +61,7 @@ internal sealed partial class ActorSqliteScheduleStore
 
         if (selection.Progress == initial.Progress) return true;
         if (version == SchemaVersion) CreateOccurrences(command);
-        WriteOccurrences(command, initial.Definition, selection, route, payload, retryPolicy, cancellationToken);
+        WriteOccurrences(command, initial.Definition, selection, binding, cancellationToken);
         AdvanceProgress(command, initial, selection.Progress.UtcTicks, discardedTotal);
         CommitScheduleTransaction(transaction, cancellationToken);
         return true;
@@ -80,29 +80,30 @@ internal sealed partial class ActorSqliteScheduleStore
         MatchesDefinition(stored.Definition, initial.Definition) && stored.Progress == initial.Progress &&
         stored.DiscardedCount == initial.DiscardedCount;
 
-    private static byte[] EncodeOccurrences<TMessage, TResult>(ScheduleRecoverySelection selection,
+    private static QueueBinding EncodeOccurrences<TMessage, TResult>(ScheduleRecoverySelection selection,
         TargetedIntakeRoute<TMessage, TResult> route, TMessage message, ActorSqliteRetryPolicy? retryPolicy)
     {
         ArgumentNullException.ThrowIfNull(route);
-        if (selection.Occurrences.Count == 0) return [];
-        var payload = route.Input.Encode(message);
-        retryPolicy?.Validate(selection.Progress.UtcTicks);
-        return payload;
+        byte[] payload = [];
+        if (selection.Occurrences.Count != 0)
+        {
+            payload = route.Input.Encode(message);
+            retryPolicy?.Validate(selection.Progress.UtcTicks);
+        }
+        return new(route.TargetId, route.ImplementationId, route.ContractMetadata.ToArray(), payload, retryPolicy);
     }
 
-    private void WriteOccurrences<TMessage, TResult>(SqliteCommand command, ActorSqliteScheduleDefinition definition,
-        ScheduleRecoverySelection selection, TargetedIntakeRoute<TMessage, TResult> route, byte[] payload,
-        ActorSqliteRetryPolicy? retryPolicy, CancellationToken cancellationToken)
+    private void WriteOccurrences(SqliteCommand command, ActorSqliteScheduleDefinition definition,
+        ScheduleRecoverySelection selection, QueueBinding binding, CancellationToken cancellationToken)
     {
-        var contract = route.ContractMetadata.ToArray();
         foreach (var instant in selection.Occurrences)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var invocation = Guid.NewGuid().ToString("D");
             var request = new TargetedRequest(applicationId, Guid.NewGuid().ToString("D"), TargetedOperation.Dispatch,
-                route.TargetId, payload, contract, []);
-            ActorSqliteTargetedIntake.WriteAcceptance(command.Connection!, command.Transaction!, request, route.ImplementationId,
-                invocation, instant.UtcTicks, retryPolicy);
+                binding.Target, binding.Payload, binding.Contract, []);
+            ActorSqliteTargetedIntake.WriteAcceptance(command.Connection!, command.Transaction!, request, binding.Implementation,
+                invocation, instant.UtcTicks, binding.Retry);
             WriteOccurrence(command, definition, instant.UtcTicks, invocation);
         }
     }

@@ -47,13 +47,27 @@ internal sealed class ActorSqliteTargetedIntake : ICheckedPublicationIntakeStore
     internal ActorSqliteScheduleState InitializeSchedule<TResource>(CheckedApplicationHost<TResource> host,
         string name, CancellationToken cancellationToken = default) where TResource : class
     {
+        var (schedule, retry) = ResolveSchedule(host, name, cancellationToken);
+        return new ActorSqliteScheduleStore(path, applicationId).InitializeBound(schedule, retry, cancellationToken);
+    }
+
+    internal ActorSqliteScheduleStore.BoundRecovery BeginScheduleRecovery<TResource>(CheckedApplicationHost<TResource> host,
+        string name, DateTimeOffset cutoff, CancellationToken cancellationToken = default) where TResource : class
+    {
+        var (schedule, retry) = ResolveSchedule(host, name, cancellationToken);
+        return new(new ActorSqliteScheduleStore(path, applicationId), schedule, retry, cutoff, cancellationToken);
+    }
+
+    private (FrozenHostSchedule Schedule, ActorSqliteRetryPolicy? Retry) ResolveSchedule<TResource>(
+        CheckedApplicationHost<TResource> host, string name, CancellationToken cancellationToken) where TResource : class
+    {
         ArgumentNullException.ThrowIfNull(host);
         CheckedTargetedIdentity.Validate(name);
         cancellationToken.ThrowIfCancellationRequested();
         var schedule = host.GetSchedule(name, this)
             ?? throw new InvalidOperationException("The ready host has no schedule binding for this SQLite intake.");
         retryPolicies.TryGetValue(schedule.PublicTargetId, out var retry);
-        return new ActorSqliteScheduleStore(path, applicationId).InitializeBound(schedule, retry, cancellationToken);
+        return (schedule, retry);
     }
 
     public void ValidateReady(string expectedApplicationId) => ValidateReady(expectedApplicationId, null);
