@@ -37,7 +37,22 @@ explicit test embedding.
 
 ## Verification
 
+Save the `Source` constant from `tests/features/GeneratedCronFixtureTests.cs`
+as `cron-restart.ds` and compile it using that relative filename with the
+pinned Release CLI. Copy
+`Generated.cs` to `CronRestartGeneratedFixture.cs` with its namespace changed
+from `DSharp.Generated` to `DSharp.GeneratedCronFixture` to coexist with the
+other generated fixtures. The compiler test checks the descriptor and the
+emitted factory and handler bindings independently of the SQLite suite.
+
 Run `bash .github/ai/bootstrap.sh`, `node .github/ai/check-docs.mjs .`,
 `git diff --check`, focused Release compiler and SQLite tests,
 `bash scripts/verify-sqlite.sh`, `bash scripts/verify-compiler.sh` and
 `bash .github/ai/verify.sh`. Record actual local and hosted results.
+
+## Verification results
+
+Pinned bootstrap and locked focused restores passed. The pinned CLI compiled
+the fixture successfully, and the emitted file matched the checked-in copy
+after the documented namespace change. Both focused Release tests passed.
+The draft records full local and hosted verification.
