@@ -26,6 +26,7 @@ internal sealed class ActorSqliteScheduleDriver
     private DateTimeOffset? cutoff;
     private DateTimeOffset? replacementBoundary;
     private bool replacementReady;
+    private bool recheckReplacement;
     private ActorSqliteScheduleStore.BoundRecovery? recovery;
     private ActorSqliteScheduleStore.BoundLive? live;
 
@@ -90,6 +91,9 @@ internal sealed class ActorSqliteScheduleDriver
             return false;
         }
 
+        // The store can throw after committing. A later turn must prove that
+        // this binding still owns the drained boundary before reporting it ready.
+        recheckReplacement = true;
         if (!store.ActivateDrainedRevision(schedule, retry, replacement, replacementRetry, boundary, cancellationToken))
             return false;
         EndObservation();
@@ -133,7 +137,16 @@ internal sealed class ActorSqliteScheduleDriver
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (replacementReady) return ScheduleStepOutcome.IntervalComplete;
+            if (replacementReady)
+            {
+                if (!recheckReplacement || ReadProgress(cancellationToken) == replacementBoundary)
+                {
+                    recheckReplacement = false;
+                    return ScheduleStepOutcome.IntervalComplete;
+                }
+                ClearReplacement();
+                return ScheduleStepOutcome.Retry;
+            }
             var boundary = cutoff ??= replacementBoundary ?? clock.GetUtcNow().ToUniversalTime();
             OpenScan(boundary, cancellationToken);
             return recovery is { } missed
@@ -221,6 +234,7 @@ internal sealed class ActorSqliteScheduleDriver
     {
         replacementBoundary = null;
         replacementReady = false;
+        recheckReplacement = false;
     }
 
     private void ClearScan()

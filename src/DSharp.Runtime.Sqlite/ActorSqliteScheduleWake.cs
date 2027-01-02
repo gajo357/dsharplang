@@ -94,6 +94,57 @@ internal sealed class ActorSqliteScheduleWake
         }
     }
 
+    internal DateTimeOffset? TryBeginReplacement(Observation observation, CancellationToken cancellationToken = default)
+    {
+        lock (operations)
+        {
+            if (!CanRunLifecycleOperation(observation)) return null;
+            DateTimeOffset? boundary;
+            try
+            {
+                boundary = driver.BeginReplacement(cancellationToken);
+            }
+            catch
+            {
+                PauseOrClose(observation, Admission.Open);
+                throw;
+            }
+
+            if (boundary is not null) Request(observation);
+            return boundary;
+        }
+    }
+
+    internal bool TryActivateReplacement(Observation observation, ActorSqliteTargetedIntake owner,
+        FrozenHostSchedule replacement, ActorSqliteRetryPolicy? retry, CancellationToken cancellationToken)
+    {
+        lock (operations)
+        {
+            if (!CanRunLifecycleOperation(observation)) return false;
+            bool activated;
+            try
+            {
+                activated = driver.ActivateReplacement(owner, replacement, retry, cancellationToken);
+            }
+            catch
+            {
+                PauseOrClose(observation, Admission.Open);
+                throw;
+            }
+
+            if (activated) FinishObservation(observation);
+            return activated;
+        }
+    }
+
+    // The caller holds operations. Revocation can still close admission while
+    // an admitted operation settles, so check the lifetime at admission.
+    private bool CanRunLifecycleOperation(Observation observation)
+    {
+        lock (admission)
+            return ReferenceEquals(current, observation) && state == Admission.Open;
+    }
+
     internal bool TryDeactivate(Observation observation, CancellationToken cancellationToken = default)
     {
         lock (admission)
@@ -178,14 +229,14 @@ internal sealed class ActorSqliteScheduleWake
         lock (admission)
         {
             if (state != expected) return;
-            if (!driver.IsObserving)
+            if (driver.IsObserving)
             {
-                Close(observation);
+                state = Admission.AwaitingRetry;
+                observation.Take();
                 return;
             }
-            state = Admission.AwaitingRetry;
-            observation.Take();
         }
+        FinishObservation(observation);
     }
 
     private void Close(Observation observation)

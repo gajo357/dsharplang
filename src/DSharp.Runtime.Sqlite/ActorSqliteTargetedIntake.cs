@@ -86,6 +86,15 @@ internal sealed class ActorSqliteTargetedIntake : ICheckedPublicationIntakeStore
         return previous.ActivateReplacement(this, schedule, retry, cancellationToken);
     }
 
+    internal bool ActivateWakingScheduleReplacement<TResource>(ActorSqliteScheduleWake previous,
+        ActorSqliteScheduleWake.Observation observation, CheckedApplicationHost<TResource> host,
+        string name, CancellationToken cancellationToken = default) where TResource : class
+    {
+        ArgumentNullException.ThrowIfNull(previous);
+        var (schedule, retry) = ResolveSchedule(host, name, cancellationToken);
+        return previous.TryActivateReplacement(observation, this, schedule, retry, cancellationToken);
+    }
+
     internal bool ActivateScheduleRevision<TResource>(ActorSqliteScheduleStore.BoundRecovery previous,
         CheckedApplicationHost<TResource> host, string name, CancellationToken cancellationToken = default) where TResource : class
     {
