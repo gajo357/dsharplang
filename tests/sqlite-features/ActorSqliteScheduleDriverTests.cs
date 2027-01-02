@@ -218,149 +218,6 @@ public sealed class ActorSqliteScheduleDriverTests
 
     private static DateTimeOffset At(int minutes) => Activation.AddMinutes(minutes);
 
-    [Fact]
-    public async Task HandoffDrainsAcceptedWorkAndKeepsTheOldBindingThroughItsFixedBoundary()
-    {
-        using var file = new StoreFile();
-        var clock = new Clock(Cutoff);
-        await using (var old = await Start(file, clock, "Skip"))
-        {
-            old.Initialize();
-            var driver = old.Driver();
-            driver.BeginObservation();
-            Drain(driver);
-            clock.Now = At(6);
-            Assert.Equal(ScheduleStepOutcome.Continue, driver.Step(1));
-            clock.Now = At(5);
-            Assert.Null(driver.BeginReplacement());
-            clock.Now = At(8);
-            var boundary = Assert.IsType<DateTimeOffset>(driver.BeginReplacement());
-            Assert.Equal(At(8), boundary);
-            await using var replacement = await Start(file, clock, intake: old.Intake, revision: "r2",
-                activatedAt: boundary, amount: 17);
-            Assert.False(replacement.ActivateObserved(driver));
-
-            clock.Now = At(12);
-            var reads = clock.Reads;
-            Assert.Equal(boundary, driver.BeginReplacement());
-            Assert.Equal(ScheduleStepOutcome.Continue, driver.Step(100));
-            Assert.Equal((At(5), 3L), file.Progress());
-            Assert.Equal(ScheduleStepOutcome.Continue, driver.Step(100));
-            Assert.Equal((At(6), 3L), file.Progress());
-            Assert.Equal(ScheduleStepOutcome.IntervalComplete, driver.Step(100));
-            Assert.Equal((At(8), 3L), file.Progress());
-            Assert.Equal(ScheduleStepOutcome.IntervalComplete, driver.Step(100));
-            Assert.Equal(reads, clock.Reads);
-            Assert.All(file.Occurrences(), occurrence => Assert.Equal("r1", occurrence.Revision));
-            AssertQueueMatches(file);
-
-            await using var wrongBoundary = await Start(file, clock, intake: old.Intake, revision: "r3",
-                activatedAt: boundary.AddTicks(1));
-            Assert.EndsWith("activation boundary.", Assert.Throws<InvalidOperationException>(() =>
-                wrongBoundary.ActivateObserved(driver)).Message);
-            await using var wrongIntake = await Start(file, clock, revision: "r3", activatedAt: boundary);
-            Assert.Throws<ArgumentException>(() => wrongIntake.ActivateObserved(driver));
-            Assert.True(replacement.ActivateObserved(driver));
-            Assert.Equal(ScheduleStepOutcome.Inactive, driver.Step(100));
-            Assert.Equal((boundary, 0L), file.Progress());
-        }
-
-        clock.Now = At(9);
-        await using var reopened = await Start(file, clock, revision: "r2", activatedAt: At(8), amount: 17);
-        var next = reopened.Driver();
-        Assert.Equal(ScheduleStepOutcome.Inactive, next.Step(100));
-        next.BeginObservation();
-        Drain(next);
-        var rows = file.Occurrences();
-        Assert.Equal(Enumerable.Range(4, 6).Select(minute => At(minute).UtcTicks), rows.Select(row => row.Ticks));
-        Assert.All(rows[..^1], row => Assert.Equal("r1", row.Revision));
-        Assert.Equal("r2", rows[^1].Revision);
-        var work = Assert.IsType<ActorSqlitePinnedWork>(ActorSqlitePinnedWorkReader.Read(file.Path, App, rows[^1].Invocation));
-        Assert.Equal("""{"amount":17}"""u8.ToArray(), work.Payload);
-        Assert.Equal(6, file.Count("actor_invocations"));
-    }
-
-    [Fact]
-    public async Task FailedAndUnacknowledgedHandoffPreserveTheCommittedOldPrefix()
-    {
-        using var file = new StoreFile();
-        var clock = new Clock(Cutoff);
-        var loseResponse = false;
-        await using var old = await Start(file, clock, "Skip", () =>
-        {
-            if (loseResponse) throw new IOException("Lost activation acknowledgement.");
-        });
-        old.Initialize();
-        var driver = old.Driver();
-        driver.BeginObservation();
-        Drain(driver);
-        clock.Now = At(6);
-        Assert.Equal(At(6), driver.BeginReplacement());
-        Drain(driver);
-        var prefix = file.Occurrences();
-        await using var replacement = await Start(file, clock, intake: old.Intake, revision: "r2", activatedAt: At(6));
-        file.Query("""
-            CREATE TRIGGER refuse_handoff BEFORE INSERT ON actor_schedule_bindings WHEN NEW.revision = 'r2'
-            BEGIN SELECT RAISE(ABORT, 'binding refused'); END;
-            """);
-        Assert.Contains("binding refused", Assert.Throws<SqliteException>(() => replacement.ActivateObserved(driver)).Message);
-        Assert.Equal((At(6), 3L), file.Progress());
-        Assert.Equal("r1", file.Store.Read(Name)!.Definition.Revision);
-        Assert.Equal(0, file.Count("actor_schedule_retired_revisions"));
-        Assert.Equal(prefix, file.Occurrences());
-        file.Query("DROP TRIGGER refuse_handoff");
-
-        loseResponse = true;
-        Assert.Throws<IOException>(() => replacement.ActivateObserved(driver));
-        Assert.Equal((At(6), 0L), file.Progress());
-        Assert.Equal("r2", file.Store.Read(Name)!.Definition.Revision);
-        Assert.Equal(1, file.Count("actor_schedule_retired_revisions"));
-        Assert.EndsWith("revision.", Assert.Throws<InvalidOperationException>(() =>
-            replacement.ActivateObserved(driver)).Message);
-        Assert.Equal(ScheduleStepOutcome.Inactive, driver.Step(100));
-        Assert.Equal(prefix, file.Occurrences());
-        AssertQueueMatches(file);
-    }
-
-    [Fact]
-    public async Task StaleHandoffDefersAndObservationLossUsesTheOldMissedPolicy()
-    {
-        using var file = new StoreFile();
-        var clock = new Clock(Cutoff);
-        await using var old = await Start(file, clock, "Skip");
-        old.Initialize();
-        var driver = old.Driver();
-        driver.BeginObservation();
-        Drain(driver);
-        clock.Now = At(5);
-        Assert.Equal(At(5), driver.BeginReplacement());
-        Drain(driver);
-        await using var stale = await Start(file, clock, intake: old.Intake, revision: "r2", activatedAt: At(5));
-        var other = old.Recovery(At(6));
-        while (!other.Advance(1)) { }
-        Assert.True(other.Commit());
-        Assert.False(stale.ActivateObserved(driver));
-        Assert.Null(driver.BeginReplacement());
-        Assert.Equal((At(6), 4L), file.Progress());
-
-        clock.Now = At(9);
-        Assert.Equal(At(9), driver.BeginReplacement());
-        Assert.Equal(ScheduleStepOutcome.Continue, driver.Step(1));
-        driver.EndObservation();
-        Assert.Equal(ScheduleStepOutcome.Inactive, driver.Step(100));
-        Assert.Equal((At(6), 4L), file.Progress());
-
-        await using var replacement = await Start(file, clock, intake: old.Intake, revision: "r2", activatedAt: At(9));
-        Assert.Throws<InvalidOperationException>(() => replacement.ActivateObserved(driver));
-        var recovery = old.Recovery(At(9));
-        while (!recovery.Advance(1)) { }
-        Assert.True(replacement.ActivateRecovered(recovery));
-        Assert.Equal((At(9), 0L), file.Progress());
-        Assert.Equal(7L, file.Query("SELECT discarded_count FROM actor_schedule_retired_revisions"));
-        Assert.Equal(new[] { At(4).UtcTicks, At(5).UtcTicks }, file.Occurrences().Select(row => row.Ticks));
-        AssertQueueMatches(file);
-    }
-
     private static void Drain(ActorSqliteScheduleDriver driver)
     {
         for (var step = 0; step < 100; step++)
@@ -388,11 +245,10 @@ public sealed class ActorSqliteScheduleDriverTests
 
     // These tests use the real checked host despite the runtime types being internal.
     private static async Task<ReadyHost> Start(StoreFile file, Clock clock, string policy = "RunOnce",
-        Action? afterCommit = null, ActorSqliteTargetedIntake? intake = null, string revision = "r1",
-        DateTimeOffset? activatedAt = null, int amount = 42)
+        Action? afterCommit = null)
     {
         var provider = new Provider();
-        intake ??= new ActorSqliteTargetedIntake(file.Path, App, TimeSpan.FromDays(1), clock, afterCommit);
+        var intake = new ActorSqliteTargetedIntake(file.Path, App, TimeSpan.FromDays(1), clock, afterCommit);
         var declaration = New(Core("CheckedHostDeclaration`3", typeof(IProvider), typeof(Message), typeof(int)),
             RouteKey, "Provider", provider, false,
             (Func<IProvider, object?, object>)((_, _) => throw new InvalidOperationException("Scheduling created an actor.")),
@@ -417,8 +273,7 @@ public sealed class ActorSqliteScheduleDriverTests
         var checkedRoute = New(Core("CheckedTargetedRoute`2", typeof(Message), typeof(int)), route, null);
         var dispatcher = New(Core("CheckedTargetedDispatcher"), App, intake, TypedArray(Core("CheckedTargetedRoute"), checkedRoute));
         var type = Core("CheckedHostSchedule");
-        var schedule = New(type, Name, revision, RouteKey, Target, typeof(Actor), Name, new Message(amount),
-            activatedAt ?? Activation, Policy(policy));
+        var schedule = New(type, Name, "r1", RouteKey, Target, typeof(Actor), Name, new Message(42), Activation, Policy(policy));
         var set = New(Core("CheckedHostScheduleSet"), App, intake, TypedArray(type, schedule));
         var host = New(Core("CheckedApplicationHost`1", typeof(IProvider)));
         var start = host.GetType().GetMethod("StartRoutesWithSchedulesAsync", Members)!.MakeGenericMethod(typeof(Provider));
@@ -444,14 +299,6 @@ public sealed class ActorSqliteScheduleDriverTests
         internal ActorSqliteScheduleStore.BoundRecovery Recovery(DateTimeOffset cutoff) =>
             Assert.IsType<ActorSqliteScheduleStore.BoundRecovery>(Call(IntakeMethod("BeginScheduleRecovery"),
                 Intake, Host, Name, cutoff, CancellationToken.None));
-
-        internal bool ActivateObserved(ActorSqliteScheduleDriver previous) =>
-            Assert.IsType<bool>(Call(IntakeMethod("ActivateObservedScheduleReplacement"), Intake, previous, Host, Name,
-                CancellationToken.None));
-
-        internal bool ActivateRecovered(ActorSqliteScheduleStore.BoundRecovery previous) =>
-            Assert.IsType<bool>(Call(IntakeMethod("ActivateScheduleRevision"), Intake, previous, Host, Name,
-                CancellationToken.None));
 
         public async ValueTask DisposeAsync() => await (Task)Call(Host.GetType().GetMethod("StopAsync", Members)!, Host)!;
 

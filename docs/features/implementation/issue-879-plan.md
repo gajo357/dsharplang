@@ -24,7 +24,7 @@
    exactly what the tests cover in implementation status.
 
 Files include the driver, owning intake and bound transaction under
-`src/DSharp.Runtime.Sqlite/`, the SQLite driver test suite and implementation
+`src/DSharp.Runtime.Sqlite/`, the new observed handoff test suite and implementation
 status. No public contract decision is required. Production continuity signals,
 automatic wakes, schema changes and closure of #70 remain outside scope.
 
