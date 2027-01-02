@@ -1966,10 +1966,15 @@ lets the owning embedding register a wake source for one observation, await
 a coalesced signal, and admit one bounded driver step at a time. SQLite
 cases cover initial recovery with a silent source, a wake during a step,
 revocation while a commit settles, stale callbacks, and explicit rearming
-after a stale scan or loss of a commit acknowledgement. The embedding
-still supplies continuity, wake timing and retry decisions. Lifecycle
-wiring around wake delivery, compiler-emitted registration and production
-IANA loading remain future work.
+after a stale scan or loss of a commit acknowledgement.
+[Deactivation through the wake adapter](implementation/issue-887-plan.md)
+suspends admission before an active turn settles and reuses the checked
+removal transaction. SQLite cases cover a queued wake during removal,
+revocation before removal is admitted, explicit rearming after a deferred
+or rolled-back removal, and reconciliation after a lost acknowledgement.
+The embedding still supplies continuity, wake timing and retry decisions.
+Replacement and host shutdown wiring, compiler-emitted registration and
+production IANA loading remain future work.
 
 The bounded HTTP candidates check a named direct binder and explicit response
 mapper signatures against a plain, Unit or Result-valued actor Handle. They retain
