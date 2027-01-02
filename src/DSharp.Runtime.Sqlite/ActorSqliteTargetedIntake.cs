@@ -58,6 +58,14 @@ internal sealed class ActorSqliteTargetedIntake : ICheckedPublicationIntakeStore
         return new(new ActorSqliteScheduleStore(path, applicationId), schedule, retry, cutoff, cancellationToken);
     }
 
+    // The trusted caller establishes continuous observation through the supplied cutoff.
+    internal ActorSqliteScheduleStore.BoundLive BeginLiveSchedule<TResource>(CheckedApplicationHost<TResource> host,
+        string name, DateTimeOffset cutoff, int batchLimit, CancellationToken cancellationToken = default) where TResource : class
+    {
+        var (schedule, retry) = ResolveSchedule(host, name, cancellationToken);
+        return new(new ActorSqliteScheduleStore(path, applicationId), schedule, retry, cutoff, batchLimit, cancellationToken);
+    }
+
     internal bool ActivateScheduleRevision<TResource>(ActorSqliteScheduleStore.BoundRecovery previous,
         CheckedApplicationHost<TResource> host, string name, CancellationToken cancellationToken = default) where TResource : class
     {
