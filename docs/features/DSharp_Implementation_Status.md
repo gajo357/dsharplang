@@ -1957,7 +1957,11 @@ the old binding through one fixed clock boundary in bounded live steps and
 requires that exact committed boundary for checked activation. SQLite cases
 verify old and new invocation ownership across the boundary, stale and failed
 activation, recovery from a lost acknowledgement and the missed-policy path
-after explicit observation loss. Production continuity signals and wakes,
+after explicit observation loss. [Observed deactivation](implementation/issue-881-plan.md)
+uses the intake clock and the checked removal transaction to retire the active
+binding and end observation. SQLite cases cover backward readings, cancellation,
+rollback, lost acknowledgement, stale scans and retained queue work after
+reopening. Production continuity signals and wakes,
 compiler-emitted registration and production IANA loading remain future work.
 
 The bounded HTTP candidates check a named direct binder and explicit response

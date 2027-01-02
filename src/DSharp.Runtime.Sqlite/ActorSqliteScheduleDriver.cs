@@ -94,6 +94,35 @@ internal sealed class ActorSqliteScheduleDriver
         return true;
     }
 
+    internal bool Deactivate(CancellationToken cancellationToken = default)
+    {
+        if (observation == Observation.Inactive)
+            throw new InvalidOperationException("Schedule deactivation requires active observation.");
+        RequireReadyHost();
+        cancellationToken.ThrowIfCancellationRequested();
+        var boundary = clock.GetUtcNow().ToUniversalTime();
+        try
+        {
+            if (!store.DeactivateBound(schedule, retry, boundary, cancellationToken))
+            {
+                // A backward reading is retryable while the same binding is active.
+                ReadProgress(cancellationToken);
+                return false;
+            }
+        }
+        catch
+        {
+            // The commit might already have retired the binding. Even a
+            // drained replacement must check the store on its next step.
+            replacementReady = false;
+            ClearScan();
+            throw;
+        }
+
+        EndObservation();
+        return true;
+    }
+
     internal ScheduleStepOutcome Step(int evaluationBudget, CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(evaluationBudget);
