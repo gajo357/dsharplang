@@ -6,7 +6,7 @@ namespace DSharp.Runtime.Sqlite;
 // Wake sources only signal admission; the owner performs SQLite work.
 internal sealed class ActorSqliteScheduleWake
 {
-    private enum Admission { Closed, Open, AwaitingRetry }
+    private enum Admission { Closed, Open, AwaitingRetry, Deactivating }
 
     private readonly ActorSqliteScheduleDriver driver;
     private readonly int evaluationBudget;
@@ -71,14 +71,14 @@ internal sealed class ActorSqliteScheduleWake
             }
             catch
             {
-                PauseOrClose(observation);
+                PauseOrClose(observation, Admission.Open);
                 throw;
             }
 
             if (outcome == ScheduleStepOutcome.Continue)
                 Request(observation);
             else if (outcome is ScheduleStepOutcome.Retry or ScheduleStepOutcome.Inactive)
-                PauseOrClose(observation);
+                PauseOrClose(observation, Admission.Open);
             return outcome;
         }
     }
@@ -91,6 +91,43 @@ internal sealed class ActorSqliteScheduleWake
             state = Admission.Open;
             observation.Signal();
             return true;
+        }
+    }
+
+    internal bool TryDeactivate(Observation observation, CancellationToken cancellationToken = default)
+    {
+        lock (admission)
+        {
+            if (!ReferenceEquals(current, observation) || state is not (Admission.Open or Admission.AwaitingRetry))
+                return false;
+            state = Admission.Deactivating;
+            observation.Take();
+        }
+
+        lock (operations)
+        {
+            lock (admission)
+            {
+                if (state != Admission.Deactivating || !ReferenceEquals(current, observation))
+                    return false;
+            }
+
+            bool retired;
+            try
+            {
+                retired = driver.IsObserving && driver.Deactivate(cancellationToken);
+            }
+            catch
+            {
+                PauseOrClose(observation, Admission.Deactivating);
+                throw;
+            }
+
+            if (retired || !driver.IsObserving)
+                FinishObservation(observation);
+            else
+                PauseOrClose(observation, Admission.Deactivating);
+            return retired;
         }
     }
 
@@ -108,13 +145,23 @@ internal sealed class ActorSqliteScheduleWake
             lock (admission)
             {
                 if (!ReferenceEquals(current, observation)) return;
-                current = null;
             }
-            driver.EndObservation();
-            var ending = registration;
-            registration = null;
-            ending?.Dispose();
+            FinishObservation(observation);
         }
+    }
+
+    // Only the holder of the operations lock may release an observation.
+    private void FinishObservation(Observation observation)
+    {
+        lock (admission)
+        {
+            Close(observation);
+            current = null;
+        }
+        driver.EndObservation();
+        var ending = registration;
+        registration = null;
+        ending?.Dispose();
     }
 
     private void Request(Observation observation)
@@ -126,11 +173,11 @@ internal sealed class ActorSqliteScheduleWake
         }
     }
 
-    private void PauseOrClose(Observation observation)
+    private void PauseOrClose(Observation observation, Admission expected)
     {
         lock (admission)
         {
-            if (state == Admission.Closed) return;
+            if (state != expected) return;
             if (!driver.IsObserving)
             {
                 Close(observation);
