@@ -1952,9 +1952,13 @@ recovery and live cutoffs and returns control between bounded steps. SQLite
 feature cases cover each missed policy, delayed wakes, explicit loss and
 reopen, clock rollback, stale scans, cancellation, failed inserts and
 recovery from an unacknowledged commit without changing queued identities.
-Continuous replacement orchestration, production continuity signals and
-wakes, compiler-emitted registration and production IANA loading remain
-future work.
+The [observed replacement handoff](implementation/issue-879-plan.md) drains
+the old binding through one fixed clock boundary in bounded live steps and
+requires that exact committed boundary for checked activation. SQLite cases
+verify old and new invocation ownership across the boundary, stale and failed
+activation, recovery from a lost acknowledgement and the missed-policy path
+after explicit observation loss. Production continuity signals and wakes,
+compiler-emitted registration and production IANA loading remain future work.
 
 The bounded HTTP candidates check a named direct binder and explicit response
 mapper signatures against a plain, Unit or Result-valued actor Handle. They retain

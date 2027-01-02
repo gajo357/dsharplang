@@ -70,8 +70,16 @@ internal sealed class ActorSqliteTargetedIntake : ICheckedPublicationIntakeStore
         string name, int batchLimit) where TResource : class
     {
         var (schedule, retry) = ResolveSchedule(host, name, CancellationToken.None);
-        return new(new ActorSqliteScheduleStore(path, applicationId, afterCommit: afterCommit), schedule, retry,
+        return new(new ActorSqliteScheduleStore(path, applicationId, afterCommit: afterCommit), this, schedule, retry,
             clock, batchLimit, () => ReferenceEquals(host.GetSchedule(name, this), schedule));
+    }
+
+    internal bool ActivateObservedScheduleReplacement<TResource>(ActorSqliteScheduleDriver previous,
+        CheckedApplicationHost<TResource> host, string name, CancellationToken cancellationToken = default) where TResource : class
+    {
+        ArgumentNullException.ThrowIfNull(previous);
+        var (schedule, retry) = ResolveSchedule(host, name, cancellationToken);
+        return previous.ActivateReplacement(this, schedule, retry, cancellationToken);
     }
 
     internal bool ActivateScheduleRevision<TResource>(ActorSqliteScheduleStore.BoundRecovery previous,

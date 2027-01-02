@@ -52,10 +52,28 @@ internal sealed partial class ActorSqliteScheduleStore
         FrozenHostSchedule schedule, ActorSqliteRetryPolicy? retry, CancellationToken cancellationToken)
     {
         var selection = RequireCompletedSelection(recovery);
+        return ActivateBoundRevision(recovery.Initial, expected, schedule, retry, recovery.Cutoff,
+            selection.Occurrences, selection.DiscardedCount, cancellationToken);
+    }
+
+    internal DateTimeOffset ReadBoundProgress(FrozenHostSchedule schedule, ActorSqliteRetryPolicy? retry,
+        CancellationToken cancellationToken) => ReadBoundSnapshot(schedule, retry, cancellationToken).Initial.Progress;
+
+    internal bool ActivateDrainedRevision(FrozenHostSchedule previous, ActorSqliteRetryPolicy? previousRetry,
+        FrozenHostSchedule schedule, ActorSqliteRetryPolicy? retry, DateTimeOffset boundary,
+        CancellationToken cancellationToken)
+    {
+        var (initial, expected) = ReadBoundSnapshot(previous, previousRetry, cancellationToken);
+        return initial.Progress == boundary &&
+            ActivateBoundRevision(initial, expected, schedule, retry, boundary, [], 0, cancellationToken);
+    }
+
+    private bool ActivateBoundRevision(ActorSqliteScheduleState initial, QueueBinding expected,
+        FrozenHostSchedule schedule, ActorSqliteRetryPolicy? retry, DateTimeOffset boundary,
+        IReadOnlyList<DateTimeOffset> occurrences, long discarded, CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var initial = recovery.Initial;
-        var boundary = recovery.Cutoff;
         var (replacement, binding) = BindingInputs(schedule, retry);
         if (replacement.Name != initial.Definition.Name)
             throw Incompatible(schedule, "schedule name");
@@ -74,9 +92,9 @@ internal sealed partial class ActorSqliteScheduleStore
             return false;
         cancellationToken.ThrowIfCancellationRequested();
 
-        var discardedTotal = checked(initial.DiscardedCount + selection.DiscardedCount);
-        if (selection.Occurrences.Count != 0) current.Retry?.Validate(boundary.UtcTicks);
-        WriteOccurrences(command, initial.Definition, selection.Occurrences, current, cancellationToken);
+        var discardedTotal = checked(initial.DiscardedCount + discarded);
+        if (occurrences.Count != 0) current.Retry?.Validate(boundary.UtcTicks);
+        WriteOccurrences(command, initial.Definition, occurrences, current, cancellationToken);
         Retire(command, initial.Definition, boundary.UtcTicks, discardedTotal);
         ReplaceActive(command, initial, replacement);
         DeleteBinding(command, initial.Definition);
