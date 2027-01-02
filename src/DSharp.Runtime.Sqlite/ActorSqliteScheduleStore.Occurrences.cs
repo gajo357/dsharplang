@@ -33,8 +33,12 @@ internal sealed partial class ActorSqliteScheduleStore
         if (!NumericCronSchedule.TryParse(definition.Expression, out var cron) ||
             !ScheduleCalendar.TryBind(cron, zoneName, snapshot, definition.Calendar, out var calendar))
             throw new InvalidOperationException("The stored schedule requires its original calendar rules.");
-        return new(applicationId, path, initial, cutoff, new(calendar, definition.RecoveryPolicy, initial.Progress, cutoff));
+        return CreateRecoveryScan(initial, calendar, cutoff);
     }
+
+    private ActorSqliteScheduleRecovery CreateRecoveryScan(ActorSqliteScheduleState initial,
+        ScheduleCalendar calendar, DateTimeOffset cutoff) =>
+        new(applicationId, path, initial, cutoff, new(calendar, initial.Definition.RecoveryPolicy, initial.Progress, cutoff));
 
     // The route and payload come from the embedding's checked binding. The
     // occurrence key is independent of the ordinary queue's submission identity.
@@ -61,7 +65,7 @@ internal sealed partial class ActorSqliteScheduleStore
 
         if (selection.Progress == initial.Progress) return true;
         if (version == SchemaVersion) CreateOccurrences(command);
-        WriteOccurrences(command, initial.Definition, selection, binding, cancellationToken);
+        WriteOccurrences(command, initial.Definition, selection.Occurrences, binding, cancellationToken);
         AdvanceProgress(command, initial, selection.Progress.UtcTicks, discardedTotal);
         CommitScheduleTransaction(transaction, cancellationToken);
         return true;
@@ -94,9 +98,9 @@ internal sealed partial class ActorSqliteScheduleStore
     }
 
     private void WriteOccurrences(SqliteCommand command, ActorSqliteScheduleDefinition definition,
-        ScheduleRecoverySelection selection, QueueBinding binding, CancellationToken cancellationToken)
+        IReadOnlyList<DateTimeOffset> occurrences, QueueBinding binding, CancellationToken cancellationToken)
     {
-        foreach (var instant in selection.Occurrences)
+        foreach (var instant in occurrences)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var invocation = Guid.NewGuid().ToString("D");

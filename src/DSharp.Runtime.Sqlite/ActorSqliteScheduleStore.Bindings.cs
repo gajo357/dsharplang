@@ -19,7 +19,9 @@ internal sealed partial class ActorSqliteScheduleStore
             ActorSqliteRetryPolicy? retry, DateTimeOffset cutoff, CancellationToken cancellationToken = default)
         {
             this.store = store;
-            (scan, binding) = store.ReadBoundRecovery(schedule, retry, cutoff, cancellationToken);
+            var (initial, storedBinding) = store.ReadBoundSnapshot(schedule, retry, cancellationToken);
+            binding = storedBinding;
+            scan = store.CreateRecoveryScan(initial, schedule.Calendar, cutoff);
         }
 
         internal bool Advance(int stepBudget, CancellationToken cancellationToken = default) =>
@@ -31,6 +33,37 @@ internal sealed partial class ActorSqliteScheduleStore
         internal bool Activate(ActorSqliteScheduleStore destination, FrozenHostSchedule replacement,
             ActorSqliteRetryPolicy? retry, CancellationToken cancellationToken) =>
             destination.ActivateBoundRevision(scan, binding, replacement, retry, cancellationToken);
+    }
+
+    internal sealed class BoundLive
+    {
+        private readonly ActorSqliteScheduleStore store;
+        private readonly ActorSqliteScheduleState initial;
+        private readonly QueueBinding binding;
+        private readonly ScheduleLiveScan scan;
+        private ScheduleLiveSelection? selection;
+
+        internal BoundLive(ActorSqliteScheduleStore store, FrozenHostSchedule schedule,
+            ActorSqliteRetryPolicy? retry, DateTimeOffset cutoff, int batchLimit,
+            CancellationToken cancellationToken = default)
+        {
+            this.store = store;
+            (initial, binding) = store.ReadBoundSnapshot(schedule, retry, cancellationToken);
+            scan = new ScheduleLiveScan(schedule.Calendar, initial.Progress, cutoff, batchLimit);
+        }
+
+        internal bool Advance(int stepBudget, CancellationToken cancellationToken = default)
+        {
+            selection = scan.Advance(stepBudget, cancellationToken);
+            return selection is not null;
+        }
+
+        internal bool Commit(CancellationToken cancellationToken = default)
+        {
+            var completed = selection ?? throw new InvalidOperationException("The live scan has not completed.");
+            return store.CommitBoundOccurrences(initial, binding, completed.Progress, completed.Occurrences,
+                0, cancellationToken);
+        }
     }
 
     internal ActorSqliteScheduleState InitializeBound(FrozenHostSchedule schedule, ActorSqliteRetryPolicy? retry,
@@ -69,8 +102,8 @@ internal sealed partial class ActorSqliteScheduleStore
         return new(definition, definition.ActivatedAt, 0);
     }
 
-    private (ActorSqliteScheduleRecovery Scan, QueueBinding Binding) ReadBoundRecovery(FrozenHostSchedule schedule,
-        ActorSqliteRetryPolicy? retry, DateTimeOffset cutoff, CancellationToken cancellationToken)
+    private (ActorSqliteScheduleState Initial, QueueBinding Binding) ReadBoundSnapshot(FrozenHostSchedule schedule,
+        ActorSqliteRetryPolicy? retry, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var (definition, binding) = BindingInputs(schedule, retry);
@@ -83,16 +116,22 @@ internal sealed partial class ActorSqliteScheduleStore
             throw Incompatible(schedule, "missing stored definition");
         var stored = RequireMatchingBinding(command, version, initial.Definition, definition, binding, schedule);
         cancellationToken.ThrowIfCancellationRequested();
-        var scan = new ScheduleRecoveryScan(schedule.Calendar, initial.Definition.RecoveryPolicy, initial.Progress, cutoff);
-        return (new(applicationId, path, initial, cutoff, scan), stored);
+        return (initial, stored);
     }
 
     private bool CommitBoundRecovery(ActorSqliteScheduleRecovery recovery, QueueBinding expected,
         CancellationToken cancellationToken)
     {
         var selection = RequireCompletedSelection(recovery);
+        return CommitBoundOccurrences(recovery.Initial, expected, selection.Progress, selection.Occurrences,
+            selection.DiscardedCount, cancellationToken);
+    }
+
+    private bool CommitBoundOccurrences(ActorSqliteScheduleState initial, QueueBinding expected,
+        DateTimeOffset progress, IReadOnlyList<DateTimeOffset> occurrences, long discardedCount,
+        CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
-        var initial = recovery.Initial;
 
         using var connection = ActorSqliteDatabase.OpenBound(path, applicationId);
         using var transaction = connection.BeginTransaction(deferred: false);
@@ -101,12 +140,12 @@ internal sealed partial class ActorSqliteScheduleStore
         if (ReadMatchingBinding(command, initial, expected) is not { } current)
             return false;
         cancellationToken.ThrowIfCancellationRequested();
-        if (selection.Progress == initial.Progress) return true;
+        if (progress == initial.Progress) return true;
 
-        var discardedTotal = checked(initial.DiscardedCount + selection.DiscardedCount);
-        if (selection.Occurrences.Count != 0) current.Retry?.Validate(selection.Progress.UtcTicks);
-        WriteOccurrences(command, initial.Definition, selection, current, cancellationToken);
-        AdvanceProgress(command, initial, selection.Progress.UtcTicks, discardedTotal);
+        var discardedTotal = checked(initial.DiscardedCount + discardedCount);
+        if (occurrences.Count != 0) current.Retry?.Validate(progress.UtcTicks);
+        WriteOccurrences(command, initial.Definition, occurrences, current, cancellationToken);
+        AdvanceProgress(command, initial, progress.UtcTicks, discardedTotal);
         CommitScheduleTransaction(transaction, cancellationToken);
         return true;
     }

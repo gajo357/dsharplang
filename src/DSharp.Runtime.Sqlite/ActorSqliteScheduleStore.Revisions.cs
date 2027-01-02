@@ -41,7 +41,7 @@ internal sealed partial class ActorSqliteScheduleStore
         cancellationToken.ThrowIfCancellationRequested();
 
         EnsureRevisionSchema(command, version);
-        WriteOccurrences(command, initial.Definition, selection, binding, cancellationToken);
+        WriteOccurrences(command, initial.Definition, selection.Occurrences, binding, cancellationToken);
         Retire(command, initial.Definition, boundary.UtcTicks, discardedTotal);
         ReplaceActive(command, initial, replacement);
         CommitScheduleTransaction(transaction, cancellationToken);
@@ -76,7 +76,7 @@ internal sealed partial class ActorSqliteScheduleStore
 
         var discardedTotal = checked(initial.DiscardedCount + selection.DiscardedCount);
         if (selection.Occurrences.Count != 0) current.Retry?.Validate(boundary.UtcTicks);
-        WriteOccurrences(command, initial.Definition, selection, current, cancellationToken);
+        WriteOccurrences(command, initial.Definition, selection.Occurrences, current, cancellationToken);
         Retire(command, initial.Definition, boundary.UtcTicks, discardedTotal);
         ReplaceActive(command, initial, replacement);
         DeleteBinding(command, initial.Definition);

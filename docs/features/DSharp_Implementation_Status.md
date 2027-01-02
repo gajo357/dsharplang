@@ -1939,8 +1939,13 @@ the same bounded calendar traversal as recovery. For a supplied live interval,
 it returns the earliest matches and advances a full batch through its last
 match, or an exhausted scan through its cutoff. Runtime feature cases cover
 live selection after each missed policy, fixed-cutoff batching, clock rollback,
-gap and fold handling and cancellation. Committing live batches and
-establishing continuous observation remain separate work.
+gap and fold handling and cancellation. The [checked SQLite live transaction](implementation/issue-873-plan.md)
+lets a trusted caller commit a completed prefix through the owning ready host's
+intake. It atomically preserves the frozen queue inputs, inserts occurrences,
+and advances progress without changing the missed discard total. Real SQLite
+tests cover bounded continuation and ordinary queue retry after reopen,
+competing and stale scans, rollback and process death on both sides of commit.
+Establishing continuous observation remains separate work.
 Compiler-emitted registrations, production IANA loading and scheduling drivers
 remain future work.
 
