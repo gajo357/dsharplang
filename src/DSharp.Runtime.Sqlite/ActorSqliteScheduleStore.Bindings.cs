@@ -9,18 +9,32 @@ internal sealed partial class ActorSqliteScheduleStore
     private sealed record QueueBinding(string Target, string Implementation, byte[] Contract, byte[] Payload,
         ActorSqliteRetryPolicy? Retry);
 
+    internal sealed class BoundRecovery
+    {
+        private readonly ActorSqliteScheduleStore store;
+        private readonly ActorSqliteScheduleRecovery scan;
+        private readonly QueueBinding binding;
+
+        internal BoundRecovery(ActorSqliteScheduleStore store, FrozenHostSchedule schedule,
+            ActorSqliteRetryPolicy? retry, DateTimeOffset cutoff, CancellationToken cancellationToken = default)
+        {
+            this.store = store;
+            (scan, binding) = store.ReadBoundRecovery(schedule, retry, cutoff, cancellationToken);
+        }
+
+        internal bool Advance(int stepBudget, CancellationToken cancellationToken = default) =>
+            scan.Advance(stepBudget, cancellationToken);
+
+        internal bool Commit(CancellationToken cancellationToken = default) =>
+            store.CommitBoundRecovery(scan, binding, cancellationToken);
+    }
+
     internal ActorSqliteScheduleState InitializeBound(FrozenHostSchedule schedule, ActorSqliteRetryPolicy? retry,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(schedule);
-        if (schedule.ApplicationId != applicationId)
-            throw Incompatible(schedule, "application");
         cancellationToken.ThrowIfCancellationRequested();
+        var (definition, binding) = BindingInputs(schedule, retry);
         retry?.Validate(schedule.ActivatedAt.UtcTicks);
-        var definition = new ActorSqliteScheduleDefinition(schedule.Name, schedule.Revision,
-            schedule.Descriptor.Expression, schedule.Calendar.Identity, schedule.RecoveryPolicy, schedule.ActivatedAt);
-        var binding = new QueueBinding(schedule.PublicTargetId, schedule.ImplementationId,
-            schedule.Message.Identity, schedule.Message.Payload, retry);
 
         using var connection = ActorSqliteDatabase.OpenBound(path, applicationId);
         using var transaction = connection.BeginTransaction(deferred: false);
@@ -30,12 +44,7 @@ internal sealed partial class ActorSqliteScheduleStore
         cancellationToken.ThrowIfCancellationRequested();
         if (IsEnabled(version) && ReadState(command, schedule.Name) is { } existing)
         {
-            if (ChangedDefinitionField(existing.Definition, definition) is { } field)
-                throw Incompatible(schedule, field);
-            if (version != BindingSchemaVersion || ReadBinding(command, definition) is not { } stored)
-                throw Incompatible(schedule, "missing stored queue binding");
-            if (ChangedQueueField(stored, binding) is { } queueField)
-                throw Incompatible(schedule, queueField);
+            RequireMatchingBinding(command, version, existing.Definition, definition, binding, schedule);
             return existing;
         }
         if (HasRevisions(version) && ConflictsWithRetirement(command, definition))
@@ -54,6 +63,72 @@ internal sealed partial class ActorSqliteScheduleStore
         WriteBinding(command, definition, binding);
         CommitScheduleTransaction(transaction, cancellationToken);
         return new(definition, definition.ActivatedAt, 0);
+    }
+
+    private (ActorSqliteScheduleRecovery Scan, QueueBinding Binding) ReadBoundRecovery(FrozenHostSchedule schedule,
+        ActorSqliteRetryPolicy? retry, DateTimeOffset cutoff, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var (definition, binding) = BindingInputs(schedule, retry);
+        using var connection = ActorSqliteDatabase.OpenBound(path, applicationId);
+        using var transaction = connection.BeginTransaction(deferred: true);
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        var version = ReadVersion(command);
+        if (!IsEnabled(version) || ReadState(command, schedule.Name) is not { } initial)
+            throw Incompatible(schedule, "missing stored definition");
+        var stored = RequireMatchingBinding(command, version, initial.Definition, definition, binding, schedule);
+        cancellationToken.ThrowIfCancellationRequested();
+        var scan = new ScheduleRecoveryScan(schedule.Calendar, initial.Definition.RecoveryPolicy, initial.Progress, cutoff);
+        return (new(applicationId, path, initial, cutoff, scan), stored);
+    }
+
+    private bool CommitBoundRecovery(ActorSqliteScheduleRecovery recovery, QueueBinding expected,
+        CancellationToken cancellationToken)
+    {
+        var selection = RequireCompletedSelection(recovery);
+        cancellationToken.ThrowIfCancellationRequested();
+        var initial = recovery.Initial;
+
+        using var connection = ActorSqliteDatabase.OpenBound(path, applicationId);
+        using var transaction = connection.BeginTransaction(deferred: false);
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        if (ReadVersion(command) != BindingSchemaVersion || !MatchesState(command, initial) ||
+            ReadBinding(command, initial.Definition) is not { } current || ChangedQueueField(current, expected) is not null)
+            return false;
+        cancellationToken.ThrowIfCancellationRequested();
+        if (selection.Progress == initial.Progress) return true;
+
+        var discardedTotal = checked(initial.DiscardedCount + selection.DiscardedCount);
+        if (selection.Occurrences.Count != 0) current.Retry?.Validate(selection.Progress.UtcTicks);
+        WriteOccurrences(command, initial.Definition, selection, current, cancellationToken);
+        AdvanceProgress(command, initial, selection.Progress.UtcTicks, discardedTotal);
+        CommitScheduleTransaction(transaction, cancellationToken);
+        return true;
+    }
+
+    private (ActorSqliteScheduleDefinition Definition, QueueBinding Binding) BindingInputs(
+        FrozenHostSchedule schedule, ActorSqliteRetryPolicy? retry)
+    {
+        ArgumentNullException.ThrowIfNull(schedule);
+        if (schedule.ApplicationId != applicationId)
+            throw Incompatible(schedule, "application");
+        return (new(schedule.Name, schedule.Revision, schedule.Descriptor.Expression, schedule.Calendar.Identity,
+                schedule.RecoveryPolicy, schedule.ActivatedAt),
+            new(schedule.PublicTargetId, schedule.ImplementationId, schedule.Message.Identity, schedule.Message.Payload, retry));
+    }
+
+    private QueueBinding RequireMatchingBinding(SqliteCommand command, long version, ActorSqliteScheduleDefinition existing,
+        ActorSqliteScheduleDefinition definition, QueueBinding binding, FrozenHostSchedule schedule)
+    {
+        if (ChangedDefinitionField(existing, definition) is { } field)
+            throw Incompatible(schedule, field);
+        if (version != BindingSchemaVersion || ReadBinding(command, definition) is not { } stored)
+            throw Incompatible(schedule, "missing stored queue binding");
+        if (ChangedQueueField(stored, binding) is { } queueField)
+            throw Incompatible(schedule, queueField);
+        return stored;
     }
 
     private static string? ChangedDefinitionField(ActorSqliteScheduleDefinition stored, ActorSqliteScheduleDefinition supplied)

@@ -46,3 +46,7 @@ Run `bash .github/ai/bootstrap.sh`, `node .github/ai/check-docs.mjs .`,
 `bash scripts/verify-sqlite.sh`, `bash scripts/verify-compiler.sh` and
 `bash .github/ai/verify.sh`. Record actual outcomes and hosted evidence on
 the draft.
+
+Pinned bootstrap and locked SQLite restore passed. All nine focused Release
+SQLite cases passed against the bound entry, including both separate-process
+commit boundaries. Broader checks are recorded on the draft.

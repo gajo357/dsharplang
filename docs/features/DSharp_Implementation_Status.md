@@ -1909,8 +1909,14 @@ input and codec metadata, and the owner store's fixed retry settings. Identical
 ready hosts retain progress. Changed inputs and implicit adoption of older
 calendar-only rows are refused. Calendar-only commits cannot create occurrences
 for a checked binding, while explicit removal still preserves existing queued
-work. Compiler-emitted registrations, bound occurrence processing, checked
-replacement, production IANA loading and scheduling drivers remain future work.
+work. The [bound SQLite occurrence transaction](implementation/issue-861-plan.md)
+starts from a ready host's persisted definition and queue binding. A completed
+scan commits ordinary targeted Dispatch rows with the stored payload, codec,
+implementation and retry settings together with occurrence keys, progress and
+discards. Real SQLite tests cover missed policies on reopen, competing scans,
+changed bindings, removal, queue retries, cancellation, a failed batch and
+process death on both sides of commit. Checked replacement, compiler-emitted
+registrations, production IANA loading and scheduling drivers remain future work.
 
 The bounded HTTP candidates check a named direct binder and explicit response
 mapper signatures against a plain, Unit or Result-valued actor Handle. They retain

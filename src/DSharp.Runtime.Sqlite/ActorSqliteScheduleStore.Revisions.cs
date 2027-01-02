@@ -26,7 +26,7 @@ internal sealed partial class ActorSqliteScheduleStore
         var replacement = CheckDefinition(initial.Definition.Name, revision, expression, zoneName, snapshot,
             policy, boundary, out var calendar);
         calendar.EnsureCoverage(boundary.UtcTicks, boundary.UtcTicks);
-        var payload = EncodeOccurrences(selection, previousRoute, previousMessage, previousRetryPolicy);
+        var binding = EncodeOccurrences(selection, previousRoute, previousMessage, previousRetryPolicy);
         var discardedTotal = checked(initial.DiscardedCount + selection.DiscardedCount);
 
         using var connection = ActorSqliteDatabase.OpenBound(path, applicationId);
@@ -41,8 +41,7 @@ internal sealed partial class ActorSqliteScheduleStore
         cancellationToken.ThrowIfCancellationRequested();
 
         EnsureRevisionSchema(command, version);
-        WriteOccurrences(command, initial.Definition, selection, previousRoute, payload, previousRetryPolicy,
-            cancellationToken);
+        WriteOccurrences(command, initial.Definition, selection, binding, cancellationToken);
         Retire(command, initial.Definition, boundary.UtcTicks, discardedTotal);
         ReplaceActive(command, initial, replacement);
         CommitScheduleTransaction(transaction, cancellationToken);
