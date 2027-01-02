@@ -6,6 +6,8 @@ internal sealed partial class ActorSqliteScheduleStore
 {
     internal const int RevisionSchemaVersion = 10;
 
+    internal static bool HasRevisions(long version) => version is RevisionSchemaVersion or BindingSchemaVersion;
+
     // The completed old scan sets the activation boundary. The checked route and
     // payload belong to that old revision, including an occurrence at the cutoff.
     internal bool ActivateRevision<TMessage, TResult>(ActorSqliteScheduleRecovery recovery,
@@ -32,9 +34,9 @@ internal sealed partial class ActorSqliteScheduleStore
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         var version = ReadVersion(command);
-        if (!IsEnabled(version) || !MatchesState(command, initial))
+        if (!IsEnabled(version) || !MatchesState(command, initial) || HasBinding(command, version, initial.Definition))
             return false;
-        if (version == RevisionSchemaVersion && IsRetired(command, replacement))
+        if (HasRevisions(version) && IsRetired(command, replacement))
             return false;
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -84,7 +86,7 @@ internal sealed partial class ActorSqliteScheduleStore
     private static void EnsureRevisionSchema(SqliteCommand command, long version)
     {
         if (version == SchemaVersion) CreateOccurrences(command);
-        if (version != RevisionSchemaVersion) CreateRetiredRevisions(command);
+        if (!HasRevisions(version)) CreateRetiredRevisions(command);
     }
 
     private static void CreateRetiredRevisions(SqliteCommand command)

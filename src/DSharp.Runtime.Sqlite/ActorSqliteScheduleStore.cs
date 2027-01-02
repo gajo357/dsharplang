@@ -30,11 +30,13 @@ internal sealed partial class ActorSqliteScheduleStore(string path, string appli
         {
             if (ReadState(command, name) is { } existing)
             {
+                if (HasBinding(command, version, existing.Definition))
+                    throw new InvalidOperationException("A checked schedule must be initialized through its bound intake.");
                 if (!MatchesDefinition(existing.Definition, definition))
                     throw new InvalidOperationException("An initial schedule cannot replace a stored definition.");
                 return existing;
             }
-            if (version == RevisionSchemaVersion && ConflictsWithRetirement(command, definition))
+            if (HasRevisions(version) && ConflictsWithRetirement(command, definition))
                 throw new InvalidOperationException("The initial schedule conflicts with a retired revision or its finalized boundary.");
         }
         else
