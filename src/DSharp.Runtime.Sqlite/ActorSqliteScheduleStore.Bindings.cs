@@ -58,6 +58,9 @@ internal sealed partial class ActorSqliteScheduleStore
             return selection is not null;
         }
 
+        internal DateTimeOffset Progress =>
+            (selection ?? throw new InvalidOperationException("The live scan has not completed.")).Progress;
+
         internal bool Commit(CancellationToken cancellationToken = default)
         {
             var completed = selection ?? throw new InvalidOperationException("The live scan has not completed.");

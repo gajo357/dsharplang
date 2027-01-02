@@ -1945,9 +1945,16 @@ intake. It atomically preserves the frozen queue inputs, inserts occurrences,
 and advances progress without changing the missed discard total. Real SQLite
 tests cover bounded continuation and ordinary queue retry after reopen,
 competing and stale scans, rollback and process death on both sides of commit.
-Establishing continuous observation remains separate work.
-Compiler-emitted registrations, production IANA loading and scheduling drivers
-remain future work.
+The [internal SQLite schedule driver](implementation/issue-877-plan.md) lets
+one trusted embedding explicitly begin and end observation for a checked
+revision in its owning ready host. It uses the intake's UTC clock for fixed
+recovery and live cutoffs and returns control between bounded steps. SQLite
+feature cases cover each missed policy, delayed wakes, explicit loss and
+reopen, clock rollback, stale scans, cancellation, failed inserts and
+recovery from an unacknowledged commit without changing queued identities.
+Continuous replacement orchestration, production continuity signals and
+wakes, compiler-emitted registration and production IANA loading remain
+future work.
 
 The bounded HTTP candidates check a named direct binder and explicit response
 mapper signatures against a plain, Unit or Result-valued actor Handle. They retain

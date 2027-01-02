@@ -1,0 +1,133 @@
+namespace DSharp.Runtime.Sqlite;
+
+internal enum ScheduleStepOutcome
+{
+    Inactive,
+    Continue,
+    IntervalComplete,
+    Retry
+}
+
+// The owning embedding serializes calls, including observation loss and host
+// lifecycle transitions. SQLite still fences every commit against its snapshot.
+internal sealed class ActorSqliteScheduleDriver
+{
+    private enum Observation { Inactive, Recovering, Live }
+
+    private readonly ActorSqliteScheduleStore store;
+    private readonly FrozenHostSchedule schedule;
+    private readonly ActorSqliteRetryPolicy? retry;
+    private readonly TimeProvider clock;
+    private readonly int batchLimit;
+    private readonly Func<bool> stillOwnsSchedule;
+
+    private Observation observation;
+    private DateTimeOffset? cutoff;
+    private ActorSqliteScheduleStore.BoundRecovery? recovery;
+    private ActorSqliteScheduleStore.BoundLive? live;
+
+    internal ActorSqliteScheduleDriver(ActorSqliteScheduleStore store, FrozenHostSchedule schedule,
+        ActorSqliteRetryPolicy? retry, TimeProvider clock, int batchLimit, Func<bool> stillOwnsSchedule)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(batchLimit);
+        this.store = store;
+        this.schedule = schedule;
+        this.retry = retry;
+        this.clock = clock;
+        this.batchLimit = batchLimit;
+        this.stillOwnsSchedule = stillOwnsSchedule;
+    }
+
+    internal void BeginObservation()
+    {
+        if (observation != Observation.Inactive)
+            throw new InvalidOperationException("Schedule observation has already started.");
+        RequireReadyHost();
+        cutoff = clock.GetUtcNow().ToUniversalTime();
+        observation = Observation.Recovering;
+    }
+
+    internal void EndObservation()
+    {
+        observation = Observation.Inactive;
+        cutoff = null;
+        ClearScan();
+    }
+
+    internal ScheduleStepOutcome Step(int evaluationBudget, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(evaluationBudget);
+        if (observation == Observation.Inactive) return ScheduleStepOutcome.Inactive;
+        RequireReadyHost();
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var boundary = cutoff ??= clock.GetUtcNow().ToUniversalTime();
+            OpenScan(boundary, cancellationToken);
+            return recovery is { } missed
+                ? AdvanceRecovery(missed, evaluationBudget, cancellationToken)
+                : AdvanceLive(live!, boundary, evaluationBudget, cancellationToken);
+        }
+        catch
+        {
+            // A retry must read committed state, including after an unknown
+            // commit outcome. The interval still owns its original cutoff.
+            ClearScan();
+            throw;
+        }
+    }
+
+    private void RequireReadyHost()
+    {
+        if (stillOwnsSchedule()) return;
+        EndObservation();
+        throw new InvalidOperationException("The ready host no longer owns this schedule binding.");
+    }
+
+    private void OpenScan(DateTimeOffset boundary, CancellationToken cancellationToken)
+    {
+        if (recovery is not null || live is not null) return;
+        try
+        {
+            if (observation == Observation.Recovering)
+                recovery = new(store, schedule, retry, boundary, cancellationToken);
+            else
+                live = new(store, schedule, retry, boundary, batchLimit, cancellationToken);
+        }
+        catch (InvalidOperationException)
+        {
+            // The checked snapshot requires the same active definition and
+            // binding. A mismatch requires a new observation.
+            EndObservation();
+            throw;
+        }
+    }
+
+    private ScheduleStepOutcome AdvanceRecovery(ActorSqliteScheduleStore.BoundRecovery scan, int budget,
+        CancellationToken cancellationToken)
+    {
+        if (!scan.Advance(budget, cancellationToken)) return ScheduleStepOutcome.Continue;
+        recovery = null;
+        if (!scan.Commit(cancellationToken)) return ScheduleStepOutcome.Retry;
+        observation = Observation.Live;
+        cutoff = null;
+        return ScheduleStepOutcome.IntervalComplete;
+    }
+
+    private ScheduleStepOutcome AdvanceLive(ActorSqliteScheduleStore.BoundLive scan, DateTimeOffset boundary,
+        int budget, CancellationToken cancellationToken)
+    {
+        if (!scan.Advance(budget, cancellationToken)) return ScheduleStepOutcome.Continue;
+        live = null;
+        if (!scan.Commit(cancellationToken)) return ScheduleStepOutcome.Retry;
+        if (scan.Progress < boundary) return ScheduleStepOutcome.Continue;
+        cutoff = null;
+        return ScheduleStepOutcome.IntervalComplete;
+    }
+
+    private void ClearScan()
+    {
+        recovery = null;
+        live = null;
+    }
+}
