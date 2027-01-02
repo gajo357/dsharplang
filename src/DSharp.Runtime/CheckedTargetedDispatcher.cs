@@ -328,6 +328,8 @@ internal class CheckedTargetedDispatcher : IActorDispatcher
 
     internal CheckedTargetedRoute GetRoute(string localKey) => routes[localKey];
 
+    internal CheckedTargetedRoute? FindRoute(string localKey) => routes.GetValueOrDefault(localKey);
+
     internal bool Bind<TResource>(ICheckedHostAdmission host,
         IReadOnlyDictionary<string, CheckedHostRegistration<TResource>> declarations) where TResource : class
     {

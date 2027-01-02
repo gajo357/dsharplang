@@ -35,6 +35,8 @@ internal abstract record CheckedHostRegistration<TResource>(string Target, strin
     internal abstract CheckedSelection SelectSubscription(object? message);
     internal abstract Delegate? BindTargeted(CheckedTargetedRoute route);
     internal abstract CheckedTargetedExecution CreateTargetedExecution(TResource resource, CheckedTargetedDispatcher dispatcher);
+    internal abstract FrozenHostSchedule? PrepareSchedule(string applicationId, CheckedHostSchedule schedule,
+        CheckedTargetedRoute route);
 }
 
 internal sealed record CheckedHostDeclaration<TResource, TMessage, TResult>(
@@ -49,6 +51,7 @@ internal sealed record CheckedHostDeclaration<TResource, TMessage, TResult>(
     internal Type? DefaultActorType { get; init; }
     internal override IReadOnlyList<CheckedHostSpecialization> Specializations { get; init; } = Array.Empty<CheckedHostSpecialization>();
     internal override IReadOnlyList<CheckedHostSubscription> Subscriptions { get; init; } = Array.Empty<CheckedHostSubscription>();
+    internal IReadOnlyList<CheckedHostCronDescriptor> CronDescriptors { get; init; } = Array.Empty<CheckedHostCronDescriptor>();
     internal TargetedJsonContract<TMessage>? SubscriptionInput { get; init; }
     internal override (string Id, JsonContractIdentity Identity)? SubscriptionContract =>
         SubscriptionInput is { AcceptsInput: true, CanDecode: true } codec ? (codec.Id, codec.Metadata) : null;
@@ -67,7 +70,19 @@ internal sealed record CheckedHostDeclaration<TResource, TMessage, TResult>(
                 return null;
             CheckedTargetedIdentity.Validate(subscription.Id);
         }
-        return this with { Specializations = candidates, Subscriptions = Array.AsReadOnly(subscriptions) };
+        var cron = CronDescriptors.ToArray();
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var descriptor in cron)
+        {
+            if (descriptor is null || descriptor.ActorType != DefaultActorType || descriptor.MessageType != typeof(TMessage) ||
+                string.IsNullOrEmpty(descriptor.Expression) || !names.Add(descriptor.Name))
+                return null;
+            CheckedTargetedIdentity.Validate(descriptor.Name);
+        }
+        return this with
+        {
+            Specializations = candidates, Subscriptions = Array.AsReadOnly(subscriptions), CronDescriptors = Array.AsReadOnly(cron)
+        };
     }
 
     internal bool IsDefaultOnly => Specializations.Count == 0;
@@ -80,6 +95,29 @@ internal sealed record CheckedHostDeclaration<TResource, TMessage, TResult>(
 
     internal override Delegate? BindTargeted(CheckedTargetedRoute route) =>
         (route as CheckedTargetedRoute<TMessage, TResult>)?.Bind(Specializations, Select);
+
+    internal override FrozenHostSchedule? PrepareSchedule(string applicationId, CheckedHostSchedule schedule,
+        CheckedTargetedRoute route)
+    {
+        if (!IsDefaultOnly || CreateActor is null || InvokeHandle is null ||
+            DefaultActorType is not { IsClass: true, ContainsGenericParameters: false } actorType ||
+            actorType != schedule.ActorType ||
+            schedule.Message?.GetType() != typeof(TMessage) ||
+            route is not CheckedTargetedRoute<TMessage, TResult> typed || typed.TargetId != schedule.PublicTargetId ||
+            !typed.Route.Input.CanDecode)
+            return null;
+
+        if (CronDescriptors.SingleOrDefault(descriptor => descriptor.Name == schedule.DescriptorName) is not { } descriptor ||
+            !NumericCronSchedule.TryParse(descriptor.Expression, out var cron) ||
+            !ScheduleCalendar.TryBind(cron, schedule.ZoneName, schedule.Rules, schedule.ExpectedCalendar, out var calendar))
+            return null;
+
+        calendar.EnsureCoverage(schedule.ActivatedAt.UtcTicks, schedule.ActivatedAt.UtcTicks);
+        var input = typed.Route.Input.Encode((TMessage)schedule.Message);
+        return new(applicationId, schedule.Name, schedule.Revision, descriptor, calendar, schedule.RecoveryPolicy,
+            schedule.ActivatedAt, typed.TargetId, typed.Route.ImplementationId,
+            new JsonContractPayload(new JsonContractIdentity(typed.Route.ContractMetadata.ToArray()), input));
+    }
 
     internal override CheckedTargetedExecution CreateTargetedExecution(TResource resource, CheckedTargetedDispatcher dispatcher)
     {
@@ -223,7 +261,7 @@ internal class CheckedApplicationHost<TResource> : ICheckedHostAdmission where T
 {
     private sealed record ReadyRegistry(FrozenDictionary<string, CheckedHostRegistration<TResource>> Routes,
         TResource Resource, IActorDispatcher? Dispatcher, FrozenDictionary<string, CheckedTargetedExecution> TargetedExecution,
-        FrozenDictionary<string, FrozenHostSubscription> Subscriptions);
+        FrozenDictionary<string, FrozenHostSubscription> Subscriptions, FrozenDictionary<string, FrozenHostSchedule> Schedules);
 
     private readonly object gate = new();
     private readonly CancellationTokenSource shutdownCancellation = new();
@@ -248,6 +286,13 @@ internal class CheckedApplicationHost<TResource> : ICheckedHostAdmission where T
     internal FrozenHostSubscription? GetSubscription(string id)
     {
         lock (gate) return registry?.Subscriptions.GetValueOrDefault(id);
+    }
+
+    internal FrozenHostSchedule? GetSchedule(string name, ITargetedIntakeStore store)
+    {
+        lock (gate)
+            return registry is { Dispatcher: CheckedTargetedDispatcher dispatcher } ready && dispatcher.UsesStore(store)
+                ? ready.Schedules.GetValueOrDefault(name) : null;
     }
 
     internal CheckedSubscriptionSelection SelectSubscriptions<TMessage>(TMessage message)
@@ -363,11 +408,20 @@ internal class CheckedApplicationHost<TResource> : ICheckedHostAdmission where T
         finally { LeaveAdmission(); }
     }
 
-    internal async Task<HostStartupFailure?> StartRoutesAsync<TProvider>(TProvider provider,
+    internal Task<HostStartupFailure?> StartRoutesAsync<TProvider>(TProvider provider,
         Func<TProvider, IReadOnlyList<CheckedHostRegistration<TResource>>> configure,
         ConfigurationRegistration settings, string? profile, IEnumerable<KeyValuePair<string, string>> capturedSettings,
         Func<TProvider, JsonScalarRecord, CancellationToken, ValueTask<OpenedHostProvider<TResource>>> open,
-        CancellationToken cancellationToken = default, IActorDispatcher? dispatcher = null) where TProvider : class
+        CancellationToken cancellationToken = default, IActorDispatcher? dispatcher = null) where TProvider : class =>
+        StartRoutesWithSchedulesAsync(provider, configure, settings, profile, capturedSettings, open, null,
+            cancellationToken, dispatcher);
+
+    internal async Task<HostStartupFailure?> StartRoutesWithSchedulesAsync<TProvider>(TProvider provider,
+        Func<TProvider, IReadOnlyList<CheckedHostRegistration<TResource>>> configure,
+        ConfigurationRegistration settings, string? profile, IEnumerable<KeyValuePair<string, string>> capturedSettings,
+        Func<TProvider, JsonScalarRecord, CancellationToken, ValueTask<OpenedHostProvider<TResource>>> open,
+        CheckedHostScheduleSet? scheduleSet, CancellationToken cancellationToken = default,
+        IActorDispatcher? dispatcher = null) where TProvider : class
     {
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(configure);
@@ -390,7 +444,8 @@ internal class CheckedApplicationHost<TResource> : ICheckedHostAdmission where T
             token.ThrowIfCancellationRequested();
             var declarations = configure(provider);
             if (FreezeRoutes(provider, declarations, dispatcher is not null) is not { } routes ||
-                FreezeSubscriptions(routes.Values) is not { } subscriptions)
+                FreezeSubscriptions(routes.Values) is not { } subscriptions ||
+                FreezeSchedules(routes, dispatcher, scheduleSet, token) is not { } schedules)
                 return new(HostStartupFailureKind.Registration);
 
             if (dispatcher is CheckedTargetedDispatcher targeted && !targeted.Bind(this, routes))
@@ -408,7 +463,7 @@ internal class CheckedApplicationHost<TResource> : ICheckedHostAdmission where T
                 ? routes.Values.Select(route => route.CreateTargetedExecution(acquired.Instance, bound))
                     .ToFrozenDictionary(route => route.TargetId, StringComparer.Ordinal)
                 : FrozenDictionary<string, CheckedTargetedExecution>.Empty;
-            var ready = new ReadyRegistry(routes, acquired.Instance, dispatcher, execution, subscriptions);
+            var ready = new ReadyRegistry(routes, acquired.Instance, dispatcher, execution, subscriptions, schedules);
 
             lock (gate)
             {
@@ -483,6 +538,33 @@ internal class CheckedApplicationHost<TResource> : ICheckedHostAdmission where T
                     return null;
         }
         return subscriptions.ToFrozenDictionary(StringComparer.Ordinal);
+    }
+
+    private static FrozenDictionary<string, FrozenHostSchedule>? FreezeSchedules(
+        FrozenDictionary<string, CheckedHostRegistration<TResource>> routes, IActorDispatcher? dispatcher,
+        CheckedHostScheduleSet? set, CancellationToken cancellationToken)
+    {
+        if (set is null) return FrozenDictionary<string, FrozenHostSchedule>.Empty;
+        if (dispatcher is not CheckedTargetedDispatcher targeted || targeted.ApplicationId != set.ApplicationId ||
+            !targeted.UsesStore(set.Store))
+            return null;
+
+        var schedules = new Dictionary<string, FrozenHostSchedule>(StringComparer.Ordinal);
+        foreach (var declaration in set.Declarations.ToArray())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (declaration is null || declaration.ActivatedAt.Offset != TimeSpan.Zero ||
+                declaration.RecoveryPolicy is null || !routes.TryGetValue(declaration.Target, out var route) ||
+                targeted.FindRoute(declaration.Target) is not { } binding)
+                return null;
+            CheckedTargetedIdentity.Validate(declaration.Name);
+            CheckedTargetedIdentity.Validate(declaration.Revision);
+            if (schedules.ContainsKey(declaration.Name) ||
+                route.PrepareSchedule(set.ApplicationId, declaration, binding) is not { } prepared)
+                return null;
+            schedules.Add(declaration.Name, prepared);
+        }
+        return schedules.ToFrozenDictionary(StringComparer.Ordinal);
     }
 
     private bool IsStopping()

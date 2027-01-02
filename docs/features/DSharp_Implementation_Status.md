@@ -1897,8 +1897,14 @@ already queued occurrences and committed discard totals. Real SQLite cases
 cover unmaterialized work abandonment, stale writers, fresh revision identity
 on name reuse, a race with activation, rollback and process death. A reused name
 starts at or after the stored final boundary.
-Production IANA loading, startup schedule registration, persistent typed target
-binding and scheduling drivers remain future work.
+The internal [checked host startup binding](implementation/issue-857-plan.md)
+accepts explicit schedule declarations from the trusted embedding, resolves
+their checked Cron metadata to executable default-only targeted routes in the
+same application and store, and freezes validated calendars, identities and
+encoded payloads before readiness. Runtime tests cover refused bindings,
+inert metadata, host isolation and startup with no occurrence or handler call.
+Compiler-emitted schedule registrations, persistent typed target binding,
+production IANA loading and scheduling drivers remain future work.
 
 The bounded HTTP candidates check a named direct binder and explicit response
 mapper signatures against a plain, Unit or Result-valued actor Handle. They retain
