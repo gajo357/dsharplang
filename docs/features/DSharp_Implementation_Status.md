@@ -1934,6 +1934,13 @@ projects checked descriptor metadata onto an existing generated startup recipe
 in the internal test embedding. It verifies explicit binding, a RunOnce
 occurrence across SQLite reopen, and the same invocation completing through
 the generated handler after ordinary lease recovery and retry.
+The [pure live occurrence selector](implementation/issue-871-plan.md) uses
+the same bounded calendar traversal as recovery. For a supplied live interval,
+it returns the earliest matches and advances a full batch through its last
+match, or an exhausted scan through its cutoff. Runtime feature cases cover
+live selection after each missed policy, fixed-cutoff batching, clock rollback,
+gap and fold handling and cancellation. Committing live batches and
+establishing continuous observation remain separate work.
 Compiler-emitted registrations, production IANA loading and scheduling drivers
 remain future work.
 

@@ -28,13 +28,11 @@ internal sealed record ScheduleRecoverySelection(DateTimeOffset OriginalProgress
 // The caller drives a scan serially and starts a new scan if the committed base changes.
 internal sealed class ScheduleRecoveryScan
 {
-    private readonly ScheduleCalendar calendar;
+    private readonly ScheduleCalendarCursor cursor;
     private readonly ScheduleRecoveryPolicy policy;
     private readonly DateTimeOffset progress;
     private readonly DateTimeOffset cutoff;
     private readonly Queue<DateTimeOffset> retained = new();
-    private long nextUtcTick;
-    private long segmentLastTick = -1;
     private long matchCount;
     private bool finished;
 
@@ -43,15 +41,10 @@ internal sealed class ScheduleRecoveryScan
     {
         ArgumentNullException.ThrowIfNull(calendar);
         ArgumentNullException.ThrowIfNull(policy);
-        RequireUtc(progress, nameof(progress));
-        RequireUtc(cutoff, nameof(cutoff));
-        this.calendar = calendar;
+        cursor = new ScheduleCalendarCursor(calendar, progress, cutoff);
         this.policy = policy;
         this.progress = progress;
         this.cutoff = cutoff;
-        nextUtcTick = progress.UtcTicks + 1;
-        if (nextUtcTick <= cutoff.UtcTicks)
-            calendar.EnsureCoverage(nextUtcTick, cutoff.UtcTicks);
     }
 
     // Null means the scan needs another step. Only completion returns a batch.
@@ -61,17 +54,15 @@ internal sealed class ScheduleRecoveryScan
         if (finished)
             throw new InvalidOperationException("The recovery scan has already completed or been cancelled.");
 
-        while (stepBudget-- > 0 && nextUtcTick <= cutoff.UtcTicks)
+        while (stepBudget-- > 0 && cursor.HasMore)
         {
             CheckCancellation(cancellationToken);
-            if (nextUtcTick > segmentLastTick)
-                EnterSegment();
-            else
-                ExamineCandidate();
+            if (cursor.Step() is { } instant)
+                RecordMatch(instant);
         }
 
         CheckCancellation(cancellationToken);
-        if (nextUtcTick <= cutoff.UtcTicks)
+        if (cursor.HasMore)
             return null;
 
         finished = true;
@@ -81,22 +72,8 @@ internal sealed class ScheduleRecoveryScan
         return selection;
     }
 
-    private void EnterSegment()
+    private void RecordMatch(DateTimeOffset instant)
     {
-        var segment = calendar.SegmentAt(nextUtcTick);
-        segmentLastTick = segment.LastUtcTick;
-        var civilRemainder = (nextUtcTick + segment.OffsetTicks) % TimeSpan.TicksPerMinute;
-        if (civilRemainder != 0)
-            nextUtcTick = Math.Min(nextUtcTick + TimeSpan.TicksPerMinute - civilRemainder, segmentLastTick + 1);
-    }
-
-    private void ExamineCandidate()
-    {
-        var instant = new DateTimeOffset(nextUtcTick, TimeSpan.Zero);
-        nextUtcTick = Math.Min(nextUtcTick + TimeSpan.TicksPerMinute, segmentLastTick + 1);
-        if (!calendar.MatchesInstant(instant))
-            return;
-
         matchCount++;
         if (policy.RetainedCount == 0 || cutoff - instant > policy.MaximumAge)
             return;
@@ -113,11 +90,5 @@ internal sealed class ScheduleRecoveryScan
             finished = true;
             cancellationToken.ThrowIfCancellationRequested();
         }
-    }
-
-    private static void RequireUtc(DateTimeOffset instant, string parameterName)
-    {
-        if (instant.Offset != TimeSpan.Zero)
-            throw new ArgumentException("A UTC instant is required.", parameterName);
     }
 }
