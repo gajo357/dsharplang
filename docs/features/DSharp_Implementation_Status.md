@@ -1972,8 +1972,15 @@ suspends admission before an active turn settles and reuses the checked
 removal transaction. SQLite cases cover a queued wake during removal,
 revocation before removal is admitted, explicit rearming after a deferred
 or rolled-back removal, and reconciliation after a lost acknowledgement.
+[Revision handoff through the wake adapter](implementation/issue-889-plan.md)
+serializes the owner's request and checked activation with driver turns.
+SQLite cases cover draining the old binding through one sampled boundary,
+deferring activation until the drain finishes, preserving queued invocation
+identities across activation, and invalidating retained callbacks after the
+registration is released. A failed activation requires explicit rearm.
+Reconciliation detects a replacement whose commit acknowledgement was lost.
 The embedding still supplies continuity, wake timing and retry decisions.
-Replacement and host shutdown wiring, compiler-emitted registration and
+Host shutdown wiring, compiler-emitted registration and
 production IANA loading remain future work.
 
 The bounded HTTP candidates check a named direct binder and explicit response
