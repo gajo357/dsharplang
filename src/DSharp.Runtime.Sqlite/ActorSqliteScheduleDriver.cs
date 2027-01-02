@@ -15,6 +15,7 @@ internal sealed class ActorSqliteScheduleDriver
     private enum Observation { Inactive, Recovering, Live }
 
     private readonly ActorSqliteScheduleStore store;
+    private readonly ActorSqliteTargetedIntake owner;
     private readonly FrozenHostSchedule schedule;
     private readonly ActorSqliteRetryPolicy? retry;
     private readonly TimeProvider clock;
@@ -23,14 +24,17 @@ internal sealed class ActorSqliteScheduleDriver
 
     private Observation observation;
     private DateTimeOffset? cutoff;
+    private DateTimeOffset? replacementBoundary;
+    private bool replacementReady;
     private ActorSqliteScheduleStore.BoundRecovery? recovery;
     private ActorSqliteScheduleStore.BoundLive? live;
 
-    internal ActorSqliteScheduleDriver(ActorSqliteScheduleStore store, FrozenHostSchedule schedule,
+    internal ActorSqliteScheduleDriver(ActorSqliteScheduleStore store, ActorSqliteTargetedIntake owner, FrozenHostSchedule schedule,
         ActorSqliteRetryPolicy? retry, TimeProvider clock, int batchLimit, Func<bool> stillOwnsSchedule)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(batchLimit);
         this.store = store;
+        this.owner = owner;
         this.schedule = schedule;
         this.retry = retry;
         this.clock = clock;
@@ -51,7 +55,43 @@ internal sealed class ActorSqliteScheduleDriver
     {
         observation = Observation.Inactive;
         cutoff = null;
+        ClearReplacement();
         ClearScan();
+    }
+
+    internal DateTimeOffset? BeginReplacement(CancellationToken cancellationToken = default)
+    {
+        if (observation != Observation.Live)
+            throw new InvalidOperationException("Schedule replacement requires completed recovery and live observation.");
+        RequireReadyHost();
+        cancellationToken.ThrowIfCancellationRequested();
+        if (replacementBoundary is { } pending) return pending;
+
+        var boundary = clock.GetUtcNow().ToUniversalTime();
+        if (boundary < cutoff || boundary < ReadProgress(cancellationToken)) return null;
+        replacementBoundary = boundary;
+        return boundary;
+    }
+
+    internal bool ActivateReplacement(ActorSqliteTargetedIntake intake, FrozenHostSchedule replacement,
+        ActorSqliteRetryPolicy? replacementRetry, CancellationToken cancellationToken)
+    {
+        if (!ReferenceEquals(intake, owner))
+            throw new ArgumentException("Schedule replacement requires the owning SQLite intake.", nameof(intake));
+        if (observation == Observation.Inactive)
+            throw new InvalidOperationException("Schedule replacement requires live observation.");
+        RequireReadyHost();
+        if (!replacementReady || replacementBoundary is not { } boundary) return false;
+        if (ReadProgress(cancellationToken) != boundary)
+        {
+            ClearReplacement();
+            return false;
+        }
+
+        if (!store.ActivateDrainedRevision(schedule, retry, replacement, replacementRetry, boundary, cancellationToken))
+            return false;
+        EndObservation();
+        return true;
     }
 
     internal ScheduleStepOutcome Step(int evaluationBudget, CancellationToken cancellationToken = default)
@@ -62,7 +102,8 @@ internal sealed class ActorSqliteScheduleDriver
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var boundary = cutoff ??= clock.GetUtcNow().ToUniversalTime();
+            if (replacementReady) return ScheduleStepOutcome.IntervalComplete;
+            var boundary = cutoff ??= replacementBoundary ?? clock.GetUtcNow().ToUniversalTime();
             OpenScan(boundary, cancellationToken);
             return recovery is { } missed
                 ? AdvanceRecovery(missed, evaluationBudget, cancellationToken)
@@ -82,6 +123,16 @@ internal sealed class ActorSqliteScheduleDriver
         if (stillOwnsSchedule()) return;
         EndObservation();
         throw new InvalidOperationException("The ready host no longer owns this schedule binding.");
+    }
+
+    private DateTimeOffset ReadProgress(CancellationToken cancellationToken)
+    {
+        try { return store.ReadBoundProgress(schedule, retry, cancellationToken); }
+        catch (InvalidOperationException)
+        {
+            EndObservation();
+            throw;
+        }
     }
 
     private void OpenScan(DateTimeOffset boundary, CancellationToken cancellationToken)
@@ -122,7 +173,23 @@ internal sealed class ActorSqliteScheduleDriver
         if (!scan.Commit(cancellationToken)) return ScheduleStepOutcome.Retry;
         if (scan.Progress < boundary) return ScheduleStepOutcome.Continue;
         cutoff = null;
+        if (replacementBoundary is { } handoff)
+        {
+            if (scan.Progress > handoff)
+            {
+                ClearReplacement();
+                return ScheduleStepOutcome.Retry;
+            }
+            replacementReady = scan.Progress == handoff;
+            if (!replacementReady) return ScheduleStepOutcome.Continue;
+        }
         return ScheduleStepOutcome.IntervalComplete;
+    }
+
+    private void ClearReplacement()
+    {
+        replacementBoundary = null;
+        replacementReady = false;
     }
 
     private void ClearScan()
