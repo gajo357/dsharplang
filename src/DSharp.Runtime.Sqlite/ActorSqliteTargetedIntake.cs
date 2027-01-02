@@ -58,6 +58,14 @@ internal sealed class ActorSqliteTargetedIntake : ICheckedPublicationIntakeStore
         return new(new ActorSqliteScheduleStore(path, applicationId), schedule, retry, cutoff, cancellationToken);
     }
 
+    internal bool ActivateScheduleRevision<TResource>(ActorSqliteScheduleStore.BoundRecovery previous,
+        CheckedApplicationHost<TResource> host, string name, CancellationToken cancellationToken = default) where TResource : class
+    {
+        ArgumentNullException.ThrowIfNull(previous);
+        var (schedule, retry) = ResolveSchedule(host, name, cancellationToken);
+        return previous.Activate(new ActorSqliteScheduleStore(path, applicationId), schedule, retry, cancellationToken);
+    }
+
     private (FrozenHostSchedule Schedule, ActorSqliteRetryPolicy? Retry) ResolveSchedule<TResource>(
         CheckedApplicationHost<TResource> host, string name, CancellationToken cancellationToken) where TResource : class
     {
