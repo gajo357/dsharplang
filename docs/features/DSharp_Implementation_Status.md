@@ -1903,8 +1903,14 @@ their checked Cron metadata to executable default-only targeted routes in the
 same application and store, and freezes validated calendars, identities and
 encoded payloads before readiness. Runtime tests cover refused bindings,
 inert metadata, host isolation and startup with no occurrence or handler call.
-Compiler-emitted schedule registrations, persistent typed target binding,
-production IANA loading and scheduling drivers remain future work.
+The [SQLite initial schedule binding](implementation/issue-859-plan.md) stores
+that calendar together with the target and implementation IDs, exact encoded
+input and codec metadata, and the owner store's fixed retry settings. Identical
+ready hosts retain progress. Changed inputs and implicit adoption of older
+calendar-only rows are refused. Calendar-only commits cannot create occurrences
+for a checked binding, while explicit removal still preserves existing queued
+work. Compiler-emitted registrations, bound occurrence processing, checked
+replacement, production IANA loading and scheduling drivers remain future work.
 
 The bounded HTTP candidates check a named direct binder and explicit response
 mapper signatures against a plain, Unit or Result-valued actor Handle. They retain

@@ -43,3 +43,8 @@ Run `bash .github/ai/bootstrap.sh`, `node .github/ai/check-docs.mjs .`,
 `git diff --check`, focused Release SQLite tests,
 `bash scripts/verify-sqlite.sh`, `bash scripts/verify-compiler.sh` and
 `bash .github/ai/verify.sh`. Record actual outcomes in the draft.
+
+Pinned bootstrap and locked SQLite restore passed. Documentation validation
+passed for 295 files and 828 links. All 41 focused Release schedule feature
+cases passed, including the 14 new binding, refusal, concurrency, cancellation
+and process-death cases. The draft records broader verification on its commit.

@@ -22,7 +22,7 @@ internal sealed class ActorSqliteScheduleRecovery(string applicationId, string p
 internal sealed partial class ActorSqliteScheduleStore
 {
     internal const int OccurrenceSchemaVersion = 9;
-    internal static bool HasOccurrences(long version) => version is OccurrenceSchemaVersion or RevisionSchemaVersion;
+    internal static bool HasOccurrences(long version) => version == OccurrenceSchemaVersion || HasRevisions(version);
 
     internal ActorSqliteScheduleRecovery BeginRecovery(string name, ScheduleRuleSnapshot? snapshot,
         DateTimeOffset cutoff)
@@ -55,7 +55,7 @@ internal sealed partial class ActorSqliteScheduleStore
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         var version = ReadVersion(command);
-        if (!IsEnabled(version) || !MatchesState(command, initial))
+        if (!IsEnabled(version) || !MatchesState(command, initial) || HasBinding(command, version, initial.Definition))
             return false;
         cancellationToken.ThrowIfCancellationRequested();
 

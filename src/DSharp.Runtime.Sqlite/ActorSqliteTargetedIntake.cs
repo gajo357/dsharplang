@@ -44,6 +44,18 @@ internal sealed class ActorSqliteTargetedIntake : ICheckedPublicationIntakeStore
     internal ActorSqlitePublicationOwnership OpenPublicationOwnership(TimeSpan leasePeriod) =>
         new(path, applicationId, leasePeriod, clock);
 
+    internal ActorSqliteScheduleState InitializeSchedule<TResource>(CheckedApplicationHost<TResource> host,
+        string name, CancellationToken cancellationToken = default) where TResource : class
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        CheckedTargetedIdentity.Validate(name);
+        cancellationToken.ThrowIfCancellationRequested();
+        var schedule = host.GetSchedule(name, this)
+            ?? throw new InvalidOperationException("The ready host has no schedule binding for this SQLite intake.");
+        retryPolicies.TryGetValue(schedule.PublicTargetId, out var retry);
+        return new ActorSqliteScheduleStore(path, applicationId).InitializeBound(schedule, retry, cancellationToken);
+    }
+
     public void ValidateReady(string expectedApplicationId) => ValidateReady(expectedApplicationId, null);
 
     public void ValidateReady(string expectedApplicationId, IReadOnlySet<string>? publicTargetIds)
