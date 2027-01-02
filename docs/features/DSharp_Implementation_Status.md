@@ -1915,8 +1915,16 @@ scan commits ordinary targeted Dispatch rows with the stored payload, codec,
 implementation and retry settings together with occurrence keys, progress and
 discards. Real SQLite tests cover missed policies on reopen, competing scans,
 changed bindings, removal, queue retries, cancellation, a failed batch and
-process death on both sides of commit. Checked replacement, compiler-emitted
-registrations, production IANA loading and scheduling drivers remain future work.
+process death on both sides of commit. The
+[bound SQLite revision handoff](implementation/issue-863-plan.md) finalizes
+the old selection with its stored route, payload, codec and retry settings
+through the activation instant. It records the retired revision and installs
+the replacement ready host's definition and binding, starting at the same
+instant with zero discards. Real SQLite tests cover old and new queue work
+after reopening, normal retries, stale and competing handoffs, invalid
+replacement scope, failed insertion, cancellation and process death at commit.
+Compiler-emitted registrations, production IANA loading and scheduling drivers
+remain future work.
 
 The bounded HTTP candidates check a named direct binder and explicit response
 mapper signatures against a plain, Unit or Result-valued actor Handle. They retain

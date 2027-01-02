@@ -27,6 +27,10 @@ internal sealed partial class ActorSqliteScheduleStore
 
         internal bool Commit(CancellationToken cancellationToken = default) =>
             store.CommitBoundRecovery(scan, binding, cancellationToken);
+
+        internal bool Activate(ActorSqliteScheduleStore destination, FrozenHostSchedule replacement,
+            ActorSqliteRetryPolicy? retry, CancellationToken cancellationToken) =>
+            destination.ActivateBoundRevision(scan, binding, replacement, retry, cancellationToken);
     }
 
     internal ActorSqliteScheduleState InitializeBound(FrozenHostSchedule schedule, ActorSqliteRetryPolicy? retry,
@@ -94,8 +98,7 @@ internal sealed partial class ActorSqliteScheduleStore
         using var transaction = connection.BeginTransaction(deferred: false);
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        if (ReadVersion(command) != BindingSchemaVersion || !MatchesState(command, initial) ||
-            ReadBinding(command, initial.Definition) is not { } current || ChangedQueueField(current, expected) is not null)
+        if (ReadMatchingBinding(command, initial, expected) is not { } current)
             return false;
         cancellationToken.ThrowIfCancellationRequested();
         if (selection.Progress == initial.Progress) return true;
@@ -107,6 +110,11 @@ internal sealed partial class ActorSqliteScheduleStore
         CommitScheduleTransaction(transaction, cancellationToken);
         return true;
     }
+
+    private QueueBinding? ReadMatchingBinding(SqliteCommand command, ActorSqliteScheduleState initial, QueueBinding expected) =>
+        ReadVersion(command) == BindingSchemaVersion && MatchesState(command, initial) &&
+        ReadBinding(command, initial.Definition) is { } current && ChangedQueueField(current, expected) is null
+            ? current : null;
 
     private (ActorSqliteScheduleDefinition Definition, QueueBinding Binding) BindingInputs(
         FrozenHostSchedule schedule, ActorSqliteRetryPolicy? retry)
@@ -241,5 +249,16 @@ internal sealed partial class ActorSqliteScheduleStore
         command.Parameters.AddWithValue("$effects", (object?)binding.Retry?.RetryEffects ?? DBNull.Value);
         if (command.ExecuteNonQuery() != 1)
             throw new InvalidOperationException("SQLite did not write the schedule queue binding.");
+    }
+
+    private void DeleteBinding(SqliteCommand command, ActorSqliteScheduleDefinition definition)
+    {
+        command.CommandText = """
+            DELETE FROM actor_schedule_bindings
+            WHERE application_id = $app AND name = $name AND revision = $revision
+            """;
+        BindSchedule(command, definition);
+        if (command.ExecuteNonQuery() != 1)
+            throw new InvalidOperationException("SQLite did not remove the retired schedule queue binding.");
     }
 }

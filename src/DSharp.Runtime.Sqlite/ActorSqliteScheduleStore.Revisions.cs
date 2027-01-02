@@ -48,6 +48,43 @@ internal sealed partial class ActorSqliteScheduleStore
         return true;
     }
 
+    private bool ActivateBoundRevision(ActorSqliteScheduleRecovery recovery, QueueBinding expected,
+        FrozenHostSchedule schedule, ActorSqliteRetryPolicy? retry, CancellationToken cancellationToken)
+    {
+        var selection = RequireCompletedSelection(recovery);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var initial = recovery.Initial;
+        var boundary = recovery.Cutoff;
+        var (replacement, binding) = BindingInputs(schedule, retry);
+        if (replacement.Name != initial.Definition.Name)
+            throw Incompatible(schedule, "schedule name");
+        if (replacement.ActivatedAt != boundary)
+            throw Incompatible(schedule, "activation boundary");
+        if (boundary < initial.Progress || replacement.Revision == initial.Definition.Revision)
+            return false;
+        schedule.Calendar.EnsureCoverage(boundary.UtcTicks, boundary.UtcTicks);
+        retry?.Validate(boundary.UtcTicks);
+
+        using var connection = ActorSqliteDatabase.OpenBound(path, applicationId);
+        using var transaction = connection.BeginTransaction(deferred: false);
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        if (ReadMatchingBinding(command, initial, expected) is not { } current || IsRetired(command, replacement))
+            return false;
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var discardedTotal = checked(initial.DiscardedCount + selection.DiscardedCount);
+        if (selection.Occurrences.Count != 0) current.Retry?.Validate(boundary.UtcTicks);
+        WriteOccurrences(command, initial.Definition, selection, current, cancellationToken);
+        Retire(command, initial.Definition, boundary.UtcTicks, discardedTotal);
+        ReplaceActive(command, initial, replacement);
+        DeleteBinding(command, initial.Definition);
+        WriteBinding(command, replacement, binding);
+        CommitScheduleTransaction(transaction, cancellationToken);
+        return true;
+    }
+
     internal bool Deactivate(string name, string revision, DateTimeOffset boundary,
         CancellationToken cancellationToken = default)
     {
