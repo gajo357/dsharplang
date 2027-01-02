@@ -1929,6 +1929,11 @@ It retires the active revision and removes its binding in the same commit
 without materializing the abandoned interval. Real SQLite tests cover refusals
 for incompatible hosts and persisted state, stale producers, name reuse,
 ordinary queue retry, replacement races, rollback and process death.
+The [generated Cron integration test](implementation/issue-867-plan.md)
+projects checked descriptor metadata onto an existing generated startup recipe
+in the internal test embedding. It verifies explicit binding, a RunOnce
+occurrence across SQLite reopen, and the same invocation completing through
+the generated handler after ordinary lease recovery and retry.
 Compiler-emitted registrations, production IANA loading and scheduling drivers
 remain future work.
 
