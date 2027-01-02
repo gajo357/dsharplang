@@ -40,3 +40,8 @@ Run `bash .github/ai/bootstrap.sh`, `node .github/ai/check-docs.mjs .`,
 `git diff --check`, focused Release SQLite feature cases,
 `bash scripts/verify-sqlite.sh`, `bash scripts/verify-compiler.sh` and
 `bash .github/ai/verify.sh`. Record actual local and hosted results.
+
+Pinned bootstrap, locked SQLite restore, documentation validation (298 files
+and 841 local links), and whitespace validation passed. The focused Release
+run passed all six checked removal cases, including both separate-process
+commit boundaries. The draft records the broader verification for its head.
