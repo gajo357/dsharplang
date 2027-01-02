@@ -74,6 +74,10 @@ internal sealed class ActorSqliteTargetedIntake : ICheckedPublicationIntakeStore
             clock, batchLimit, () => ReferenceEquals(host.GetSchedule(name, this), schedule));
     }
 
+    internal ActorSqliteScheduleWake CreateScheduleWake<TResource>(CheckedApplicationHost<TResource> host,
+        string name, int batchLimit, int evaluationBudget) where TResource : class =>
+        new(CreateScheduleDriver(host, name, batchLimit), evaluationBudget);
+
     internal bool ActivateObservedScheduleReplacement<TResource>(ActorSqliteScheduleDriver previous,
         CheckedApplicationHost<TResource> host, string name, CancellationToken cancellationToken = default) where TResource : class
     {

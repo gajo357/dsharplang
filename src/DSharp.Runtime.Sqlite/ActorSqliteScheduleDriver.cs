@@ -42,6 +42,8 @@ internal sealed class ActorSqliteScheduleDriver
         this.stillOwnsSchedule = stillOwnsSchedule;
     }
 
+    internal bool IsObserving => observation != Observation.Inactive;
+
     internal void BeginObservation()
     {
         if (observation != Observation.Inactive)

@@ -1961,8 +1961,15 @@ after explicit observation loss. [Observed deactivation](implementation/issue-88
 uses the intake clock and the checked removal transaction to retire the active
 binding and end observation. SQLite cases cover backward readings, cancellation,
 rollback, lost acknowledgement, stale scans and retained queue work after
-reopening. Production continuity signals and wakes,
-compiler-emitted registration and production IANA loading remain future work.
+reopening. The [internal wake integration](implementation/issue-885-plan.md)
+lets the owning embedding register a wake source for one observation, await
+a coalesced signal, and admit one bounded driver step at a time. SQLite
+cases cover initial recovery with a silent source, a wake during a step,
+revocation while a commit settles, stale callbacks, and explicit rearming
+after a stale scan or loss of a commit acknowledgement. The embedding
+still supplies continuity, wake timing and retry decisions. Lifecycle
+wiring around wake delivery, compiler-emitted registration and production
+IANA loading remain future work.
 
 The bounded HTTP candidates check a named direct binder and explicit response
 mapper signatures against a plain, Unit or Result-valued actor Handle. They retain
